@@ -1,0 +1,168 @@
+{
+  "project": "JobRadar IHC Tree",
+  "metadata": {
+    "evaluation": "Interacción Humano-Computador",
+    "paradigm": "Tree of Thought / Conversational DAG Navigation",
+    "total_nodes": 14,
+    "branches": ["main_pipeline", "whatsapp_abandoned", "react19_hotfix", "postgres_host_fix"]
+  },
+  "nodes": [
+    {
+      "id": "node-0",
+      "branch": "main_pipeline",
+      "depth": 0,
+      "type": "user_intent",
+      "label": "Requerimiento Inicial",
+      "summary": "Recolectar ofertas laborales de canal de WhatsApp y de correo para alertar solo de las importantes.",
+      "user_query": "quiero constuir un programa donde recoilecte mensajes de wsap de un canal y tbn de mi correo de cierto correo que envia ofertas de tyrabajo entonces quiero que me avise de las realmetne inportantes",
+      "ai_response_summary": "Propuesta de arquitectura: Ingestión -> Pre-filtro -> Clasificador IA (0-100) -> Alerta si supera umbral.",
+      "status": "resolved"
+    },
+    {
+      "id": "node-1-decision",
+      "branch": "main_pipeline",
+      "depth": 1,
+      "type": "fork_decision",
+      "label": "Dilema de Fuente: ¿Canal o Web?",
+      "summary": "El usuario indica que el origen es un 'Canal de WhatsApp'.",
+      "user_query": "un canal de wsp / esa web es la dueña del canal de wsp https://www.convocatoriasdetrabajo.com/...",
+      "ai_response_summary": "WhatsApp no tiene API pública para canales y scrapear la app es frágil. La web oficial ya tiene los datos estructurados.",
+      "decision_taken": "Bifurcación hacia Web Scraper directo",
+      "status": "resolved"
+    },
+    {
+      "id": "node-branch-wsp-abandoned",
+      "branch": "whatsapp_abandoned",
+      "depth": 2,
+      "type": "abandoned_alternative",
+      "label": "Rama Descartada: Scraping WhatsApp",
+      "summary": "Automatización simulando cliente web de WhatsApp.",
+      "ai_response_summary": "Riesgo de baneo de cuenta, fragilidad ante cambios de UI, no viable a largo plazo.",
+      "status": "pruned"
+    },
+    {
+      "id": "node-2-architecture",
+      "branch": "main_pipeline",
+      "depth": 2,
+      "type": "system_design",
+      "label": "Arquitectura JobRadar + Docker",
+      "summary": "Adopción de Docker Compose con servicios aislados y notificación a Discord personal.",
+      "user_query": "quiero notificaciones a discord a mi usuario, usemos docker compose para mantener cada contenedor aislado",
+      "ai_response_summary": "Stack acordado: Python 3.12, PostgreSQL, Scraper httpx/BS4, Analyzer LLM, Discord Bot en DM privado.",
+      "status": "resolved"
+    },
+    {
+      "id": "node-3-preferences",
+      "branch": "main_pipeline",
+      "depth": 3,
+      "type": "user_configuration",
+      "label": "Configuración de Perfil y Pesos",
+      "summary": "Filtro configurable en base de datos para no quemar reglas en el código.",
+      "user_query": "espera quiero configurar que tipo de ofertas me convienen alguna manera de hacerlo",
+      "ai_response_summary": "Diseño de ponderaciones: Puesto (30%), Tecnologías (20%), Salario (20%), Ubicación (10%), Modalidad (10%), Contrato (5%), Carrera (5%).",
+      "status": "resolved"
+    },
+    {
+      "id": "node-4-scoring",
+      "branch": "main_pipeline",
+      "depth": 4,
+      "type": "algorithm_design",
+      "label": "Scoring Híbrido Explicable",
+      "summary": "Doble capa: 40% determinista (filtro barato) + 60% LLM (análisis semántico).",
+      "ai_response_summary": "Salida JSON estructurada Pydantic: score 0-100, razones de coincidencia y advertencias. Solo notificar con score >= 80.",
+      "status": "resolved"
+    },
+    {
+      "id": "node-5-gmail-scheduler",
+      "branch": "main_pipeline",
+      "depth": 5,
+      "type": "pipeline_extension",
+      "label": "Ingestión Gmail & Automatización",
+      "summary": "Integración de Gmail API (OAuth 2.0 solo lectura) y Scheduler cada 30 min.",
+      "user_query": "Continuemos con la fase 7 de JobRadar. Proveedor: Gmail. Alcance: solo remitentes específicos.",
+      "ai_response_summary": "Deduplicación entre fuentes (URL canónica + hash) y orquestación cíclica sin solapamiento.",
+      "status": "resolved"
+    },
+    {
+      "id": "node-6-deploy-attempt",
+      "branch": "main_pipeline",
+      "depth": 6,
+      "type": "execution_environment",
+      "label": "Despliegue WSL 2 + Docker Desktop",
+      "summary": "Comandos de inicialización en consola Ubuntu bajo Windows.",
+      "user_query": "ok como lo lanzo entro en wsl y hago compose up?",
+      "ai_response_summary": "Habilitar WSL Integration en Docker Desktop, verificar kernel y levantar servicios.",
+      "status": "in_progress"
+    },
+    {
+      "id": "node-error-react",
+      "branch": "react19_hotfix",
+      "depth": 7,
+      "type": "system_error",
+      "label": "Error ERESOLVE: React 19 vs RTL",
+      "summary": "Falla de compilación en el build del Dashboard.",
+      "error_log": "npm error peer react@^18.0.0 from @testing-library/react@14.3.1 - Found: react@19.3.0",
+      "ai_response_summary": "Actualizar @testing-library/react a v16 para compatibilidad con React 19.",
+      "resolution": "Ajuste de package.json y npm ci determinista.",
+      "status": "fixed"
+    },
+    {
+      "id": "node-error-postgres",
+      "branch": "postgres_host_fix",
+      "depth": 7,
+      "type": "system_error",
+      "label": "Error Red Docker: Connection Refused",
+      "summary": "setup-db falló porque intentaba conectar a localhost:5432 en lugar del host interno.",
+      "error_log": "connection to server at 'localhost' (127.0.0.1), port 5432 failed: Connection refused",
+      "ai_response_summary": "Cambiar DATABASE_URL de localhost a postgres:5432 dentro de la red interna de Docker.",
+      "resolution": "Configuración corregida en .env y Alembic env.py.",
+      "status": "fixed"
+    },
+    {
+      "id": "node-error-routing",
+      "branch": "main_pipeline",
+      "depth": 8,
+      "type": "system_error",
+      "label": "Error 404 en Rutas FastAPI/Nginx",
+      "summary": "El login del dashboard mostraba 'Check your credentials' por error de prefijo.",
+      "error_log": "POST /login 404 Not Found vs POST /api/auth/login 200 OK",
+      "ai_response_summary": "Unificar prefijos en el proxy Nginx y cliente Axios hacia /api/*.",
+      "status": "fixed"
+    },
+    {
+      "id": "node-error-weight",
+      "branch": "main_pipeline",
+      "depth": 9,
+      "type": "system_error",
+      "label": "Error Modelo ProfileWeight",
+      "summary": "Falla al actualizar preferencias desde el formulario.",
+      "error_log": "TypeError: 'role' is an invalid keyword argument for ProfileWeight",
+      "ai_response_summary": "Mapeo explícito de campos entre DTO de FastAPI y modelo SQLAlchemy.",
+      "status": "fixed"
+    },
+    {
+      "id": "node-ready",
+      "branch": "main_pipeline",
+      "depth": 10,
+      "type": "milestone",
+      "label": "Pipeline Estable & Listo para Test",
+      "summary": "Todos los contenedores arriba, credenciales operativas y scheduler listo para extracción en vivo.",
+      "status": "current_state"
+    }
+  ],
+  "edges": [
+    {"source": "node-0", "target": "node-1-decision"},
+    {"source": "node-1-decision", "target": "node-branch-wsp-abandoned", "type": "alternative_divergence"},
+    {"source": "node-1-decision", "target": "node-2-architecture", "type": "chosen_path"},
+    {"source": "node-2-architecture", "target": "node-3-preferences"},
+    {"source": "node-3-preferences", "target": "node-4-scoring"},
+    {"source": "node-4-scoring", "target": "node-5-gmail-scheduler"},
+    {"source": "node-5-gmail-scheduler", "target": "node-6-deploy-attempt"},
+    {"source": "node-6-deploy-attempt", "target": "node-error-react", "type": "error_branch"},
+    {"source": "node-6-deploy-attempt", "target": "node-error-postgres", "type": "error_branch"},
+    {"source": "node-error-react", "target": "node-error-routing", "type": "recovery_merge"},
+    {"source": "node-error-postgres", "target": "node-error-routing", "type": "recovery_merge"},
+    {"source": "node-error-routing", "target": "node-error-weight"},
+    {"source": "node-error-weight", "target": "node-ready"}
+  ]
+}

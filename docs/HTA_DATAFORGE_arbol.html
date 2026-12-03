@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTA — DATAFORGE · Árbol de tareas y planes</title>
+<style>
+  :root{
+    --ink:#1b1f24; --muted:#5b6470; --line:#2b2f36; --paper:#ffffff; --bg:#f4f5f7;
+    --t1:#1f5fa8; --t1bg:#eaf2fb; --t2:#a8561f; --t2bg:#fbf1e8;
+    --warn:#8f2d2d; --warnbg:#fdf3f3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",Arial,Helvetica,sans-serif}
+  header{background:var(--paper);border-bottom:1px solid #d9dde3;padding:18px 28px}
+  header .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  header h1{margin:4px 0 6px;font-size:22px;font-weight:600}
+  header .meta{color:var(--muted);font-size:13px}
+  .toolbar{display:flex;gap:8px;align-items:center;padding:10px 28px;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid #e2e5ea}
+  .toolbar button{font:inherit;font-size:13px;padding:5px 12px;border:1px solid #c4c9d1;background:#fff;border-radius:6px;cursor:pointer}
+  .toolbar button:hover{background:#eef0f3}
+  .legend{margin-left:auto;display:flex;gap:18px;font-size:12px;color:var(--muted);align-items:center;flex-wrap:wrap}
+  .legend i{display:inline-block;vertical-align:middle;margin-right:6px}
+  .lg-box{width:26px;height:16px;border:1.5px solid var(--line);background:#fff}
+  .lg-leaf{width:26px;height:16px;border:1.5px solid var(--line);background:#fff;position:relative}
+  .lg-leaf::after{content:"";position:absolute;left:-1.5px;right:-1.5px;bottom:-7px;height:3px;border-top:1.2px solid var(--line);border-bottom:1.2px solid var(--line)}
+  .lg-t1{width:14px;height:14px;background:var(--t1);border-radius:2px}
+  .lg-t2{width:14px;height:14px;background:var(--t2);border-radius:2px}
+
+  .stage{overflow:auto;padding:28px 28px 40px}
+  .canvas{transform-origin:top left;width:max-content;margin:0 auto}
+
+  /* ---------- nodes (estilo diapositiva: caja + número abajo a la derecha) ---------- */
+  .node{position:relative;background:#fff;border:1.5px solid var(--line);padding:7px 12px 19px 10px;text-align:left;font-size:12.5px;line-height:1.3}
+  .node .num{position:absolute;right:6px;bottom:3px;font-size:10.5px;font-weight:600;color:#2b2f36}
+  .node .tag{display:inline-block;margin-top:4px;font-size:10px;font-weight:600;letter-spacing:.02em;color:var(--t1);background:var(--t1bg);border:1px solid #bfd6f2;border-radius:4px;padding:1px 6px}
+  .node.leaf{margin-bottom:7px}
+  .node.leaf::after{content:"";position:absolute;left:-1.5px;right:-1.5px;bottom:-8px;height:4px;border-top:1.2px solid var(--line);border-bottom:1.2px solid var(--line)}
+  .node.l0{width:330px;margin:0 auto;font-size:15px;font-weight:600;padding:12px 16px 22px 14px;border-width:2px}
+  .node.l1{width:320px;margin:0 auto;font-size:14px;font-weight:600;padding:10px 14px 20px 12px;border-width:2px}
+  .node.l1.t1{background:var(--t1bg);border-top:5px solid var(--t1)}
+  .node.l1.t2{background:var(--t2bg);border-top:5px solid var(--t2)}
+  .node.l2{font-weight:600;font-size:13px}
+  .node.l3{font-size:12px}
+  .node.l4{font-size:11.5px;color:#2a2f36}
+  .node.l5{font-size:11px;color:#353c45;padding:6px 10px 18px 8px}
+
+  /* ---------- niveles horizontales 0-2 (organigrama) ---------- */
+  ul.htree, ul.h{list-style:none;margin:0;padding:0;display:flex;justify-content:center}
+  ul.h{position:relative;padding-top:18px}
+  ul.htree > li, ul.h > li{position:relative;padding:18px 8px 0;display:flex;flex-direction:column;align-items:center}
+  ul.htree > li{padding-top:0}
+  ul.h > li::before, ul.h > li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:18px;border-top:1.5px solid var(--line)}
+  ul.h > li::after{right:auto;left:50%;border-left:1.5px solid var(--line)}
+  ul.h > li:first-child::before, ul.h > li:last-child::after{border-top:0}
+  ul.h > li:last-child::before{border-right:1.5px solid var(--line)}
+  ul.h > li:last-child::after{border-left:0}
+  ul.h > li:only-child::before{border-top:0;border-right:1.5px solid var(--line)}
+
+  /* texto del plan junto a la línea vertical, como en la diapositiva */
+  .hplan{position:relative;align-self:stretch;display:flex;justify-content:center}
+  .hplan::before{content:"";position:absolute;left:50%;top:0;bottom:-18px;border-left:1.5px solid var(--line)}
+  .hplan .ptxt{margin-left:50%;padding:8px 0 6px 10px;font-size:11.5px;color:#2a2f36;max-width:420px;width:100%}
+  ul.htree > li > .hplan .ptxt{max-width:480px}
+
+  /* ---------- columnas de nivel 2 con niveles 3-5 apilados ---------- */
+  .col{width:256px;text-align:left}
+  .cplan{font-size:11px;color:var(--muted);border-left:1.5px solid var(--line);margin-left:14px;padding:6px 0 4px 10px}
+  .cplan b, .vplan b, .hplan b{color:var(--ink);font-weight:600}
+  ul.vlist{list-style:none;margin:0 0 0 14px;padding:0}
+  ul.vlist li{position:relative;padding:6px 0 0 16px}
+  ul.vlist li::before{content:"";position:absolute;left:0;top:0;width:14px;height:22px;border-left:1.5px solid var(--line);border-bottom:1.5px solid var(--line)}
+  ul.vlist li::after{content:"";position:absolute;left:0;top:22px;bottom:0;border-left:1.5px solid var(--line)}
+  ul.vlist li:last-child::after{display:none}
+  .vplan{font-size:10.5px;color:var(--muted);border-left:1.5px solid var(--line);margin-left:12px;padding:5px 0 3px 9px}
+  ul.vlist ul.vlist{margin-left:12px}
+  ul.vlist ul.vlist li{padding-left:14px}
+  ul.vlist ul.vlist li::before{width:12px}
+
+  /* ---------- planes / descripción de flujos ---------- */
+  section.plans{max-width:1100px;margin:0 auto 60px;background:#fff;border:1px solid #d9dde3;border-radius:8px;padding:26px 32px}
+  section.plans h2{margin:0 0 4px;font-size:19px}
+  section.plans .intro{color:var(--muted);margin:0 0 18px;font-size:13px}
+  .prow{display:grid;grid-template-columns:180px 1fr;gap:14px;padding:11px 0;border-top:1px solid #eceef1}
+  .plab{font-weight:600;font-size:13px;padding-left:10px;border-left:4px solid #9aa1ab}
+  .plab small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:2px}
+  .prow.t1 .plab{border-color:var(--t1)}
+  .prow.t2 .plab{border-color:var(--t2)}
+  .pshort{margin:0 0 3px;font-family:Consolas,"Courier New",monospace;font-size:12.5px}
+  .pdesc{margin:0;color:#3c434d;font-size:13px}
+  h3.grp{margin:24px 0 8px;font-size:14.5px;padding-bottom:6px;border-bottom:2px solid #e6e9ee}
+  h3.grp.t1{color:var(--t1);border-color:var(--t1bg)}
+  h3.grp.t2{color:var(--t2);border-color:var(--t2bg)}
+  .ficha{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 10px;padding:10px 14px;background:#f8f9fb;border:1px solid #e6e9ee;border-radius:6px;font-size:12px;color:#3c434d}
+  .ficha strong{display:block;color:var(--ink);font-size:11.5px;margin-bottom:2px}
+  .exc{margin:10px 0 4px;padding:10px 14px;background:var(--warnbg);border-left:4px solid var(--warn);border-radius:0 6px 6px 0;font-size:12.5px;color:#3d2424}
+  .exc b{color:var(--warn)}
+
+  @media print{
+    @page{size:A3 landscape;margin:10mm}
+    body{background:#fff}
+    .toolbar{display:none}
+    .stage{overflow:visible;padding:10px 0}
+    .canvas{transform:none!important;zoom:.58}
+    section.plans{border:0;page-break-before:always;max-width:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">Interacción Humano-Computador · Análisis Jerárquico de Tareas (HTA)</div>
+  <h1>DATAFORGE — Árbol HTA del diseño de flujos de datos</h1>
+  <div class="meta">Modelo general e independiente de tecnología · Tarea 1 y Tarea 2 integradas bajo un único objetivo (nodo 0) · Henry Aron Yanqui Vera · Anthony Olmer Aroni Jarata</div>
+</header>
+
+<div class="toolbar">
+  <button onclick="zoom(-.1)">−</button>
+  <button onclick="zoom(.1)">+</button>
+  <button onclick="fit()">Ajustar al ancho</button>
+  <button onclick="setZ(1)">100 %</button>
+  <div class="legend">
+    <span><i class="lg-box"></i>Tarea descompuesta</span>
+    <span><i class="lg-leaf"></i>Tarea sin descomposición (acción)</span>
+    <span><i class="lg-t1"></i>Tarea 1 (Arquitectura inicial)</span>
+    <span><i class="lg-t2"></i>Tarea 2 (Refinamiento)</span>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="canvas" id="canvas">
+    <ul class="htree">
+      <li>
+        <div class="node l0 t0">
+          <span class="txt">Diseñar y refinar una arquitectura de flujo de datos</span>
+          <span class="num">0</span>
+        </div>
+        <div class="hplan">
+          <div class="ptxt"><b>plan 0:</b> hacer 1-2. Repetir 2 por cada componente con observaciones, dudas técnicas o cambios de carga (o iniciar directamente en 2 de forma independiente si ya existe un borrador previo).</div>
+        </div>
+        <ul class="h">
+
+          <!-- ==================== TAREA 1 ==================== -->
+          <li>
+            <div class="node l1 t1">
+              <span class="txt">Estructurar una arquitectura inicial de flujo de datos</span>
+              <span class="num">1</span>
+            </div>
+            <div class="hplan">
+              <div class="ptxt"><b>plan 1:</b> hacer 1.1-1.2-1.3-1.4 en secuencia. Ante cualquier omisión detectada en 1.3 o 1.4, volver únicamente a 1.2 para la necesidad pendiente.</div>
+            </div>
+            <ul class="h">
+
+              <!-- 1.1 -->
+              <li>
+                <div class="col">
+                  <div class="node l2">
+                    <span class="txt">Descomponer el problema inicial</span>
+                    <span class="num">1.1</span>
+                  </div>
+                  <div class="cplan"><b>plan 1.1:</b> hacer 1.1.1-1.1.2-1.1.3 en orden.</div>
+                  <ul class="vlist">
+                    <li>
+                      <div class="node leaf l3">
+                        <span class="txt">Leer el enunciado completo del proyecto</span>
+                        <span class="num">1.1.1</span>
+                      </div>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Extraer las necesidades funcionales del enunciado</span>
+                        <span class="num">1.1.2</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.1.2:</b> hacer 1.1.2.1, 1.1.2.2, 1.1.2.3 y 1.1.2.4 en cualquier orden.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Subrayar las fuentes de datos de origen</span>
+                            <span class="num">1.1.2.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node l4">
+                            <span class="txt">Listar los tipos de procesamiento sobre los datos</span>
+                            <span class="num">1.1.2.2</span>
+                          </div>
+                          <div class="vplan"><b>plan 1.1.2.2:</b> hacer 1.1.2.2.1 y 1.1.2.2.2 en cualquier orden según el enunciado.</div>
+                          <ul class="vlist">
+                            <li>
+                              <div class="node leaf l5">
+                                <span class="txt">Anotar las necesidades de respuesta inmediata</span>
+                                <span class="num">1.1.2.2.1</span>
+                              </div>
+                            </li>
+                            <li>
+                              <div class="node leaf l5">
+                                <span class="txt">Anotar las necesidades de procesamiento histórico</span>
+                                <span class="num">1.1.2.2.2</span>
+                              </div>
+                            </li>
+                          </ul>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Anotar las necesidades de almacenamiento persistente</span>
+                            <span class="num">1.1.2.3</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Listar los resultados finales del sistema</span>
+                            <span class="num">1.1.2.4</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Agrupar las restricciones del proyecto</span>
+                        <span class="num">1.1.3</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.1.3:</b> hacer 1.1.3.1 y 1.1.3.2 en cualquier orden.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Anotar los límites técnicos y de recursos</span>
+                            <span class="num">1.1.3.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Listar los criterios obligatorios de evaluación</span>
+                            <span class="num">1.1.3.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+
+              <!-- 1.2 -->
+              <li>
+                <div class="col">
+                  <div class="node l2">
+                    <span class="txt">Definir un componente de la arquitectura</span>
+                    <div><span class="tag">Tarea repetitiva</span></div>
+                    <span class="num">1.2</span>
+                  </div>
+                  <div class="cplan"><b>plan 1.2 (Bucle acotado):</b> hacer 1.2.1-1.2.2-1.2.3 por cada necesidad de 1.1.2. Si cumple, aprobar (1.2.3.1) y avanzar; si falta precisión, hacer 1.2.3.2 reutilizando el contexto previo sin reformular desde cero. Repetir hasta cubrir 1.1.2.</div>
+                  <ul class="vlist">
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Redactar una instrucción precisa para la etapa actual</span>
+                        <span class="num">1.2.1</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.2.1:</b> hacer 1.2.1.1-1.2.1.2-1.2.1.3.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Elegir una necesidad pendiente de la lista de 1.1.2</span>
+                            <span class="num">1.2.1.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Sintetizar en una frase el propósito del componente</span>
+                            <span class="num">1.2.1.2</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Incluir las restricciones de 1.1.3 en la misma instrucción</span>
+                            <span class="num">1.2.1.3</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Revisar la propuesta conceptual del componente</span>
+                        <span class="num">1.2.2</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.2.2:</b> hacer 1.2.2.1; luego 1.2.2.2 y 1.2.2.3 en cualquier orden; hacer 1.2.2.4 solo si hay términos desconocidos.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Leer la función principal del componente</span>
+                            <span class="num">1.2.2.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Cotejar sus datos de entrada frente a la etapa anterior</span>
+                            <span class="num">1.2.2.2</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Cotejar sus datos de salida frente a la necesidad de 1.2.1.1</span>
+                            <span class="num">1.2.2.3</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Consultar definiciones de términos técnicos desconocidos</span>
+                            <span class="num">1.2.2.4</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Decidir la incorporación del componente</span>
+                        <span class="num">1.2.3</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.2.3:</b> elegir 1.2.3.1 si cumple los requisitos; elegir 1.2.3.2 únicamente ante discrepancias técnicas.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Aprobar la inclusión del componente en la arquitectura</span>
+                            <span class="num">1.2.3.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Precisar la instrucción actual con el requisito pendiente</span>
+                            <span class="num">1.2.3.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+
+              <!-- 1.3 -->
+              <li>
+                <div class="col">
+                  <div class="node l2">
+                    <span class="txt">Conectar los componentes de la arquitectura</span>
+                    <span class="num">1.3</span>
+                  </div>
+                  <div class="cplan"><b>plan 1.3 (Bucle de enlace):</b> repetir 1.3.1-1.3.2 por cada par de componentes consecutivos; al terminar los enlaces, hacer 1.3.3.</div>
+                  <ul class="vlist">
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Trazar el flujo de datos entre dos componentes</span>
+                        <span class="num">1.3.1</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.3.1:</b> hacer 1.3.1.1; hacer 1.3.1.2 ante objetivos paralelos.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Emparejar la salida de un componente con la entrada del siguiente</span>
+                            <span class="num">1.3.1.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Bifurcar el recorrido ante objetivos paralelos</span>
+                            <span class="num">1.3.1.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Cotejar la coherencia lógica del enlace</span>
+                        <span class="num">1.3.2</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.3.2:</b> hacer 1.3.2.1-1.3.2.2.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Contrastar el orden secuencial entre origen y destino</span>
+                            <span class="num">1.3.2.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Descartar enlaces incompatibles entre etapas</span>
+                            <span class="num">1.3.2.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Recorrer la secuencia completa desde el origen hasta las salidas</span>
+                        <span class="num">1.3.3</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.3.3:</b> hacer 1.3.3.1-1.3.3.2.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Localizar componentes aislados sin conexión</span>
+                            <span class="num">1.3.3.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Ordenar la disposición visual de la arquitectura</span>
+                            <span class="num">1.3.3.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+
+              <!-- 1.4 -->
+              <li>
+                <div class="col">
+                  <div class="node l2">
+                    <span class="txt">Consolidar el diseño arquitectónico final</span>
+                    <span class="num">1.4</span>
+                  </div>
+                  <div class="cplan"><b>plan 1.4:</b> hacer 1.4.1; al completar la cobertura, hacer 1.4.2 y 1.4.3 en cualquier orden.</div>
+                  <ul class="vlist">
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Cotejar la arquitectura completa frente al problema inicial</span>
+                        <span class="num">1.4.1</span>
+                      </div>
+                      <div class="vplan"><b>plan 1.4.1:</b> hacer 1.4.1.1-1.4.1.2.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Tachar cada necesidad de 1.1.2 ya presente en el diseño</span>
+                            <span class="num">1.4.1.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Contar las etapas con aprobación frente al total de necesidades</span>
+                            <span class="num">1.4.1.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node leaf l3">
+                        <span class="txt">Generar el diagrama visual de la arquitectura</span>
+                        <span class="num">1.4.2</span>
+                      </div>
+                    </li>
+                    <li>
+                      <div class="node leaf l3">
+                        <span class="txt">Recopilar la especificación técnica final para el equipo</span>
+                        <span class="num">1.4.3</span>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+
+            </ul>
+          </li>
+
+          <!-- ==================== TAREA 2 ==================== -->
+          <li>
+            <div class="node l1 t2">
+              <span class="txt">Refinar un componente específico de un diseño arquitectónico previo</span>
+              <span class="num">2</span>
+            </div>
+            <div class="hplan">
+              <div class="ptxt"><b>plan 2:</b> hacer 2.1-2.2 (opcional si el problema ya es conocido)-2.3-2.4. Si en 2.4 el cambio perjudica el diseño, hacer 2.4.2.2 o volver únicamente a 2.3. Repetir solo para otros componentes con observaciones.</div>
+            </div>
+            <ul class="h">
+
+              <!-- 2.1 -->
+              <li>
+                <div class="col">
+                  <div class="node l2">
+                    <span class="txt">Aislar el componente bajo revisión</span>
+                    <span class="num">2.1</span>
+                  </div>
+                  <div class="cplan"><b>plan 2.1:</b> hacer 2.1.1-2.1.2 en orden. Ante dudas conceptuales en 2.1.2, hacer 2.1.3.</div>
+                  <ul class="vlist">
+                    <li>
+                      <div class="node leaf l3">
+                        <span class="txt">Localizar el componente con observaciones dentro del diseño previo</span>
+                        <span class="num">2.1.1</span>
+                      </div>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Leer la especificación vigente del componente</span>
+                        <span class="num">2.1.2</span>
+                      </div>
+                      <div class="vplan"><b>plan 2.1.2:</b> hacer 2.1.2.1 y 2.1.2.2 en cualquier orden.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Listar sus parámetros operativos actuales</span>
+                            <span class="num">2.1.2.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Leer el fragmento técnico de configuración de referencia</span>
+                            <span class="num">2.1.2.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node leaf l3">
+                        <span class="txt">Consultar la función de los parámetros desconocidos</span>
+                        <span class="num">2.1.3</span>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+
+              <!-- 2.2 -->
+              <li>
+                <div class="col">
+                  <div class="node l2">
+                    <span class="txt">Probar el límite operativo del componente</span>
+                    <span class="num">2.2</span>
+                  </div>
+                  <div class="cplan"><b>plan 2.2 (Bucle de prueba):</b> repetir 2.2.1-2.2.2 con distintos niveles de volumen hasta completar 2.2.3.</div>
+                  <ul class="vlist">
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Fijar distintos niveles teóricos de carga de entrada</span>
+                        <span class="num">2.2.1</span>
+                      </div>
+                      <div class="vplan"><b>plan 2.2.1:</b> hacer 2.2.1.1-2.2.1.2.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Establecer un volumen de demanda moderada</span>
+                            <span class="num">2.2.1.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Establecer un volumen de demanda crítica</span>
+                            <span class="num">2.2.1.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Registrar las métricas resultantes bajo la carga actual</span>
+                        <span class="num">2.2.2</span>
+                      </div>
+                      <div class="vplan"><b>plan 2.2.2:</b> hacer 2.2.2.1 y 2.2.2.2 en cualquier orden.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Comparar el tiempo de respuesta frente al límite aceptable</span>
+                            <span class="num">2.2.2.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Estimar el consumo de capacidad y almacenamiento</span>
+                            <span class="num">2.2.2.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node leaf l3">
+                        <span class="txt">Anotar el cuello de botella principal del componente</span>
+                        <span class="num">2.2.3</span>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+
+              <!-- 2.3 -->
+              <li>
+                <div class="col">
+                  <div class="node l2">
+                    <span class="txt">Ajustar la configuración del componente en forma directa</span>
+                    <span class="num">2.3</span>
+                  </div>
+                  <div class="cplan"><b>plan 2.3 (Reducción de iteraciones):</b> elegir 2.3.1 ante un cambio puntual de parámetros sin reescribir la intención; elegir 2.3.2 ante un cambio de enfoque técnico focalizado; o hacer 2.3.2-2.3.1 en secuencia.</div>
+                  <ul class="vlist">
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Modificar parámetros operativos puntuales</span>
+                        <span class="num">2.3.1</span>
+                      </div>
+                      <div class="vplan"><b>plan 2.3.1:</b> hacer 2.3.1.1-2.3.1.2.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Escribir el parámetro técnico nuevo sobre la lista vigente</span>
+                            <span class="num">2.3.1.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Cotejar el cambio dentro del fragmento de configuración de referencia</span>
+                            <span class="num">2.3.1.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Redefinir el enfoque técnico del componente</span>
+                        <span class="num">2.3.2</span>
+                      </div>
+                      <div class="vplan"><b>plan 2.3.2:</b> hacer 2.3.2.1-2.3.2.2-2.3.2.3.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Seleccionar una alternativa técnica concreta para el problema</span>
+                            <span class="num">2.3.2.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Contrastar la formulación inicial frente a la especificación nueva</span>
+                            <span class="num">2.3.2.2</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Leer la justificación técnica del ajuste sobre el requerimiento original</span>
+                            <span class="num">2.3.2.3</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+
+              <!-- 2.4 -->
+              <li>
+                <div class="col">
+                  <div class="node l2">
+                    <span class="txt">Confirmar la integración del ajuste en el diseño</span>
+                    <span class="num">2.4</span>
+                  </div>
+                  <div class="cplan"><b>plan 2.4:</b> hacer 2.4.1; luego elegir 2.4.2.1 (si resuelve el problema) o 2.4.2.2 (si degrada el diseño). Tras 2.4.2.1, finalizar con 2.4.3.</div>
+                  <ul class="vlist">
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Cotejar el efecto del cambio sobre los componentes adyacentes</span>
+                        <span class="num">2.4.1</span>
+                      </div>
+                      <div class="vplan"><b>plan 2.4.1:</b> hacer 2.4.1.1 y 2.4.1.2 en cualquier orden; luego 2.4.1.3.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Comparar la salida nueva con la entrada del componente posterior</span>
+                            <span class="num">2.4.1.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Comparar la entrada nueva con la salida del componente anterior</span>
+                            <span class="num">2.4.1.2</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Repetir la prueba de 2.2.1 sobre la configuración nueva</span>
+                            <span class="num">2.4.1.3</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node l3">
+                        <span class="txt">Decidir la permanencia definitiva del cambio</span>
+                        <span class="num">2.4.2</span>
+                      </div>
+                      <div class="vplan"><b>plan 2.4.2:</b> elegir 2.4.2.1 si resuelve el problema; elegir 2.4.2.2 si degrada el diseño.</div>
+                      <ul class="vlist">
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Aprobar la versión nueva del componente</span>
+                            <span class="num">2.4.2.1</span>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="node leaf l4">
+                            <span class="txt">Restaurar la configuración original ante resultados adversos</span>
+                            <span class="num">2.4.2.2</span>
+                          </div>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node leaf l3">
+                        <span class="txt">Actualizar la especificación y el diagrama del diseño</span>
+                        <span class="num">2.4.3</span>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+
+            </ul>
+          </li>
+
+        </ul>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<section class="plans">
+  <h2>Descripción de flujos (planes)</h2>
+  <p class="intro">Cada plan indica cómo se combinan las subtareas: el orden de ejecución, los bucles acotados y las ramas condicionales u opcionales. El desglose es general e independiente de una tecnología particular, siguiendo el documento actualizado de Análisis de Usuarios y HTA de DATAFORGE.</p>
+
+  <div class="prow t0">
+    <div class="plab">Plan 0<small>Flujo integrado</small></div>
+    <div>
+      <p class="pshort">Hacer 1-2. Repetir 2 por cada componente con observaciones, dudas técnicas o cambios de carga (o iniciar directamente en 2 si ya existe un borrador previo).</p>
+      <p class="pdesc">Al iniciar un proyecto, el estudiante estructura la arquitectura inicial (Tarea 1) y posteriormente refina componentes puntuales durante revisiones, asesorías o pruebas de carga (Tarea 2). La Tarea 2 también puede ejecutarse de forma independiente sobre un borrador propio, de un compañero o de una sesión anterior.</p>
+    </div>
+  </div>
+
+  <!-- ========== GRUPO TAREA 1 ========== -->
+  <h3 class="grp t1">Tarea 1 · Estructurar una arquitectura inicial de flujo de datos</h3>
+  <div class="ficha">
+    <div><strong>Pre-condiciones</strong>Contar con el enunciado del problema y los criterios de evaluación del proyecto.</div>
+    <div><strong>Frecuencia de uso</strong>Al inicio de un nuevo proyecto o laboratorio de diseño (1 a 2 veces por entrega).</div>
+    <div><strong>Restricciones de tiempo</strong>20 a 35 minutos de diseño conceptual estructurado.</div>
+  </div>
+
+  <div class="prow t1">
+    <div class="plab">Plan 1<small>Flujo general T1</small></div>
+    <div>
+      <p class="pshort">Hacer 1.1-1.2-1.3-1.4 en secuencia. Ante cualquier omisión detectada en 1.3 o 1.4, volver únicamente a 1.2 para la necesidad pendiente.</p>
+      <p class="pdesc">El estudiante descompone el problema, define cada componente, los conecta y consolida el diseño final. Si durante el enlace o el cotejo final falta una necesidad, regresa únicamente a 1.2 sin rehacer todo el proceso.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.1</div>
+    <div>
+      <p class="pshort">Hacer 1.1.1-1.1.2-1.1.3 en orden.</p>
+      <p class="pdesc">Primero se lee el enunciado completo; luego se extraen las necesidades funcionales y finalmente se agrupan las restricciones y criterios de evaluación.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.1.2</div>
+    <div>
+      <p class="pshort">Hacer 1.1.2.1, 1.1.2.2, 1.1.2.3 y 1.1.2.4 en cualquier orden.</p>
+      <p class="pdesc">Se identifican fuentes de origen, tipos de procesamiento, necesidades de almacenamiento persistente y resultados finales conforme se recorre el enunciado.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.1.2.2</div>
+    <div>
+      <p class="pshort">Hacer 1.1.2.2.1 y 1.1.2.2.2 en cualquier orden según el enunciado.</p>
+      <p class="pdesc">Se registran las necesidades de respuesta inmediata y de procesamiento histórico que exija el problema.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.1.3</div>
+    <div>
+      <p class="pshort">Hacer 1.1.3.1 y 1.1.3.2 en cualquier orden.</p>
+      <p class="pdesc">Se recopilan tanto los límites técnicos/de recursos como los criterios obligatorios de evaluación.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.2<small>Bucle acotado</small></div>
+    <div>
+      <p class="pshort">Hacer 1.2.1-1.2.2-1.2.3 por cada necesidad de 1.1.2. Si cumple, aprobar (1.2.3.1) y avanzar a la siguiente necesidad; si falta precisión, hacer 1.2.3.2 reutilizando el contexto previo sin reformular desde cero. Repetir hasta cubrir la lista de 1.1.2.</p>
+      <p class="pdesc">Cada necesidad funcional se resuelve en un ciclo controlado para minimizar rondas de formulación hasta cubrir toda la lista de 1.1.2.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.2.1</div>
+    <div>
+      <p class="pshort">Hacer 1.2.1.1-1.2.1.2-1.2.1.3.</p>
+      <p class="pdesc">Se elige una necesidad pendiente, se sintetiza el propósito del componente en una frase y se incorporan las restricciones de 1.1.3 en la misma instrucción.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.2.2</div>
+    <div>
+      <p class="pshort">Hacer 1.2.2.1; luego 1.2.2.2 y 1.2.2.3 en cualquier orden; hacer 1.2.2.4 solo si hay términos desconocidos.</p>
+      <p class="pdesc">Se revisa la función principal del componente y se cotejan entradas y salidas; la consulta de definiciones técnicas es opcional según el dominio del estudiante.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.2.3</div>
+    <div>
+      <p class="pshort">Elegir 1.2.3.1 si cumple los requisitos; elegir 1.2.3.2 únicamente ante discrepancias técnicas.</p>
+      <p class="pdesc">Aprobar o precisar la instrucción son opciones excluyentes orientadas a converger en una solución válida con el menor número de iteraciones.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.3<small>Bucle de enlace</small></div>
+    <div>
+      <p class="pshort">Repetir 1.3.1-1.3.2 por cada par de componentes consecutivos; al terminar los enlaces, hacer 1.3.3.</p>
+      <p class="pdesc">Se traza y valida cada enlace entre etapas consecutivas (incluyendo bifurcaciones paralelas) y, al concluir, se recorre la arquitectura completa de extremo a extremo.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.3.1</div>
+    <div>
+      <p class="pshort">Hacer 1.3.1.1; hacer 1.3.1.2 ante objetivos paralelos.</p>
+      <p class="pdesc">Siempre se empareja la salida de un componente con la entrada del siguiente; la bifurcación aplica cuando existen rutas paralelas.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.3.2</div>
+    <div>
+      <p class="pshort">Hacer 1.3.2.1-1.3.2.2.</p>
+      <p class="pdesc">Se contrasta el orden secuencial entre origen y destino y se descartan enlaces incompatibles entre etapas.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.3.3</div>
+    <div>
+      <p class="pshort">Hacer 1.3.3.1-1.3.3.2.</p>
+      <p class="pdesc">Se localizan posibles componentes aislados sin conexión y se ordena la disposición visual de toda la arquitectura.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.4</div>
+    <div>
+      <p class="pshort">Hacer 1.4.1; al completar la cobertura, hacer 1.4.2 y 1.4.3 en cualquier orden.</p>
+      <p class="pdesc">El diagrama visual y la especificación técnica para el equipo se generan únicamente después de verificar la cobertura completa del problema inicial.</p>
+    </div>
+  </div>
+  <div class="prow t1">
+    <div class="plab">Plan 1.4.1</div>
+    <div>
+      <p class="pshort">Hacer 1.4.1.1-1.4.1.2.</p>
+      <p class="pdesc">Se tacha cada necesidad de 1.1.2 ya cubierta y se contrasta el conteo de etapas aprobadas frente al total de necesidades.</p>
+    </div>
+  </div>
+  <div class="exc"><b>Excepciones (Tarea 1):</b> El usuario omite restricciones clave al redactar una etapa (generando rondas extra de corrección), traza enlaces entre etapas con datos incompatibles o cierra el diseño dejando necesidades sin cubrir.</div>
+
+  <!-- ========== GRUPO TAREA 2 ========== -->
+  <h3 class="grp t2">Tarea 2 · Refinar un componente específico de un diseño arquitectónico previo</h3>
+  <div class="ficha">
+    <div><strong>Pre-condiciones</strong>Contar con un borrador arquitectónico previo (propio, de un compañero o de una sesión anterior) más una observación docente, duda técnica o cambio de carga.</div>
+    <div><strong>Frecuencia de uso</strong>De forma independiente durante revisiones grupales, asesorías o pruebas de carga (3 a 6 veces por proyecto).</div>
+    <div><strong>Restricciones de tiempo</strong>5 a 12 minutos por componente en revisión.</div>
+  </div>
+
+  <div class="prow t2">
+    <div class="plab">Plan 2<small>Flujo general T2</small></div>
+    <div>
+      <p class="pshort">Hacer 2.1-2.2 (opcional si el problema ya es conocido)-2.3-2.4. Si en 2.4 el cambio perjudica el diseño, hacer 2.4.2.2 o volver únicamente a 2.3. Repetir el ciclo solo para otros componentes con observaciones.</p>
+      <p class="pdesc">El refinamiento aísla un único componente, prueba su límite operativo cuando es necesario, aplica un ajuste directo y confirma su integración sin rehacer la arquitectura completa.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.1</div>
+    <div>
+      <p class="pshort">Hacer 2.1.1-2.1.2 en orden. Ante dudas conceptuales en 2.1.2, hacer 2.1.3.</p>
+      <p class="pdesc">Primero se ubica el componente con observaciones y se lee su especificación vigente; la consulta de parámetros desconocidos ocurre solo si surgen dudas.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.1.2</div>
+    <div>
+      <p class="pshort">Hacer 2.1.2.1 y 2.1.2.2 en cualquier orden.</p>
+      <p class="pdesc">Se revisan la lista de parámetros operativos actuales y el fragmento técnico de configuración de referencia.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.2<small>Bucle de prueba</small></div>
+    <div>
+      <p class="pshort">Repetir 2.2.1-2.2.2 con distintos niveles de volumen hasta completar 2.2.3.</p>
+      <p class="pdesc">Se prueban niveles de demanda moderada y crítica, registrando tiempos de respuesta y consumo de recursos hasta identificar el cuello de botella principal.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.2.1</div>
+    <div>
+      <p class="pshort">Hacer 2.2.1.1-2.2.1.2.</p>
+      <p class="pdesc">Se establece primero un volumen de demanda moderada como referencia y luego un volumen de demanda crítica.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.2.2</div>
+    <div>
+      <p class="pshort">Hacer 2.2.2.1 y 2.2.2.2 en cualquier orden.</p>
+      <p class="pdesc">El tiempo de respuesta frente al límite aceptable y el consumo de capacidad/almacenamiento se registran de forma independiente.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.3<small>Reducción de iteraciones</small></div>
+    <div>
+      <p class="pshort">Elegir 2.3.1 ante un cambio puntual de parámetros sin reescribir la intención; elegir 2.3.2 ante un cambio de enfoque técnico en una sola corrección focalizada; o hacer 2.3.2-2.3.1 en secuencia.</p>
+      <p class="pdesc">Permite resolver observaciones o cuellos de botella de forma directa: ajustando parámetros puntuales, redefiniendo el enfoque técnico o aplicando ambos cambios en orden.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.3.1</div>
+    <div>
+      <p class="pshort">Hacer 2.3.1.1-2.3.1.2.</p>
+      <p class="pdesc">Se escribe el nuevo parámetro sobre la lista vigente y se coteja su reflejo en el fragmento de configuración de referencia.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.3.2</div>
+    <div>
+      <p class="pshort">Hacer 2.3.2.1-2.3.2.2-2.3.2.3.</p>
+      <p class="pdesc">Se selecciona una alternativa técnica concreta, se contrasta la formulación inicial con la nueva y se lee la justificación técnica sobre el requerimiento original.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.4</div>
+    <div>
+      <p class="pshort">Hacer 2.4.1; luego elegir 2.4.2.1 (si resuelve el problema) o 2.4.2.2 (si degrada el diseño). Tras 2.4.2.1, finalizar con 2.4.3.</p>
+      <p class="pdesc">La especificación y el diagrama del diseño solo se actualizan cuando el cambio ha sido validado y aprobado.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.4.1</div>
+    <div>
+      <p class="pshort">Hacer 2.4.1.1 y 2.4.1.2 en cualquier orden; luego 2.4.1.3.</p>
+      <p class="pdesc">Se verifica la compatibilidad de entradas y salidas con los componentes adyacentes y luego se repite la prueba de carga de 2.2.1 sobre la configuración nueva.</p>
+    </div>
+  </div>
+  <div class="prow t2">
+    <div class="plab">Plan 2.4.2</div>
+    <div>
+      <p class="pshort">Elegir 2.4.2.1 si resuelve el problema; elegir 2.4.2.2 si degrada el diseño.</p>
+      <p class="pdesc">Aprobar la nueva versión o restaurar la configuración original son decisiones excluyentes basadas en el cotejo de 2.4.1.</p>
+    </div>
+  </div>
+  <div class="exc"><b>Excepciones (Tarea 2):</b> El usuario intenta corregir un síntoma sin aislar el componente correcto, fija parámetros insuficientes para la carga crítica o introduce un cambio incompatible con etapas adyacentes que obliga a restaurar la versión original.</div>
+</section>
+
+<script>
+  let z=1;
+  const c=document.getElementById('canvas'), s=document.getElementById('stage');
+  function setZ(v){
+    z=Math.max(.3,Math.min(1.5,v));
+    c.style.transform='scale('+z+')';
+    c.style.marginBottom=(c.offsetHeight*(z-1))+'px';
+    c.style.marginRight=(c.offsetWidth*(z-1))+'px';
+  }
+  function zoom(d){setZ(z+d)}
+  function fit(){setZ((s.clientWidth-56)/c.offsetWidth)}
+  window.addEventListener('load',()=>{ if(c.offsetWidth>s.clientWidth) fit(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,474 @@
+{
+  "project": "DataForge — Diseño Guiado de Pipelines Big Data (IHC)",
+  "topic": "Consigna «PIPELINE DE DATOS» (BigData 2025 · UNSA) — Arquitectura Lambda + HTA",
+  "authors": "Henry Aron Yanqui Vera & Anthony Olmer Aroni Jarata",
+  "user_profile": {
+    "group": "Estudiantes novatos en arquitectura de datos y Cloud (Prioridad 1)",
+    "demographics": "19 a 25 años · Pregrado Ciencia de la Computación (UNSA, Arequipa)",
+    "context": "Equipos de máximo 5 integrantes en laboratorio o trabajo remoto",
+    "cognitive_challenge": "Alta carga mental al traducir requerimientos de texto plano a una arquitectura espacial distribuida y formular parámetros técnicos sin experiencia previa en Cloud.",
+    "design_response": "Andamiaje paso a paso (Plan 1.2 con ramas paralelas libres), barra visible de los 4 requisitos de la consigna, diagnóstico guiado de cuellos de botella (Tarea 2) y exploración no destructiva con multiramas."
+  },
+  "official_consigna": {
+    "course": "BigData 2025 (Pregrado 2025A)",
+    "activity": "PIPELINE DE DATOS",
+    "statement": "Configure e implemente los algoritmos necesarios para el funcionamiento de una plataforma para realizar el pipeline de datos.",
+    "mandatory_requirements": [
+      {
+        "id": "req-prod-cons",
+        "hta": "1.1.2.1",
+        "shortLabel": "1. Productores y consumidores",
+        "fullText": "Debe implementar / usar diferentes productores y consumidores.",
+        "requiredNodes": ["01", "03", "04"]
+      },
+      {
+        "id": "req-streaming",
+        "hta": "1.1.2.2",
+        "shortLabel": "2. Framework Streaming",
+        "fullText": "Debe utilizar por lo menos un framework para hacer streaming de datos.",
+        "requiredNodes": ["02"]
+      },
+      {
+        "id": "req-hdfs",
+        "hta": "1.1.2.3",
+        "shortLabel": "3. Almacenamiento HDFS",
+        "fullText": "Debe utilizar HDFS para almacenamiento.",
+        "requiredNodes": ["03"]
+      },
+      {
+        "id": "req-rt-batch",
+        "hta": "1.1.2.4",
+        "shortLabel": "4. Tiempo Real y Batch",
+        "fullText": "Debe mostrar resultados de análisis en tiempo real y en batch.",
+        "requiredNodes": ["04", "05"]
+      }
+    ],
+    "grading_criteria": [
+      "Procesamiento y almacenamiento distribuido",
+      "Resultados de análisis en tiempo real",
+      "Resultados de análisis en batch",
+      "Grupos de máximo 5 personas",
+      "Implementaciones y configuraciones independientes"
+    ]
+  },
+  "hta_workflow": {
+    "root": {
+      "code": "0",
+      "title": "Diseñar el pipeline de datos distribuido de la consigna «PIPELINE DE DATOS»",
+      "plan": "Plan 0: Hacer Tarea 1 y luego Tarea 2. Repetir Tarea 2 mientras exista una deficiencia conceptual, nueva restricción o límite de rendimiento."
+    },
+    "tasks": [
+      {
+        "code": "1",
+        "title": "Tarea 1: Diseñar la arquitectura conceptual del pipeline distribuido",
+        "plan": "Plan 1: Hacer 1.1 → 1.2 → 1.3 → 1.4. En 1.2 hacer primero 01 y 02; luego 03 (HDFS) y 04 (Tiempo Real) en cualquier orden; y cerrar con 05 (Batch).",
+        "subtasks": [
+          { "code": "1.1", "title": "Extraer requisitos técnicos (4 obligatorios) y criterios de calificación", "uiZone": "Barra superior de Consigna" },
+          { "code": "1.2", "title": "Estructurar cada componente (01 → 02 → [03 ∥ 04 en cualquier orden] → 05)", "uiZone": "Chat Izquierdo + Pestaña 1 (Guía)" },
+          { "code": "1.3", "title": "Establecer y comprobar relaciones de flujo (descartar enlace directo 01 → 05)", "uiZone": "Lienzo Central y Puertos" },
+          { "code": "1.4", "title": "Consolidar entregables: diagrama visual y especificación para el equipo (≤ 5)", "uiZone": "Botón Salida Final" }
+        ]
+      },
+      {
+        "code": "2",
+        "title": "Tarea 2: Modificar la configuración de un componente previo del pipeline",
+        "plan": "Plan 2: Hacer 2.1 (Examinar). Si basta, terminar; si no, hacer 2.2 (Evaluar carga) → 2.3 (Reformular) → 2.4 (Validar o Restablecer).",
+        "subtasks": [
+          { "code": "2.1", "title": "Examinar parámetros vigentes, configuración y aclarar dudas técnicas", "uiZone": "Pestañas 2 (Parámetros) y 3 (Dudas)" },
+          { "code": "2.2", "title": "Evaluar carga baja a crítica, medir latencia RT / HDFS y detectar cuello de botella", "uiZone": "Simulador en Pestaña 2" },
+          { "code": "2.3", "title": "Incorporar ajustes puntuales (2.3.1) o redefinir planteamiento inicial (2.3.2)", "uiZone": "Parámetros / Redefinir o Bifurcar Rama" },
+          { "code": "2.4", "title": "Comprobar coherencia, aprobar cambio o restablecer versión original", "uiZone": "Validar Paso / Restablecer / Podar" }
+        ]
+      },
+      {
+        "code": "3",
+        "title": "Tarea 3: Explorar alternativas con Multiramas y Poda Quirúrgica (Extensión IHC)",
+        "plan": "Plan 3: Hacer 3.1 → 3.2 → 3.3 → 3.4 respetando el límite cognitivo de ≤ 5 ramas activas (Sweller).",
+        "subtasks": [
+          { "code": "3.1", "title": "Bifurcar una rama alternativa no destructiva desde un nodo del pipeline", "uiZone": "Botón Bifurcar (Cinta / Inspector)" },
+          { "code": "3.2", "title": "Alternar y comparar ramas manteniendo intacta la Rama A (Base)", "uiZone": "Selector de Ramas (Cinta Inferior)" },
+          { "code": "3.3", "title": "Podar quirúrgicamente la rama descartada hasta su bifurcación padre", "uiZone": "Botón Podar / Podar Camino" },
+          { "code": "3.4", "title": "Deshacer poda o auto-ordenamiento con reversibilidad inmediata", "uiZone": "Botón Deshacer (Cinta Inferior)" }
+        ]
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "lab-bigdata-pipeline",
+      "title": "Consigna «PIPELINE DE DATOS» — Plataforma Distribuida (Streaming + HDFS + RT/Batch)",
+      "topic": "Múltiples Productores • Apache Kafka • HDFS • Análisis Tiempo Real • Análisis Batch",
+      "problem_statement": "Configure e implemente los algoritmos necesarios para el funcionamiento de una plataforma de pipeline de datos con diferentes productores y consumidores, streaming, almacenamiento en HDFS y resultados en tiempo real y en batch (grupos de máximo 5 personas).",
+      "evaluation_criteria": [
+        "Procesamiento y almacenamiento distribuido",
+        "Resultados en tiempo real",
+        "Resultados en batch",
+        "Configuraciones e implementación (equipo ≤ 5)"
+      ],
+      "isStepwise": true,
+      "nodes": [
+        {
+          "id": "01",
+          "stepNumber": 1,
+          "depth": 0,
+          "htaCode": "1.2.1",
+          "type": "requirement_spec",
+          "label": "01 | Productores Múltiples (Ingesta)",
+          "shortTitle": "01 | Productores",
+          "canvasSummary": "Sensores y registros de aplicación emiten eventos JSON en paralelo.",
+          "rubricBadge": "HTA 1.2.1 · Requisito: Diferentes productores de datos",
+          "summary": "Múltiples productores concurrentes (sensores IoT y registros de aplicación) generan eventos estructurados en paralelo hacia el intermediario de streaming.",
+          "subgoal": "Generar flujos simultáneos desde 2 o más fuentes independientes con formato estructurado y clave de reparto.",
+          "htaVerifications": [
+            "1.2.1.2.1 Formato de entrada estructurado (JSON/Avro con marca de tiempo)",
+            "1.2.1.2.2 Envío paralelo con clave de reparto hacia la etapa de streaming"
+          ],
+          "assumptions": [
+            "2 o más productores concurrentes (sensores IoT y registros web)",
+            "Formato estructurado JSON con marca temporal UTC validada",
+            "Clave de partición (device_id) para repartir carga equitativamente",
+            "Tasa configurable de 500 a 5,000 eventos/seg por fuente"
+          ],
+          "codeSpec": "producer = KafkaProducer(\n  bootstrap_servers=['kafka:9092'],\n  key_serializer=lambda k: k.encode('utf-8'),\n  value_serializer=lambda v: json.dumps(v).encode('utf-8')\n)\nproducer.send('eventos-plataforma', key=device_id, value=evento)",
+          "userPrompt": "Necesito iniciar la ingesta con un solo programa secuencial que envíe eventos uno por uno.",
+          "aiProposal": "Definí el Nodo 01 (Productores Múltiples) con fuentes simultáneas y clave de reparto hacia el streaming.",
+          "bottleneckGuide": {
+            "symptom": "Bajo carga alta (> 9,000 ev/s) los eventos sin comprimir saturan la red de ingesta.",
+            "parameterToChange": "Compresión en origen y envío por micro-lotes (linger.ms)",
+            "recommendedFix": "Activar compresión LZ4 y agrupación linger.ms=10 en los productores concurrentes"
+          },
+          "studentGuide": {
+            "what": "Representa las distintas fuentes de datos trabajando al mismo tiempo (sensores, aplicaciones o servidores) que emiten eventos continuos.",
+            "analogy": "Como varias cajas registradoras atendiendo clientes en simultáneo: cada una etiqueta sus comprobantes para repartirlos sin filas.",
+            "input": "Lecturas crudas de sensores y eventos de aplicaciones",
+            "process": "Estructura cada evento en JSON y asigna clave de reparto",
+            "output": "Flujos paralelos hacia 02 | Apache Kafka",
+            "connRule": "HTA 1.3.1 y 1.3.4.1: Se enlaza únicamente con 02 | Apache Kafka. Nunca debe conectarse directo al análisis Batch (05) sin pasar por streaming y HDFS.",
+            "glossary": [
+              {
+                "term": "Productor concurrente",
+                "def": "Proceso emisor independiente que genera eventos al mismo tiempo que otras fuentes sin bloquearlas."
+              },
+              {
+                "term": "Clave de reparto (Key)",
+                "def": "Identificador (como device_id) que asegura que los eventos de una misma fuente viajen en orden y bien distribuidos."
+              }
+            ]
+          },
+          "redefinePresets": [
+            {
+              "label": "Corregir 1 proceso secuencial → Múltiples productores en paralelo con clave",
+              "expectation": "Usar múltiples productores simultáneos (sensores + aplicaciones) con clave de reparto device_id",
+              "idealPrompt": "Necesito múltiples productores simultáneos (sensores y registros de aplicación) enviando eventos JSON en paralelo con clave device_id hacia el streaming."
+            },
+            {
+              "label": "Optimizar carga alta → Compresión LZ4 y formato binario Avro en origen",
+              "expectation": "Serializar eventos en Apache Avro con compresión LZ4 para soportar picos de red",
+              "idealPrompt": "Configurar múltiples productores concurrentes con esquema Apache Avro validado y compresión LZ4 para reducir el tráfico de red."
+            }
+          ],
+          "benchmark": {
+            "type": "Ingesta Multi-Productor",
+            "throughput_eps": 2000,
+            "latency_p99_ms": 22,
+            "sla_target_ms": 150,
+            "avg_event_bytes": 512,
+            "sla_status": "passed",
+            "pipeline": ["Sensores + Apps", "Clave Reparto", "Cola Kafka"]
+          },
+          "status": "current_state"
+        },
+        {
+          "id": "02",
+          "stepNumber": 2,
+          "depth": 1,
+          "htaCode": "1.2.2",
+          "type": "architecture_solution",
+          "label": "02 | Apache Kafka (Framework Streaming)",
+          "shortTitle": "02 | Apache Kafka",
+          "canvasSummary": "Cola distribuida que desacopla emisores y divide el flujo en dos rutas.",
+          "rubricBadge": "HTA 1.2.2 · Requisito: Framework de streaming y desacople",
+          "summary": "Intermediario distribuido de mensajería continua con particiones y retención temporal que entrega los mismos eventos a Tiempo Real y a HDFS sin estorbarse.",
+          "subgoal": "Desacoplar productores y consumidores mediante ≥ 3 particiones y dos grupos independientes de lectura.",
+          "htaVerifications": [
+            "1.2.2.2.1 Separación de dos grupos independientes de lectura (Tiempo Real y HDFS)",
+            "1.2.2.2.2 Retención temporal de mensajes en disco ante picos de carga"
+          ],
+          "assumptions": [
+            "Tópico 'eventos-plataforma' con ≥ 3 particiones distribuidas",
+            "2 grupos independientes de lectura: grupo-tiempo-real y grupo-hdfs",
+            "Retención temporal de 24 horas para absorber picos sin perder datos",
+            "Lectura independiente: cada consumidor avanza a su propio ritmo"
+          ],
+          "codeSpec": "kafka-topics.sh --create --topic eventos-plataforma \\\n  --bootstrap-server kafka:9092 \\\n  --partitions 3 --replication-factor 1\n# Grupos independientes: grupo-tiempo-real (04) y grupo-hdfs (03)",
+          "userPrompt": "Quiero pasar los datos con una cola simple de una sola partición y un único consumidor compartido.",
+          "aiProposal": "Estructuré el Nodo 02 (Apache Kafka) con ≥ 3 particiones y 2 grupos independientes para habilitar en paralelo HDFS (03) y Tiempo Real (04).",
+          "bottleneckGuide": {
+            "symptom": "Excepción HTA Tarea 2: Con pocas particiones bajo ≥ 11,000 ev/s se encolan los mensajes y sube la latencia en vivo.",
+            "parameterToChange": "Número de particiones del tópico y factor de replicación",
+            "recommendedFix": "Aumentar el tópico a 6 particiones distribuidas y factor de replicación 3"
+          },
+          "studentGuide": {
+            "what": "Es el intermediario central de streaming. Recibe todo de los productores y lo guarda ordenado en carriles (particiones) para varios consumidores.",
+            "analogy": "Como una autopista de 3 carriles con dos salidas independientes: los autos fluyen sin atascos tanto hacia alertas rápidas como hacia el archivo histórico.",
+            "input": "Eventos simultáneos desde 01 | Productores",
+            "process": "Reparte en ≥ 3 particiones y separa el avance de cada grupo lector",
+            "output": "Doble salida paralela hacia 03 | HDFS y 04 | Tiempo Real",
+            "connRule": "HTA 1.3.2: Recibe de 01 | Productores y divide el flujo hacia dos consumidores paralelos en cualquier orden: 04 | Tiempo Real y 03 | HDFS.",
+            "glossary": [
+              {
+                "term": "Partición",
+                "def": "Carril paralelo dentro de un tópico que permite repartir la carga entre varios servidores."
+              },
+              {
+                "term": "Grupo de consumidores",
+                "def": "Conjunto de procesos lectores. Tener dos grupos distintos permite que Tiempo Real y HDFS reciban ambos el 100% de los datos."
+              }
+            ]
+          },
+          "redefinePresets": [
+            {
+              "label": "Corregir 1 sola partición → ≥ 3 particiones y 2 grupos independientes",
+              "expectation": "Configurar Kafka con ≥ 3 particiones distribuidas y 2 grupos lectores separados (Tiempo Real y HDFS)",
+              "idealPrompt": "Desacoplar productores y consumidores con Apache Kafka usando al menos 3 particiones distribuidas, retención de 24 h y 2 grupos lectores independientes."
+            },
+            {
+              "label": "Escalar ante carga crítica → 6 particiones y replicación factor 3",
+              "expectation": "Aumentar a 6 particiones y factor de replicación 3 para soportar picos de 15,000 ev/s sin pérdidas",
+              "idealPrompt": "Configurar el tópico de Apache Kafka con 6 particiones distribuidas y factor de replicación 3 para alta disponibilidad bajo carga crítica."
+            }
+          ],
+          "benchmark": {
+            "type": "Streaming Distribuido",
+            "throughput_eps": 3000,
+            "latency_p99_ms": 28,
+            "sla_target_ms": 150,
+            "avg_event_bytes": 512,
+            "sla_status": "passed",
+            "pipeline": ["Productores", "Kafka (3 Part.)", "RT + HDFS"]
+          },
+          "status": "pending"
+        },
+        {
+          "id": "03",
+          "stepNumber": 3,
+          "depth": 2,
+          "htaCode": "1.2.3",
+          "type": "architecture_solution",
+          "label": "03 | Almacenamiento Distribuido (HDFS)",
+          "shortTitle": "03 | HDFS",
+          "canvasSummary": "Guarda el histórico en bloques replicados Parquet particionados por fecha.",
+          "rubricBadge": "HTA 1.2.3 · Requisito: Almacenamiento distribuido en HDFS",
+          "summary": "Sistema de archivos distribuido Hadoop que persiste los eventos históricos en bloques replicados tolerantes a fallos y formato columnar Parquet.",
+          "subgoal": "Persistir el histórico de forma distribuida en HDFS con replicación x3, formato Parquet y carpetas por fecha.",
+          "htaVerifications": [
+            "1.2.3.2.1 Formato columnar optimizado (Apache Parquet con compresión)",
+            "1.2.3.2.2 Particionamiento físico de directorios por fecha (YYYY-MM-DD)"
+          ],
+          "assumptions": [
+            "Factor de replicación distribuida: dfs.replication = 3",
+            "Bloques distribuidos de 128 MB repartidos entre DataNodes",
+            "Formato columnar Apache Parquet con compresión Snappy",
+            "Directorios particionados por fecha: /data/raw/fecha=YYYY-MM-DD/"
+          ],
+          "codeSpec": "hdfs dfs -mkdir -p /data/raw\n# En hdfs-site.xml: dfs.replication=3, dfs.blocksize=134217728\ndf_stream.writeStream.format('parquet')\n  .option('path', 'hdfs://namenode:9000/data/raw/')\n  .partitionBy('fecha').start()",
+          "userPrompt": "Quiero guardar el historial en archivos CSV dentro de una sola carpeta local sin copias.",
+          "aiProposal": "Definí el Nodo 03 (HDFS) con bloques de 128 MB replicados x3, formato Parquet y particionado diario.",
+          "bottleneckGuide": {
+            "symptom": "Excepción HTA Tarea 2: Escribir miles de archivos diminutos por minuto satura la memoria del NameNode y triplica tráfico de red.",
+            "parameterToChange": "Tamaño de micro-lote de escritura y compresión columnar",
+            "recommendedFix": "Compactar escrituras cada 5 min en bloques de 128 MB con compresión Zstandard"
+          },
+          "studentGuide": {
+            "what": "Es el sistema de archivos distribuido exigido en la consigna. Parte los datos históricos en bloques grandes y guarda 3 copias en distintos servidores.",
+            "analogy": "Como archivar tomos encuadernados por fecha y guardar 3 copias en edificios distintos para que nunca se pierda el historial.",
+            "input": "Flujo continuo desde 02 | Apache Kafka (Ruta HDFS)",
+            "process": "Escribe archivos Parquet por fecha y replica bloques x3",
+            "output": "Bloques históricos listos para 05 | Análisis en Batch",
+            "connRule": "HTA 1.3.2.2 y 1.3.3: Recibe desde 02 | Apache Kafka y alimenta exclusivamente a 05 | Análisis en Batch. Es obligatorio antes de ejecutar Batch.",
+            "glossary": [
+              {
+                "term": "Replicación en HDFS (x3)",
+                "def": "Regla que guarda automáticamente 3 copias de cada bloque de 128 MB en servidores distintos para tolerar fallos."
+              },
+              {
+                "term": "Formato Parquet",
+                "def": "Archivo organizado por columnas que ocupa mucho menos espacio que CSV y acelera las consultas masivas en Batch."
+              }
+            ]
+          },
+          "redefinePresets": [
+            {
+              "label": "Corregir CSV local sin copias → HDFS con replicación x3 y Parquet por fecha",
+              "expectation": "Almacenar en HDFS con dfs.replication=3, bloques de 128 MB y Parquet particionado por fecha",
+              "idealPrompt": "Almacenar el histórico en HDFS con factor de replicación 3, bloques de 128 MB y formato columnar Parquet particionado por fecha."
+            },
+            {
+              "label": "Evitar archivos pequeños → Compactación periódica a bloques de 128 MB",
+              "expectation": "Agrupar escrituras cada 5 minutos con compresión Snappy/Zstd para cuidar el NameNode",
+              "idealPrompt": "Configurar la ingesta hacia HDFS agrupando escrituras cada 5 minutos en Parquet comprimido para formar bloques óptimos de 128 MB."
+            }
+          ],
+          "benchmark": {
+            "type": "Almacenamiento HDFS (x3)",
+            "throughput_eps": 2800,
+            "latency_p99_ms": 48,
+            "sla_target_ms": 200,
+            "avg_event_bytes": 512,
+            "sla_status": "passed",
+            "pipeline": ["Ruta HDFS", "Parquet + Fecha", "Bloques x3"]
+          },
+          "status": "pending"
+        },
+        {
+          "id": "04",
+          "stepNumber": 4,
+          "depth": 2,
+          "htaCode": "1.2.4",
+          "type": "architecture_solution",
+          "label": "04 | Análisis en Tiempo Real (Streaming)",
+          "shortTitle": "04 | Tiempo Real",
+          "canvasSummary": "Calcula métricas y alertas en vivo sobre ventanas de 5 s con watermark.",
+          "rubricBadge": "HTA 1.2.4 · Requisito: Resultados de análisis en tiempo real",
+          "summary": "Consumidor analítico en vivo (Spark Structured Streaming) que calcula agregaciones inmediatas sobre ventanas cortas y maneja eventos tardíos.",
+          "subgoal": "Emitir alertas y métricas en vivo leyendo de Kafka con ventanas de 5–10 s y tolerancia a eventos tardíos.",
+          "htaVerifications": [
+            "1.2.4.2.1 Manejo de eventos tardíos dentro de cada ventana (Watermark)",
+            "1.2.4.2.2 Emisión oportuna de alertas y métricas inmediatas en vivo"
+          ],
+          "assumptions": [
+            "Lectura directa en vivo desde Kafka (grupo-tiempo-real)",
+            "Ventanas temporales deslizantes de 5 a 10 segundos",
+            "Umbral de espera (Watermark de 10 s) para eventos con retraso",
+            "Emisión continua de alertas e indicadores hacia monitoreo en vivo"
+          ],
+          "codeSpec": "rt_df = spark.readStream.format('kafka')\n  .option('subscribe', 'eventos-plataforma').load()\nalertas = rt_df.withWatermark('ts', '10 seconds')\n  .groupBy(window('ts', '5 seconds'), 'tipo').count()\nalertas.writeStream.outputMode('update').format('console').start()",
+          "userPrompt": "Para mostrar métricas en vivo quiero hacer consultas repetitivas cada segundo sobre los archivos guardados.",
+          "aiProposal": "Definí el Nodo 04 (Análisis en Tiempo Real) conectado directo a Kafka con ventanas de 5 s y manejo de datos tardíos.",
+          "bottleneckGuide": {
+            "symptom": "Bajo carga crítica (≥ 11,000 ev/s) la latencia supera el límite en vivo de 180 ms por falta de paralelismo en las tareas de ventana.",
+            "parameterToChange": "Paralelismo de particiones shuffle y motor de estado",
+            "recommendedFix": "Ajustar spark.sql.shuffle.partitions=6 (alineado a Kafka) y punto de control en HDFS"
+          },
+          "studentGuide": {
+            "what": "Analiza los datos al vuelo apenas salen de Kafka, calculando conteos, promedios o alertas en pocos segundos sin esperar al cierre diario.",
+            "analogy": "Como el monitor cardíaco de una clínica: detecta picos anormales al instante en vez de esperar los exámenes del mes.",
+            "input": "Flujo activo desde 02 | Apache Kafka (Ruta Tiempo Real)",
+            "process": "Agrupa por ventanas de 5–10 s controlando retrasos con watermark",
+            "output": "Alertas e indicadores verificables en vivo",
+            "connRule": "HTA 1.3.2.1 y 1.3.4.2: Se enlaza directo desde 02 | Apache Kafka en una ruta independiente de HDFS/Batch. Es etapa final de resultados en vivo.",
+            "glossary": [
+              {
+                "term": "Ventana temporal",
+                "def": "Corte corto de tiempo (ej. cada 5 segundos) para resumir cuántos eventos ocurrieron en vivo."
+              },
+              {
+                "term": "Watermark (tolerancia a tardíos)",
+                "def": "Margen máximo de espera (ej. 10 s) para incluir mensajes que viajaron con retraso por la red sin agotar la memoria."
+              }
+            ]
+          },
+          "redefinePresets": [
+            {
+              "label": "Corregir consultas lentas a disco → Ventanas en vivo de 5 s con watermark",
+              "expectation": "Procesar el flujo directo desde Kafka con ventanas de 5 s y watermark de 10 s para datos tardíos",
+              "idealPrompt": "Analizar el flujo en tiempo real desde Kafka usando Spark Structured Streaming con ventanas de 5 segundos, watermark de 10 segundos y emisión continua de alertas."
+            },
+            {
+              "label": "Asegurar recuperación ante fallos → Punto de control (checkpoint) en HDFS",
+              "expectation": "Habilitar checkpoint distribuido y paralelismo alineado a las particiones de Kafka",
+              "idealPrompt": "Configurar el análisis en tiempo real con paralelismo distribuido y directorio de recuperación (checkpoint) sobre HDFS."
+            }
+          ],
+          "benchmark": {
+            "type": "Análisis Tiempo Real",
+            "throughput_eps": 2500,
+            "latency_p99_ms": 62,
+            "sla_target_ms": 180,
+            "avg_event_bytes": 512,
+            "sla_status": "passed",
+            "pipeline": ["Ruta RT", "Ventana 5s", "Alertas Vivo"]
+          },
+          "status": "pending"
+        },
+        {
+          "id": "05",
+          "stepNumber": 5,
+          "depth": 3,
+          "htaCode": "1.2.5",
+          "type": "benchmark_milestone",
+          "label": "05 | Análisis en Batch (Spark Batch)",
+          "shortTitle": "05 | Spark Batch",
+          "canvasSummary": "Lee bloques históricos de HDFS en paralelo para reportes consolidados.",
+          "rubricBadge": "HTA 1.2.5 · Requisito: Resultados de análisis en batch",
+          "summary": "Motor de procesamiento distribuido por lotes (Apache Spark Batch) que lee directamente los bloques históricos de HDFS para producir reportes globales.",
+          "subgoal": "Procesar grandes volúmenes históricos desde HDFS en paralelo para generar reportes periódicos consolidados.",
+          "htaVerifications": [
+            "1.2.5.2.1 Lectura distribuida directa desde los bloques de HDFS",
+            "1.2.5.2.2 Generación de reportes globales y tablas consolidadas periódicas"
+          ],
+          "assumptions": [
+            "Lectura directa desde bloques Parquet en hdfs://namenode:9000/data/raw/",
+            "Ejecución distribuida en paralelo entre múltiples nodos ejecutores",
+            "Podado de particiones por fecha para leer solo el rango requerido",
+            "Generación de reportes consolidados en /data/gold/ para el informe"
+          ],
+          "codeSpec": "df_hist = spark.read.parquet('hdfs://namenode:9000/data/raw/')\nreporte = df_hist.filter('valor IS NOT NULL')\n  .groupBy('fecha', 'categoria')\n  .agg(avg('valor').alias('promedio'), count('*').alias('total'))\nreporte.write.mode('overwrite').parquet('hdfs://namenode:9000/data/gold/')",
+          "userPrompt": "Para sacar el reporte histórico quiero descargar todos los datos a una sola computadora y usar una hoja de cálculo.",
+          "aiProposal": "Cerré el pipeline con el Nodo 05 (Apache Spark Batch) leyendo directamente los bloques distribuidos de HDFS.",
+          "bottleneckGuide": {
+            "symptom": "Con millones de registros históricos, las agrupaciones desbalanceadas sobrecargan un solo ejecutor.",
+            "parameterToChange": "Ejecución adaptativa (AQE) y filtrado por partición de fecha",
+            "recommendedFix": "Activar spark.sql.adaptive.enabled=true y lectura filtrada por fecha en HDFS"
+          },
+          "studentGuide": {
+            "what": "Ejecuta análisis masivos periódicos sobre todo el historial guardado en HDFS, repartiendo el cálculo entre varios servidores.",
+            "analogy": "Como elaborar el balance anual de una empresa repartiendo cada mes entre varios analistas que trabajan en paralelo.",
+            "input": "Bloques Parquet históricos desde 03 | HDFS",
+            "process": "Filtra, cruza y agrega grandes volúmenes en paralelo",
+            "output": "Reportes globales consolidados (resultados en batch)",
+            "connRule": "HTA 1.3.3 y 1.3.4.1: Lee únicamente desde 03 | HDFS. Nunca debe conectarse directo desde 01 | Productores ni saltarse HDFS.",
+            "glossary": [
+              {
+                "term": "Análisis en Batch (por lotes)",
+                "def": "Procesamiento programado sobre grandes volúmenes históricos ya persistidos en HDFS para obtener reportes completos."
+              },
+              {
+                "term": "Localidad de datos",
+                "def": "Principio distribuido donde Spark envía el cálculo a los mismos nodos que guardan los bloques de HDFS para no saturar la red."
+              }
+            ]
+          },
+          "redefinePresets": [
+            {
+              "label": "Corregir cálculo en 1 sola PC → Spark Batch distribuido leyendo de HDFS",
+              "expectation": "Procesar el histórico directamente sobre los bloques distribuidos de HDFS con Apache Spark Batch",
+              "idealPrompt": "Ejecutar el análisis en batch con Apache Spark leyendo directamente los bloques Parquet distribuidos en HDFS para generar reportes consolidados."
+            },
+            {
+              "label": "Optimizar agrupaciones masivas → Ejecución Adaptativa (AQE) activada",
+              "expectation": "Habilitar spark.sql.adaptive.enabled=true para equilibrar particiones automáticamente en Batch",
+              "idealPrompt": "Configurar Apache Spark Batch sobre HDFS con Adaptive Query Execution (AQE) activado y escritura de resultados consolidados en /data/gold/."
+            }
+          ],
+          "benchmark": {
+            "type": "Spark Batch sobre HDFS",
+            "throughput_eps": 3500,
+            "latency_p99_ms": 85,
+            "sla_target_ms": 250,
+            "avg_event_bytes": 512,
+            "sla_status": "passed",
+            "pipeline": ["HDFS Histórico", "Spark Batch", "Reporte Global"]
+          },
+          "status": "pending"
+        }
+      ],
+      "edges": [
+        { "source": "01", "target": "02", "type": "derivation", "label": "Eventos JSON" },
+        { "source": "02", "target": "04", "type": "derivation", "label": "Ruta Tiempo Real" },
+        { "source": "02", "target": "03", "type": "derivation", "label": "Ruta HDFS" },
+        { "source": "03", "target": "05", "type": "derivation", "label": "Bloques HDFS" }
+      ]
+    }
+  ]
+}

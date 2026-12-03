@@ -1,0 +1,1127 @@
+/* ==========================================================================
+   DATAFORGE — DESIGN SYSTEM DUAL-THEME (MODO OSCURO / MODO CLARO)
+   WCAG 2.1 AA >= 4.5:1 verificado en ambos modos, Panel Izquierdo ↔ Lienzo
+   (Negro puro / Blanco puro), Panel Derecho 100% teñido por nodo (BT.709 +
+   Machado 2009), Cero fuentes < 12px en UI y Animaciones de 1 sola ejecución
+   ========================================================================== */
+
+:root,
+body.theme-dark {
+  color-scheme: dark;
+  --app-bg: #000000;
+  --header-bg: #050507;
+  --header-border: #27272a;
+
+  /* Panel Izquierdo (Negro puro) y Lienzo Central (Negro profundo) */
+  --left-bg: #000000;
+  --left-header-bg: #050505;
+  --left-surface-bg: #0c0c10;
+  --left-surface-alt: #14141c;
+  --left-border: #2e2e36;
+
+  --canvas-bg: #08080a;
+  --canvas-dot: #262626;
+  --node-card-bg: #0d121d;
+  --node-card-surface: #151d2e;
+  --node-card-border: #3b475c;
+
+  /* Modales, Cinta Inferior y Superficies Flotantes */
+  --float-bg: #0b0f19;
+  --float-surface: #111827;
+  --float-border: #334155;
+  --code-bg: #060911;
+  --code-text: #86efac;
+
+  /* Tipografía */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* Botones secundarios y estados */
+  --btn-sec-bg: #151b26;
+  --btn-sec-hover: #1e293b;
+  --btn-sec-text: #f1f5f9;
+  --btn-sec-border: #475569;
+
+  --btn-warn-bg: #451a03;
+  --btn-warn-hover: #78350f;
+  --btn-warn-text: #fde68a;
+  --btn-warn-border: #d97706;
+
+  --btn-danger-bg: #4c0519;
+  --btn-danger-hover: #881337;
+  --btn-danger-text: #fecdd3;
+  --btn-danger-border: #e11d48;
+
+  --badge-brand-bg: #1e1b4b;
+  --badge-brand-text: #c7d2fe;
+  --badge-brand-border: #6366f1;
+
+  --badge-success-bg: #052e16;
+  --badge-success-text: #a7f3d0;
+  --badge-success-border: #10b981;
+
+  --badge-warn-bg: #422006;
+  --badge-warn-text: #fde68a;
+  --badge-warn-border: #f59e0b;
+
+  --badge-error-bg: #4c0519;
+  --badge-error-text: #fecdd3;
+  --badge-error-border: #f43f5e;
+
+  --input-bg: #090b10;
+  --input-border: #475569;
+  --input-text: #f8fafc;
+  --input-placeholder: #94a3b8;
+
+  --minimap-bg: #070a11;
+
+  /* Panel Derecho (valores por defecto del Nodo 01 Celeste Oscuro) */
+  --ins-panel-bg: #082f49;
+  --ins-header-bg: #0c4a6e;
+  --ins-surface-bg: #062033;
+  --ins-surface-alt: #0a3a58;
+  --ins-border-color: #38bdf8;
+  --ins-divider-color: rgba(125, 211, 252, 0.28);
+  --ins-text-primary: #f8fafc;
+  --ins-text-secondary: #e2e8f0;
+  --ins-accent-text: #bae6fd;
+  --ins-accent-hex: #38bdf8;
+  --ins-badge-bg: #041929;
+  --ins-badge-text: #bae6fd;
+}
+
+body.theme-light {
+  color-scheme: light;
+  --app-bg: #ffffff;
+  --header-bg: #ffffff;
+  --header-border: #cbd5e1;
+
+  /* Panel Izquierdo (Blanco puro) y Lienzo Central (Blanco suave) */
+  --left-bg: #ffffff;
+  --left-header-bg: #ffffff;
+  --left-surface-bg: #f8fafc;
+  --left-surface-alt: #f1f5f9;
+  --left-border: #cbd5e1;
+
+  --canvas-bg: #f8fafc;
+  --canvas-dot: #cbd5e1;
+  --node-card-bg: #ffffff;
+  --node-card-surface: #f1f5f9;
+  --node-card-border: #94a3b8;
+
+  /* Modales, Cinta Inferior y Superficies Flotantes */
+  --float-bg: #ffffff;
+  --float-surface: #f8fafc;
+  --float-border: #cbd5e1;
+  --code-bg: #0f172a;
+  --code-text: #86efac;
+
+  /* Tipografía de alto contraste */
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+
+  /* Botones secundarios y estados */
+  --btn-sec-bg: #f1f5f9;
+  --btn-sec-hover: #e2e8f0;
+  --btn-sec-text: #0f172a;
+  --btn-sec-border: #94a3b8;
+
+  --btn-warn-bg: #fef3c7;
+  --btn-warn-hover: #fde68a;
+  --btn-warn-text: #78350f;
+  --btn-warn-border: #b45309;
+
+  --btn-danger-bg: #ffe4e6;
+  --btn-danger-hover: #fecdd3;
+  --btn-danger-text: #9f1239;
+  --btn-danger-border: #e11d48;
+
+  --badge-brand-bg: #e0e7ff;
+  --badge-brand-text: #312e81;
+  --badge-brand-border: #6366f1;
+
+  --badge-success-bg: #dcfce7;
+  --badge-success-text: #14532d;
+  --badge-success-border: #15803d;
+
+  --badge-warn-bg: #fef3c7;
+  --badge-warn-text: #78350f;
+  --badge-warn-border: #b45309;
+
+  --badge-error-bg: #ffe4e6;
+  --badge-error-text: #9f1239;
+  --badge-error-border: #e11d48;
+
+  --input-bg: #ffffff;
+  --input-border: #94a3b8;
+  --input-text: #0f172a;
+  --input-placeholder: #475569;
+
+  --minimap-bg: #f1f5f9;
+
+  /* Panel Derecho (valores por defecto del Nodo 01 Celeste Claro) */
+  --ins-panel-bg: #e0f2fe;
+  --ins-header-bg: #bae6fd;
+  --ins-surface-bg: #ffffff;
+  --ins-surface-alt: #f0f9ff;
+  --ins-border-color: #0284c7;
+  --ins-divider-color: rgba(3, 105, 161, 0.22);
+  --ins-text-primary: #0f172a;
+  --ins-text-secondary: #1e293b;
+  --ins-accent-text: #075985;
+  --ins-accent-hex: #38bdf8;
+  --ins-badge-bg: #ffffff;
+  --ins-badge-text: #075985;
+}
+
+/* Base Body */
+body {
+  background-color: var(--app-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.45;
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
+/* Superficies semánticas del Header, Panel Izquierdo y Lienzo */
+.app-header {
+  background-color: var(--header-bg);
+  border-bottom: 1px solid var(--header-border);
+  transition: background-color 0.22s ease, border-color 0.22s ease;
+}
+
+#left-chat-panel {
+  background-color: var(--left-bg);
+  border-right: 1px solid var(--left-border);
+  color: var(--text-primary);
+  overflow: visible;
+  transition: width 0.24s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.22s ease, border-color 0.22s ease;
+}
+
+.left-panel-header,
+.left-panel-footer {
+  background-color: var(--left-header-bg);
+  border-color: var(--left-border);
+}
+
+.left-surface {
+  background-color: var(--left-surface-bg);
+  border: 1px solid var(--left-border);
+  color: var(--text-primary);
+}
+
+.left-surface-alt {
+  background-color: var(--left-surface-alt);
+  border: 1px solid var(--left-border);
+  color: var(--text-primary);
+}
+
+.float-panel {
+  background-color: var(--float-bg);
+  border: 1px solid var(--float-border);
+  color: var(--text-primary);
+}
+
+.float-surface {
+  background-color: var(--float-surface);
+  border: 1px solid var(--float-border);
+  color: var(--text-primary);
+}
+
+.theme-text-primary { color: var(--text-primary); }
+.theme-text-secondary { color: var(--text-secondary); }
+.theme-text-muted { color: var(--text-muted); }
+.theme-border { border-color: var(--left-border); }
+
+.theme-input {
+  background-color: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--input-text);
+}
+.theme-input::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+.theme-input:focus-within,
+.theme-input:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+}
+
+/* ==========================================================================
+   PANEL DERECHO (#inspector-panel) — TEÑIDO COMPLETO POR COLOR DEL NODO
+   ========================================================================== */
+#inspector-panel {
+  background-color: var(--ins-panel-bg);
+  border-left: 4px solid var(--ins-border-color);
+  color: var(--ins-text-primary);
+  overflow: visible;
+  transition: width 0.24s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease;
+}
+
+#inspector-panel.ins-empty-mode {
+  background-color: var(--left-bg);
+  border-left: 1px solid var(--left-border);
+  color: var(--text-primary);
+}
+
+.ins-header-bar {
+  background-color: var(--ins-header-bg);
+  border-bottom: 1px solid var(--ins-border-color);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.ins-tablist {
+  background-color: var(--ins-surface-bg);
+  border-bottom: 1px solid var(--ins-border-color);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.ins-surface {
+  background-color: var(--ins-surface-bg);
+  border: 1px solid var(--ins-border-color);
+  color: var(--ins-text-primary);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.ins-surface-soft {
+  background-color: var(--ins-surface-alt);
+  border: 1px solid var(--ins-border-color);
+  color: var(--ins-text-primary);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.ins-divide > * + * {
+  border-top: 1px solid var(--ins-divider-color);
+}
+
+.ins-text-primary { color: var(--ins-text-primary); }
+.ins-text-secondary { color: var(--ins-text-secondary); }
+.ins-accent-text { color: var(--ins-accent-text); }
+
+.ins-input {
+  background-color: var(--ins-surface-bg);
+  border: 1px solid var(--ins-border-color);
+  color: var(--ins-text-primary);
+}
+.ins-input::placeholder {
+  color: var(--ins-text-secondary);
+  opacity: 1;
+}
+.ins-input:focus-within,
+.ins-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ins-border-color);
+}
+
+/* Acordeones <details> del Panel Derecho */
+.ins-accordion {
+  background-color: var(--ins-surface-bg);
+  border: 1px solid var(--ins-border-color);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.ins-accordion summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ins-text-primary);
+  user-select: none;
+}
+
+.ins-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.ins-accordion summary .accordion-chevron {
+  transition: transform 0.2s ease;
+}
+
+.ins-accordion[open] summary .accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.ins-accordion-body {
+  padding: 0 0.85rem 0.85rem 0.85rem;
+  border-top: 1px solid var(--ins-divider-color);
+}
+
+/* Pestañas del Inspector */
+.inspector-tab-btn {
+  position: relative;
+  color: var(--ins-text-secondary);
+  border-bottom: 3px solid transparent;
+  transition: all 0.18s ease;
+}
+
+.inspector-tab-btn.is-active {
+  color: var(--ins-text-primary);
+  background-color: var(--ins-header-bg);
+  border-bottom-color: var(--ins-border-color);
+  font-weight: 700;
+}
+
+.inspector-tab-btn:not(.is-active):hover {
+  color: var(--ins-text-primary);
+  background-color: var(--ins-surface-alt);
+}
+
+/* ==========================================================================
+   SISTEMA UNIFICADO DE BOTONES (WCAG AA >= 4.5:1 EN MODO OSCURO Y CLARO)
+   ========================================================================== */
+.btn-primary {
+  background-color: #047857; /* 5.48:1 con #ffffff */
+  color: #ffffff;
+  border: 1px solid #10b981;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  cursor: pointer;
+}
+.btn-primary:hover {
+  background-color: #065f46;
+  border-color: #34d399;
+}
+
+.btn-brand {
+  background-color: #4338ca; /* 8.09:1 con #ffffff */
+  color: #ffffff;
+  border: 1px solid #6366f1;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  cursor: pointer;
+}
+.btn-brand:hover {
+  background-color: #3730a3;
+  border-color: #818cf8;
+}
+
+.btn-secondary {
+  background-color: var(--btn-sec-bg);
+  color: var(--btn-sec-text);
+  border: 1px solid var(--btn-sec-border);
+  border-radius: 0.5rem;
+  font-weight: 600;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  cursor: pointer;
+}
+.btn-secondary:hover {
+  background-color: var(--btn-sec-hover);
+}
+
+.btn-warning {
+  background-color: var(--btn-warn-bg);
+  color: var(--btn-warn-text);
+  border: 1px solid var(--btn-warn-border);
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  cursor: pointer;
+}
+.btn-warning:hover {
+  background-color: var(--btn-warn-hover);
+}
+
+.btn-danger {
+  background-color: var(--btn-danger-bg);
+  color: var(--btn-danger-text);
+  border: 1px solid var(--btn-danger-border);
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  cursor: pointer;
+}
+.btn-danger:hover {
+  background-color: var(--btn-danger-hover);
+}
+
+/* Botones y chips multilínea (definidos DESPUÉS de .btn-* para ganar en cascada) */
+.btn-multiline {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.375;
+}
+
+.ins-quick-chip {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.375;
+}
+
+.modal-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background-color: var(--btn-sec-bg);
+  color: var(--btn-sec-text);
+  border: 1px solid var(--btn-sec-border);
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+.modal-close-btn:hover {
+  background-color: var(--btn-sec-hover);
+}
+
+/* Badges semánticos dual-theme (WCAG >= 6.7:1 en ambos modos) */
+.badge-brand {
+  background-color: var(--badge-brand-bg);
+  color: var(--badge-brand-text);
+  border: 1px solid var(--badge-brand-border);
+}
+.badge-success {
+  background-color: var(--badge-success-bg);
+  color: var(--badge-success-text);
+  border: 1px solid var(--badge-success-border);
+}
+.badge-warn {
+  background-color: var(--badge-warn-bg);
+  color: var(--badge-warn-text);
+  border: 1px solid var(--badge-warn-border);
+}
+.badge-error {
+  background-color: var(--badge-error-bg);
+  color: var(--badge-error-text);
+  border: 1px solid var(--badge-error-border);
+}
+
+/* Focus Ring visible para accesibilidad por teclado */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+.graph-node:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.55);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.85);
+}
+
+/* ==========================================================================
+   LIENZO CENTRAL Y TARJETAS DE NODOS (OPACITY 1.0 PARA CONTRASTE >= 4.5:1)
+   ========================================================================== */
+.canvas-grid {
+  background-color: var(--canvas-bg);
+  background-image: radial-gradient(var(--canvas-dot) 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+  transition: background-color 0.22s ease;
+}
+
+.graph-node {
+  position: absolute;
+  width: 236px;
+  background-color: var(--node-card-bg);
+  color: var(--text-primary);
+  border: 2px solid var(--node-card-border);
+  border-radius: 12px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.22s ease;
+  user-select: none;
+  cursor: grab;
+}
+
+.graph-node:active {
+  cursor: grabbing;
+}
+
+.graph-node:hover {
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.35);
+  z-index: 25 !important;
+}
+
+.graph-node.selected {
+  box-shadow: 0 0 0 3px var(--node-accent, #38bdf8), 0 16px 32px -10px rgba(0, 0, 0, 0.45);
+  z-index: 30 !important;
+}
+
+.graph-node.status-pending-step {
+  border-style: dashed;
+  opacity: 1; /* Contraste completo >= 4.5:1; diferenciado por borde punteado + insignia */
+}
+
+/* SVG Edges */
+.edge-path {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke 0.2s ease, stroke-width 0.2s ease;
+}
+
+.edge-label-bg {
+  fill: var(--float-bg);
+  stroke: var(--float-border);
+  stroke-width: 1;
+}
+
+.edge-label-text {
+  fill: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Slider */
+input[type=range] {
+  -webkit-appearance: none;
+  background: transparent;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 50%;
+  background: #4f46e5;
+  border: 2px solid #ffffff;
+  cursor: pointer;
+  margin-top: -5px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+input[type=range]::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 6px;
+  cursor: pointer;
+  background: var(--btn-sec-border);
+  border-radius: 3px;
+}
+
+/* Code / Config Box (>= 12px) */
+.code-spec-box {
+  background-color: var(--code-bg);
+  color: var(--code-text);
+  border: 1px solid #334155;
+  border-radius: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+/* Simulador Canvas */
+.pipeline-stage-frame {
+  background: var(--minimap-bg);
+  border: 1px solid var(--ins-border-color);
+  border-radius: 10px;
+}
+
+/* ==========================================================================
+   ANIMACIONES DE ATENCIÓN BREVES (0.32s - 0.45s, 1 SOLA EJECUCIÓN)
+   ========================================================================== */
+@keyframes nodePopIn {
+  0% { opacity: 0; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.animate-node-pop {
+  animation: nodePopIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes singleAttentionPulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+  70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+.feedback-corrected-card {
+  animation: singleAttentionPulse 0.45s ease-out 1;
+}
+
+@keyframes promptReadyPulse {
+  0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.72); border-color: #6366f1; }
+  70% { box-shadow: 0 0 0 9px rgba(99, 102, 241, 0); border-color: #6366f1; }
+  100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+}
+.prompt-ready-pulse {
+  animation: promptReadyPulse 0.42s ease-out 1;
+}
+
+@keyframes codeUpdatedPulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75); border-color: #10b981; }
+  70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); border-color: #10b981; }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+.code-updated-pulse {
+  animation: codeUpdatedPulse 0.42s ease-out 1;
+}
+
+@keyframes redefineFlashOnce {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+  70% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+.redefine-active-ring {
+  animation: redefineFlashOnce 0.42s ease-out 1;
+}
+
+@keyframes errorShakeOnce {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-3px); }
+}
+.input-error-active {
+  border-color: #e11d48 !important;
+  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.35) !important;
+  animation: errorShakeOnce 0.32s ease-in-out 1;
+}
+
+/* ==========================================================================
+   PANELES COLAPSABLES CON PESTAÑAS ANCLADAS AL BORDE Y CINTA INFERIOR
+   ========================================================================== */
+.side-panel-clip {
+  transition: opacity 0.18s ease, visibility 0.18s ease;
+}
+
+.panel-collapsed-left {
+  width: 0px !important;
+  min-width: 0px !important;
+  border-right-width: 0px !important;
+  box-shadow: none !important;
+}
+.panel-collapsed-left .side-panel-clip {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.panel-collapsed-right {
+  width: 0px !important;
+  min-width: 0px !important;
+  border-left-width: 0px !important;
+  box-shadow: none !important;
+}
+.panel-collapsed-right .side-panel-clip {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Único control persistente por panel: asa vertical simétrica en el borde del lienzo */
+.panel-edge-handle {
+  position: absolute;
+  top: 44%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 70px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--float-bg);
+  color: var(--text-primary);
+  border: 1.5px solid var(--float-border);
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease;
+}
+
+.panel-edge-handle:hover {
+  background-color: var(--btn-sec-hover);
+  border-color: #6366f1;
+}
+
+.panel-edge-handle-left {
+  left: 100%;
+  border-left: 0;
+  border-radius: 0 12px 12px 0;
+}
+
+.panel-edge-handle-right {
+  right: 100%;
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+}
+
+/* Pestaña derecha toma el tinte del nodo activo cuando el inspector está desplegado */
+#inspector-panel:not(.panel-collapsed-right):not(.ins-empty-mode) .panel-edge-handle-right {
+  background-color: var(--ins-header-bg);
+  border-color: var(--ins-border-color);
+  color: var(--ins-text-primary);
+}
+#inspector-panel:not(.panel-collapsed-right):not(.ins-empty-mode) .panel-edge-handle-right:hover {
+  background-color: var(--ins-surface-alt);
+  border-color: var(--ins-border-color);
+}
+
+.panel-edge-chevron {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Invertir dirección del chevron al desplegar */
+.panel-edge-handle[aria-expanded="true"] .panel-edge-chevron {
+  transform: rotate(180deg);
+}
+
+/* Toggle accesible para Tipeo Demo (ON/OFF · Alt+T) */
+.btn-demo-toggle {
+  border: 1px solid var(--btn-sec-border);
+  background-color: var(--btn-sec-bg);
+  color: var(--btn-sec-text);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.btn-demo-toggle.is-on {
+  background-color: var(--badge-brand-bg);
+  color: var(--badge-brand-text);
+  border-color: var(--badge-brand-border);
+}
+.btn-demo-toggle:hover {
+  filter: brightness(1.06);
+}
+
+/* Selector de ruta activa para Plan HTA 1.2 (03 ∥ 04) */
+.parallel-choice-pill {
+  background-color: var(--btn-sec-bg);
+  color: var(--btn-sec-text);
+  border: 1.5px solid var(--btn-sec-border);
+  border-radius: 0.5rem;
+  font-weight: 700;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  cursor: pointer;
+}
+.parallel-choice-pill.is-active {
+  background-color: var(--badge-brand-bg);
+  color: var(--badge-brand-text);
+  border-color: var(--badge-brand-border);
+}
+
+#central-decision-ribbon {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#central-decision-ribbon.is-collapsed #central-ribbon-body {
+  display: none;
+}
+
+.designer-toolbar.is-collapsed {
+  display: none !important;
+}
+
+/* ==========================================================================
+   MICRO-ANIMACIÓN TEMÁTICA DATAFORGE — MARTILLO FORJANDO (0.45s, 1 EJECUCIÓN)
+   ========================================================================== */
+.dataforge-forge-target-rel {
+  position: relative;
+}
+
+.dataforge-hammer-fx {
+  position: absolute;
+  top: -16px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 45;
+  overflow: visible;
+}
+
+.dataforge-hammer-fx.is-prompt {
+  top: -10px;
+  right: 10px;
+  width: 38px;
+  height: 38px;
+}
+
+.forge-hammer-svg {
+  width: 28px;
+  height: 28px;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  transform-origin: 78% 78%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  animation: dataforgeHammerStrike 0.45s cubic-bezier(0.22, 0.85, 0.36, 1) 1 forwards;
+}
+
+.dataforge-hammer-fx.is-prompt .forge-hammer-svg {
+  width: 24px;
+  height: 24px;
+}
+
+.forge-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--forge-accent, #f59e0b);
+  border: 1px solid var(--forge-spark-stroke, #ffffff);
+  box-shadow: 0 0 6px var(--forge-accent, #f59e0b);
+  top: 22px;
+  left: 12px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.forge-spark-1 {
+  animation: dataforgeSpark1 0.45s ease-out 1 forwards;
+}
+.forge-spark-2 {
+  width: 5px;
+  height: 5px;
+  animation: dataforgeSpark2 0.45s ease-out 1 forwards;
+}
+.forge-spark-3 {
+  width: 4px;
+  height: 4px;
+  animation: dataforgeSpark3 0.45s ease-out 1 forwards;
+}
+
+.forge-impact-pulse {
+  animation: dataforgeImpactPulse 0.45s ease-out 1;
+}
+
+.forge-reduced-highlight {
+  box-shadow: 0 0 0 3px var(--forge-accent, #6366f1) !important;
+  border-color: var(--forge-accent, #6366f1) !important;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+@keyframes dataforgeHammerStrike {
+  0% {
+    opacity: 0;
+    transform: rotate(-35deg) scale(0.85);
+  }
+  20% {
+    opacity: 1;
+    transform: rotate(-35deg) scale(1);
+  }
+  48% {
+    opacity: 1;
+    transform: rotate(12deg) scale(1.06);
+  }
+  74% {
+    opacity: 0.95;
+    transform: rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(0deg) scale(0.92);
+  }
+}
+
+@keyframes dataforgeSpark1 {
+  0%, 42% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  54% { opacity: 1; transform: translate(-11px, -9px) scale(1.1); }
+  100% { opacity: 0; transform: translate(-19px, -14px) scale(0.3); }
+}
+
+@keyframes dataforgeSpark2 {
+  0%, 44% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  56% { opacity: 1; transform: translate(-4px, -13px) scale(1.05); }
+  100% { opacity: 0; transform: translate(-6px, -21px) scale(0.25); }
+}
+
+@keyframes dataforgeSpark3 {
+  0%, 45% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  58% { opacity: 1; transform: translate(-12px, 5px) scale(1); }
+  100% { opacity: 0; transform: translate(-19px, 10px) scale(0.25); }
+}
+
+@keyframes dataforgeImpactPulse {
+  0% { box-shadow: 0 0 0 0 var(--forge-accent-glow, rgba(99, 102, 241, 0.7)); }
+  50% { box-shadow: 0 0 0 8px var(--forge-accent-glow, rgba(99, 102, 241, 0.25)); }
+  100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dataforge-hammer-fx,
+  .forge-hammer-svg,
+  .forge-spark {
+    display: none !important;
+    animation: none !important;
+  }
+  .forge-impact-pulse,
+  .animate-node-pop,
+  .feedback-corrected-card,
+  .prompt-ready-pulse,
+  .code-updated-pulse,
+  .redefine-active-ring {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   PUERTOS DE CONEXIÓN Y VALIDACIÓN SEMÁNTICA REDUNDANTE
+   ========================================================================== */
+.node-port {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 2.5px solid var(--node-card-bg);
+  z-index: 35;
+  cursor: crosshair;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.node-port-in { left: -10px; }
+.node-port-out { right: -10px; }
+
+.node-port:hover {
+  transform: translateY(-50%) scale(1.25);
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35);
+}
+
+.node-drop-valid {
+  box-shadow: 0 0 0 3px #10b981, 0 0 20px rgba(16, 185, 129, 0.4) !important;
+  border-color: #10b981 !important;
+  border-style: solid !important;
+}
+.node-drop-valid::after {
+  content: '✓ Conexión válida';
+  position: absolute;
+  top: -28px;
+  right: 8px;
+  background-color: #047857;
+  color: #ffffff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid #34d399;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.node-drop-invalid {
+  box-shadow: 0 0 0 3px #e11d48, 0 0 20px rgba(225, 29, 72, 0.35) !important;
+  border-color: #e11d48 !important;
+  border-style: dashed !important;
+}
+.node-drop-invalid::after {
+  content: '✕ No compatible';
+  position: absolute;
+  top: -28px;
+  right: 8px;
+  background-color: #9f1239;
+  color: #ffffff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid #fb7185;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.connection-drag-line {
+  fill: none;
+  stroke-width: 3;
+  stroke-dasharray: 7 5;
+  pointer-events: none;
+}
+
+#connection-drag-tooltip {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 8px;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+  max-width: 340px;
+}
+
+/* Modal Backdrop */
+.modal-overlay {
+  background-color: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+/* ==========================================================================
+   POPOVER DE CONSIGNA EN HEADER (CLICK, HOVER, FOCUS-WITHIN Y ESCAPE SC 1.4.13)
+   ========================================================================== */
+.task-popover-wrapper {
+  position: relative;
+}
+
+.task-popover-trigger {
+  cursor: pointer;
+}
+
+.task-popover-bridge {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  padding-top: 8px;
+  width: 400px;
+  max-width: calc(100vw - 2rem);
+  z-index: 60;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+}
+
+.task-popover-wrapper:not(.is-dismissed):hover .task-popover-bridge,
+.task-popover-wrapper:not(.is-dismissed):focus-within .task-popover-bridge,
+.task-popover-wrapper.is-open .task-popover-bridge {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}

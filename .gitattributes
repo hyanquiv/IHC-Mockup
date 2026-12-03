@@ -1,0 +1,25 @@
+# Estandarizar saltos de linea a Unix (LF) por defecto en todos los archivos de texto
+* text=auto eol=lf
+
+# Archivos web, codigo, datos, documentacion y scripts (LF explicito)
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+
+# Scripts nativos de Windows (CRLF)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Archivos binarios comunes
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff2 binary
+*.pdf binary
+*.pyc binary
