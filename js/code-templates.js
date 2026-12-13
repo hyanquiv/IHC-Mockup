@@ -659,36 +659,30 @@ const CodeTemplates = {
       tokens.push({ type: 'code', value: codePart.slice(lastIndex) });
     }
 
-    const pyKw = /\b(import|from|def|return|with|as|lambda|if|else|for|in|and|or|not|None|True|False)\b/g;
-    const bashFlags = /(--[a-zA-Z0-9-]+|-[a-zA-Z])\b/g;
-    const bashCmds = /\b(kafka-topics\.sh|hdfs|dfs|export)\b/g;
-    const numRegex = /\b(\d+(?:\.\d+)?)\b/g;
-    const fnRegex = /\b([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()/g;
+    const pyTokenRegex = /\b(import|from|def|return|with|as|lambda|if|else|for|in|and|or|not|None|True|False)\b|\b([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()|\b(\d+(?:\.\d+)?)\b/g;
+    const bashTokenRegex = /\b(kafka-topics\.sh|hdfs|dfs|export)\b|(--[a-zA-Z0-9-]+)|\b([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()|\b(\d+(?:\.\d+)?)\b/g;
 
     tokens.forEach(tok => {
       if (tok.type === 'str') {
         html += `<span class="tok-str">${esc(tok.value)}</span>`;
       } else {
-        let seg = esc(tok.value);
+        const seg = esc(tok.value);
         if (language === 'bash') {
-          seg = seg.replace(bashCmds, '<span class="tok-kw">$1</span>');
-          seg = seg.replace(bashFlags, '<span class="tok-flag">$1</span>');
-          seg = seg.replace(fnRegex, '<span class="tok-fn">$1</span>');
-          seg = seg.replace(numRegex, '<span class="tok-num">$1</span>');
+          html += seg.replace(bashTokenRegex, (m, cmd, flag, fn, num) => {
+            if (cmd) return `<span class="tok-kw">${cmd}</span>`;
+            if (flag) return `<span class="tok-flag">${flag}</span>`;
+            if (fn) return `<span class="tok-fn">${fn}</span>`;
+            if (num) return `<span class="tok-num">${num}</span>`;
+            return m;
+          });
         } else {
-          // Aplicar placeholders temporales para evitar anidar spans en atributos
-          const stash = [];
-          const keep = (cls, val) => {
-            const idx = stash.length;
-            stash.push(`<span class="${cls}">${val}</span>`);
-            return `\u0001${idx}\u0002`;
-          };
-          seg = seg.replace(pyKw, (m) => keep('tok-kw', m));
-          seg = seg.replace(fnRegex, (m) => keep('tok-fn', m));
-          seg = seg.replace(numRegex, (m) => keep('tok-num', m));
-          seg = seg.replace(/\u0001(\d+)\u0002/g, (_, idx) => stash[Number(idx)]);
+          html += seg.replace(pyTokenRegex, (m, kw, fn, num) => {
+            if (kw) return `<span class="tok-kw">${kw}</span>`;
+            if (fn) return `<span class="tok-fn">${fn}</span>`;
+            if (num) return `<span class="tok-num">${num}</span>`;
+            return m;
+          });
         }
-        html += seg;
       }
     });
 

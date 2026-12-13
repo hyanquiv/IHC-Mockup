@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DATAFORGE — Entorno Paso a Paso de Pipeline Big Data</title>
+  <title>DATAFORGE — Asistente Interactivo de Pipeline Big Data</title>
   <link rel="icon" type="image/jpeg" href="icono_sin_texto.jpeg">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,7 +46,7 @@
   <!-- ============================================================== -->
   <header id="app-top-header" class="app-header h-[54px] flex items-center justify-between px-4 shrink-0 z-40 shadow-sm relative overflow-visible">
 
-    <!-- Izquierda: Logo + Popover de consigna base -->
+    <!-- Izquierda: Logo + Popover de proyecto -->
     <div class="flex items-center gap-3 min-w-0 overflow-visible">
       <div class="flex items-center gap-2 shrink-0">
         <img src="icono_sin_texto.jpeg" alt="Logo de DATAFORGE" class="w-8 h-8 rounded-lg object-cover shrink-0 border border-slate-500/30">
@@ -76,9 +76,7 @@
               </span>
               <span class="text-xs font-mono px-2 py-0.5 rounded badge-brand shrink-0">Hasta 5</span>
             </div>
-            <p class="text-xs theme-text-secondary leading-relaxed" id="header-scenario-topic">
-              Diseña e implementa una plataforma distribuida con múltiples productores y consumidores, streaming, almacenamiento en HDFS y resultados en tiempo real y batch.
-            </p>
+            <p class="text-xs theme-text-secondary leading-relaxed" id="header-scenario-topic"></p>
             <div class="pt-2 border-t theme-border space-y-1.5">
               <span class="text-xs font-bold theme-text-primary block">Objetivos del proyecto:</span>
               <div id="header-evaluation-criteria" class="flex flex-wrap gap-1.5"></div>
@@ -88,20 +86,34 @@
       </div>
     </div>
 
-    <!-- Derecha: Progreso + Selector de ramas/hipótesis + Tema + Exportar -->
+    <!-- Derecha: Progreso + Ramas + Artefacto + Tema + Exportar -->
     <div class="flex items-center gap-2 shrink-0">
       <span id="header-progress-pill" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg badge-brand shrink-0">
-        0/5 etapas verificadas
+        0/5
       </span>
 
       <label for="select-active-branch-header" class="sr-only">Rama o hipótesis activa</label>
       <select
         id="select-active-branch-header"
-        class="theme-input rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[170px] cursor-pointer hidden sm:block"
-        title="Alternar entre la rama base y tus hipótesis"
+        class="theme-input rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[165px] cursor-pointer hidden sm:block"
+        title="Cambiar entre Rama Base e hipótesis"
       >
         <option value="branch-a">Rama A (Base)</option>
       </select>
+
+      <button
+        id="btn-toggle-artifact-header"
+        type="button"
+        onclick="toggleArtifactPanel()"
+        aria-controls="artifact-panel"
+        aria-expanded="false"
+        class="btn-secondary px-2.5 py-1.5 text-xs"
+        title="Mostrar u ocultar el panel lateral del Mapa del Pipeline"
+      >
+        <i data-lucide="layout-panel-right" class="w-3.5 h-3.5 text-brand-500"></i>
+        <span class="hidden md:inline">Mapa</span>
+        <span id="header-artifact-badge" class="font-mono text-xs px-1.5 py-0.5 rounded badge-brand">0/5</span>
+      </button>
 
       <button
         id="btn-toggle-theme"
@@ -121,103 +133,150 @@
         type="button"
         onclick="openDeliverableModal()"
         class="btn-secondary px-3 py-1.5 text-xs shrink-0"
-        title="Descargar código consolidado por etapa y guía para el equipo"
+        title="Exportar mapa visual, código consolidado y guía del equipo"
       >
         <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-500"></i>
-        <span class="hidden sm:inline">Exportar Código y Guía</span>
-        <span class="sm:hidden">Exportar</span>
+        <span>Exportar</span>
       </button>
     </div>
   </header>
 
   <!-- ============================================================== -->
-  <!-- WORKSPACE: RIEL LATERAL COLAPSABLE + FLUJO VERTICAL DE ETAPAS  -->
+  <!-- DOS REGIONES PRINCIPALES: CHAT CONVERSACIONAL + ARTEFACTO      -->
   <!-- ============================================================== -->
   <div class="flex-1 flex overflow-hidden relative">
 
-    <!-- RIEL LATERAL IZQUIERDO (COLAPSADO POR DEFECTO + PESTAÑA EN BORDE) -->
-    <aside
-      id="left-step-rail"
-      class="panel-collapsed-left w-[304px] relative flex flex-col shrink-0 z-30 shadow-xl"
-      aria-label="Mapa vertical de sub-objetivos y contexto"
-    >
-      <div class="side-panel-clip w-full h-full overflow-hidden flex flex-col">
-        <div class="w-[304px] h-full flex flex-col min-w-0">
-          <div class="px-4 py-3 surface-header border-b theme-border flex items-center justify-between gap-2 shrink-0">
-            <h2 class="text-sm font-bold theme-text-primary flex items-center gap-2 truncate">
-              <i data-lucide="list-tree" class="w-4 h-4 text-brand-500 shrink-0"></i>
-              <span>Mapa del Pipeline</span>
-            </h2>
-            <span id="rail-progress-pill" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full badge-brand shrink-0">
-              0/5
-            </span>
-          </div>
+    <!-- REGIÓN A: HILO CONVERSACIONAL DE IA + COMPOSITOR INFERIOR ANCLADO -->
+    <main id="chat-workspace" class="flex-1 flex flex-col min-w-0 overflow-hidden" aria-label="Conversación interactiva del pipeline de datos">
 
-          <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
-            <section aria-label="Sub-objetivos del pipeline">
-              <div id="rail-subgoal-map"></div>
-            </section>
+      <!-- Franja compacta de etapas y ramas -->
+      <div class="px-5 py-2 surface-1 border-b theme-border flex items-center justify-between gap-2 flex-wrap shrink-0">
+        <div id="chat-step-strip"></div>
+        <div id="chat-branch-strip"></div>
+      </div>
 
-            <section class="p-3 rounded-xl surface-subtle border theme-border space-y-2" aria-label="Integridad del flujo de datos">
-              <h3 class="text-xs font-bold theme-text-primary flex items-center gap-1.5">
-                <i data-lucide="git-merge" class="w-3.5 h-3.5 text-brand-500"></i>
-                <span>Flujo de dependencias</span>
-              </h3>
-              <ul id="rail-dependency-list" class="space-y-1.5"></ul>
-            </section>
-
-            <details class="p-3 rounded-xl surface-subtle border theme-border space-y-2">
-              <summary class="text-xs font-bold theme-text-primary cursor-pointer flex items-center justify-between gap-2 select-none">
-                <span class="flex items-center gap-1.5">
-                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand-500"></i>
-                  <span>Contexto del problema</span>
-                </span>
-                <i data-lucide="chevron-down" class="w-3.5 h-3.5 theme-text-secondary"></i>
-              </summary>
-              <div id="rail-problem-context-body" class="pt-2 space-y-2"></div>
-            </details>
-          </div>
+      <!-- Hilo cronológico desplazable -->
+      <div id="chat-thread-scroll" class="flex-1 overflow-y-auto px-5 sm:px-8 py-6">
+        <div id="chat-thread" class="max-w-[820px] w-full mx-auto space-y-6 pb-4" role="log" aria-live="polite" aria-label="Hilo de mensajes y respuestas del asistente">
+          <!-- Renderizado dinámicamente por stepwise-workbench.js -->
         </div>
       </div>
 
-      <!-- Pestaña única anclada en el borde izquierdo -->
+      <!-- Compositor anclado en la parte inferior -->
+      <footer id="chat-composer-footer" class="px-5 sm:px-8 py-3.5 shrink-0 z-20">
+        <div class="max-w-[820px] w-full mx-auto space-y-2.5">
+          <div id="chat-composer-suggestions"></div>
+
+          <form id="form-chat-composer" class="space-y-1.5" novalidate>
+            <label for="chat-input" class="sr-only">Escribe tu requerimiento o pregunta para el asistente</label>
+            <div class="flex items-end gap-2">
+              <textarea
+                id="chat-input"
+                rows="1"
+                placeholder="Describe la Etapa 01 (Ingesta de eventos) o haz una pregunta..."
+                class="flex-1 theme-input rounded-xl px-3.5 py-2.5 text-xs leading-relaxed resize-none"
+              ></textarea>
+              <button id="btn-chat-send" type="submit" class="btn-secondary px-3.5 py-2 text-xs shrink-0" aria-label="Enviar mensaje">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Enviar</span>
+              </button>
+            </div>
+            <p id="error-chat-composer" class="hidden text-xs badge-error px-2.5 py-1.5 rounded-lg font-medium" role="alert"></p>
+          </form>
+        </div>
+      </footer>
+    </main>
+
+    <!-- REGIÓN B: PANEL LATERAL DE ARTEFACTO VISUAL DINÁMICO -->
+    <aside
+      id="artifact-panel"
+      class="panel-collapsed-right relative flex flex-col shrink-0 z-30 shadow-xl"
+      aria-label="Artefacto: Mapa del Pipeline"
+    >
+      <!-- Pestaña anclada en el borde izquierdo del panel de artefacto -->
       <button
-        id="btn-edge-left-rail"
+        id="btn-edge-artifact"
         type="button"
-        onclick="toggleLeftRail()"
-        aria-controls="left-step-rail"
+        onclick="toggleArtifactPanel()"
+        aria-controls="artifact-panel"
         aria-expanded="false"
-        aria-label="Abrir mapa de etapas"
-        title="Abrir mapa de etapas"
-        class="panel-edge-handle-left"
+        aria-label="Abrir mapa del pipeline"
+        title="Abrir mapa del pipeline"
+        class="panel-edge-handle-right"
       >
         <svg class="panel-edge-chevron w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="9 18 15 12 9 6"></polyline>
+          <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
       </button>
-    </aside>
 
-    <!-- ÁREA CENTRAL: FLUJO VERTICAL DE TARJETAS PASO A PASO -->
-    <main id="workbench-main" class="flex-1 overflow-y-auto px-6 sm:px-10 py-5" aria-label="Área de trabajo paso a paso con asunciones y código">
-      <div class="max-w-[1060px] mx-auto space-y-5 pb-12">
+      <div class="artifact-panel-clip w-full h-full overflow-hidden flex flex-col">
+        <!-- Cabecera del Artefacto -->
+        <div class="px-4 py-3 surface-1 border-b theme-border flex items-center justify-between gap-2 shrink-0 flex-wrap">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-lg badge-brand flex items-center justify-center shrink-0">
+              <i data-lucide="workflow" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <h2 class="text-xs font-extrabold theme-text-primary truncate">Artefacto: Mapa del Pipeline</h2>
+              <span id="artifact-branch-pill" class="text-xs font-mono theme-text-secondary block truncate">Rama A (Base)</span>
+            </div>
+          </div>
 
-        <!-- Sub-barra de migas de etapas + acciones de hipótesis -->
-        <div id="workbench-subbar" class="p-3 rounded-2xl surface-card border theme-border flex items-center justify-between gap-3 flex-wrap">
-          <div id="workbench-step-breadcrumbs"></div>
-          <div id="workbench-branch-actions"></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="artifact-status-pill" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-brand">0/5 verificadas</span>
+            <button type="button" onclick="openArtifactZoomModal()" class="btn-secondary p-1.5 text-xs" title="Ampliar mapa del pipeline" aria-label="Ampliar mapa del pipeline">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" onclick="ArtifactRenderer.downloadImage('svg')" class="btn-secondary px-2 py-1 text-xs font-mono" title="Descargar imagen vectorial SVG">SVG</button>
+            <button type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-secondary px-2 py-1 text-xs font-mono" title="Descargar imagen PNG">PNG</button>
+          </div>
         </div>
 
-        <!-- Alerta pedagógica ante intento de saltar dependencias -->
-        <div id="workbench-blocked-banner" class="hidden"></div>
+        <!-- Cuerpo desplazable del Artefacto -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+          <!-- Banner destacado al completar 5/5 -->
+          <div id="artifact-complete-banner" class="hidden"></div>
 
-        <!-- Tarjetas de Sub-objetivos (Bloque A · Bloque B · Bloque C) -->
-        <div id="workbench-cards-stack" class="space-y-5"></div>
+          <!-- Lámina vectorial arquitectónica dinámica -->
+          <div id="artifact-svg-host" class="rounded-2xl overflow-hidden shadow-sm"></div>
 
-        <!-- Compositor para crear la siguiente etapa del flujo -->
-        <div id="workbench-composer-section"></div>
-
+          <!-- Métricas en vivo y leyenda -->
+          <div id="artifact-live-metrics" class="space-y-2.5"></div>
+        </div>
       </div>
-    </main>
+    </aside>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL AMPLIAR ARTEFACTO VISUAL (VISTA LIGHTBOX)                -->
+  <!-- ============================================================== -->
+  <div id="modal-artifact-zoom" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-zoom-title">
+    <div class="float-panel rounded-2xl w-full max-w-6xl max-h-[92vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
+      <div class="p-4 float-surface border-b flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg badge-brand flex items-center justify-center shrink-0">
+            <i data-lucide="workflow" class="w-4 h-4"></i>
+          </div>
+          <h2 id="modal-zoom-title" class="text-sm font-bold theme-text-primary">Vista ampliada — Artefacto: Mapa del Pipeline</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="ArtifactRenderer.downloadImage('svg')" class="btn-secondary px-3 py-1.5 text-xs">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Descargar SVG</span>
+          </button>
+          <button type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-brand px-3 py-1.5 text-xs">
+            <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
+            <span>Descargar PNG</span>
+          </button>
+          <button type="button" onclick="closeArtifactZoomModal()" aria-label="Cerrar vista ampliada" class="modal-close-btn">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto p-5">
+        <div id="artifact-zoom-svg-host" class="w-full"></div>
+      </div>
+    </div>
   </div>
 
   <!-- ============================================================== -->
@@ -247,7 +306,7 @@
   </div>
 
   <!-- ============================================================== -->
-  <!-- MODAL EXPORTAR CÓDIGO CONSOLIDADO Y GUÍA DEL EQUIPO            -->
+  <!-- MODAL EXPORTAR: IMAGEN PNG/SVG + CÓDIGO + GUÍA DEL EQUIPO      -->
   <!-- ============================================================== -->
   <div id="modal-deliverable" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="deliverable-branch-title">
     <div class="float-panel rounded-2xl w-full max-w-5xl max-h-[92vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
@@ -257,12 +316,8 @@
             <i data-lucide="package-check" class="w-5 h-5"></i>
           </div>
           <div class="min-w-0">
-            <h2 class="text-sm font-bold theme-text-primary truncate" id="deliverable-branch-title">
-              Exportar Código Consolidado y Guía del Equipo
-            </h2>
-            <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">
-              Rama A (Base) · 0/5 etapas verificadas
-            </p>
+            <h2 class="text-sm font-bold theme-text-primary truncate" id="deliverable-branch-title">Exportar Mapa, Código y Guía del Equipo</h2>
+            <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">Rama A (Base) · 0/5 etapas verificadas</p>
           </div>
         </div>
         <button type="button" onclick="closeDeliverableModal()" aria-label="Cerrar exportación" class="modal-close-btn">
@@ -277,32 +332,55 @@
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-5 space-y-4">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-xs font-bold theme-text-primary">Descargar scripts individuales por etapa:</span>
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <!-- 1. Mapa Visual PNG / SVG -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
+              <i data-lucide="image" class="w-4 h-4 text-sky-500"></i>
+              <span>1. Artefacto visual del pipeline (PNG / SVG)</span>
+            </h3>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-export-artifact-svg" class="btn-secondary px-3 py-1.5 text-xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Descargar SVG</span>
+              </button>
+              <button type="button" id="btn-export-artifact-png" class="btn-brand px-3 py-1.5 text-xs">
+                <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
+                <span>Descargar PNG</span>
+              </button>
+            </div>
+          </div>
+          <div id="deliverable-artifact-preview" class="rounded-xl overflow-hidden border theme-border"></div>
+        </section>
+
+        <!-- Scripts individuales -->
+        <div class="flex items-center justify-between gap-2 flex-wrap pt-1 border-t theme-border">
+          <span class="text-xs font-bold theme-text-primary">Scripts individuales por etapa:</span>
           <div id="deliverable-stage-downloads" class="flex items-center gap-1.5 flex-wrap"></div>
         </div>
 
+        <!-- 2. Código consolidado + 3. Guía del equipo -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section class="flex flex-col space-y-2.5">
+          <section class="flex flex-col space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
                 <i data-lucide="file-code-2" class="w-4 h-4 text-brand-500"></i>
-                <span>1. Código consolidado (.py / .sh)</span>
+                <span>2. Código consolidado (.py / .sh)</span>
               </h3>
               <button type="button" id="btn-download-code-bundle" class="btn-brand px-3 py-1.5 text-xs">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 <span>Descargar scripts</span>
               </button>
             </div>
-            <pre id="deliverable-code-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed overflow-auto max-h-[380px] select-all"></pre>
+            <pre id="deliverable-code-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed overflow-auto max-h-[300px] select-all"></pre>
           </section>
 
-          <section class="flex flex-col space-y-2.5">
+          <section class="flex flex-col space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
                 <i data-lucide="book-open-check" class="w-4 h-4 text-emerald-500"></i>
-                <span>2. Guía técnica del equipo (máx. 5)</span>
+                <span>3. Guía técnica del equipo (máx. 5)</span>
               </h3>
               <div class="flex items-center gap-1.5">
                 <button type="button" id="btn-copy-deliverable-guide" class="btn-secondary px-2.5 py-1.5 text-xs">
@@ -315,7 +393,7 @@
                 </button>
               </div>
             </div>
-            <pre id="deliverable-guide-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap overflow-auto max-h-[380px] select-all"></pre>
+            <pre id="deliverable-guide-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap overflow-auto max-h-[300px] select-all"></pre>
           </section>
         </div>
       </div>
@@ -347,25 +425,21 @@
 
       <form id="form-create-branch" class="p-4 space-y-3.5 text-xs">
         <div class="space-y-1.5">
-          <span class="text-xs font-bold theme-text-primary block">Alternativas técnicas sugeridas (actualizan asunciones y código):</span>
+          <span class="text-xs font-bold theme-text-primary block">Alternativas técnicas sugeridas:</span>
           <div id="branch-suggestions-container" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
         </div>
-
         <div class="space-y-1">
           <label for="new-branch-title" class="text-xs font-bold theme-text-primary block">Nombre de la hipótesis *</label>
           <input type="text" id="new-branch-title" required placeholder="Ej. Parquet + Zstandard + compactación 5 min" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
         </div>
-
         <div class="space-y-1">
           <label for="new-branch-summary" class="text-xs font-bold theme-text-primary block">¿Qué técnica estás probando? *</label>
           <textarea id="new-branch-summary" required rows="2" placeholder="Describe qué cambia respecto a la Rama A (Base)..." class="w-full theme-input rounded-lg px-3 py-2 text-xs"></textarea>
         </div>
-
         <div class="space-y-1">
-          <label for="new-branch-details" class="text-xs font-bold theme-text-primary block">Asunción técnica adicional (opcional)</label>
+          <label for="new-branch-details" class="text-xs font-bold theme-text-primary block">Parámetro adicional (opcional)</label>
           <input type="text" id="new-branch-details" placeholder="Ej. min.insync.replicas=2" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
         </div>
-
         <div class="flex items-center justify-end gap-2 pt-2 border-t theme-border">
           <button type="button" onclick="BranchManager.closeBranchModal()" class="btn-secondary px-4 py-2 text-xs">Cancelar</button>
           <button type="submit" class="btn-brand px-4 py-2 text-xs">
@@ -378,7 +452,7 @@
   </div>
 
   <!-- ============================================================== -->
-  <!-- MODAL COMPARAR RAMAS (CÓDIGO Y MÉTRICAS LADO A LADO)           -->
+  <!-- MODAL COMPARAR RAMAS                                           -->
   <!-- ============================================================== -->
   <div id="modal-compare-branches" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-compare-title">
     <div class="float-panel rounded-2xl w-full max-w-5xl max-h-[90vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
@@ -400,14 +474,12 @@
     </div>
   </div>
 
-  <!-- Contenedores de avisos breves (esquina inferior derecha para no tapar el contenido) -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
-  <div id="toast-container-bottom" class="fixed bottom-16 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Scripts modulares sin build -->
   <script src="js/code-templates.js"></script>
   <script src="js/pipeline-simulator.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/artifact-renderer.js"></script>
   <script src="js/branch-manager.js"></script>
   <script src="js/stepwise-workbench.js"></script>
   <script src="js/app.js"></script>

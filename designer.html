@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DATAFORGE — Vista Evaluador / Diseñador (Stepwise Big Data)</title>
+  <title>DATAFORGE — Vista Diseñador / Evaluador (Chat IA + Artefacto + HTA)</title>
   <link rel="icon" type="image/jpeg" href="icono_sin_texto.jpeg">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,7 +46,6 @@
   <!-- ============================================================== -->
   <header id="app-top-header" class="app-header h-[54px] flex items-center justify-between px-4 shrink-0 z-40 shadow-sm relative overflow-visible">
 
-    <!-- Izquierda: Logo + Badge Evaluador + Popover consigna -->
     <div class="flex items-center gap-3 min-w-0 overflow-visible">
       <div class="flex items-center gap-2 shrink-0">
         <img src="icono_sin_texto.jpeg" alt="Logo de DATAFORGE" class="w-8 h-8 rounded-lg object-cover shrink-0 border border-slate-500/30">
@@ -74,9 +73,7 @@
         <div class="task-popover-bridge">
           <div id="header-task-popover" role="region" aria-label="Consigna oficial del proyecto" class="float-panel rounded-xl p-4 shadow-2xl space-y-2.5 text-left">
             <div class="flex items-start justify-between gap-2">
-              <span class="text-xs font-bold theme-text-primary leading-snug" id="header-scenario-title">
-                Consigna «PIPELINE DE DATOS» — Plataforma Distribuida (Streaming + HDFS + RT/Batch)
-              </span>
+              <span class="text-xs font-bold theme-text-primary leading-snug" id="header-scenario-title"></span>
               <span class="text-xs font-mono px-2 py-0.5 rounded badge-brand shrink-0">Equipo ≤ 5</span>
             </div>
             <p class="text-xs theme-text-secondary leading-relaxed" id="header-scenario-topic"></p>
@@ -89,7 +86,6 @@
       </div>
     </div>
 
-    <!-- Derecha: Toggle Barra Evaluador + Progreso + Ramas + Tema + Exportar -->
     <div class="flex items-center gap-2 shrink-0">
       <button
         id="btn-toggle-designer-bar"
@@ -106,17 +102,31 @@
       </button>
 
       <span id="header-progress-pill" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg badge-brand shrink-0">
-        0/5 etapas verificadas
+        0/5
       </span>
 
       <label for="select-active-branch-header" class="sr-only">Rama o hipótesis activa</label>
       <select
         id="select-active-branch-header"
-        class="theme-input rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[165px] cursor-pointer hidden sm:block"
+        class="theme-input rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[160px] cursor-pointer hidden sm:block"
         title="Cambiar entre ramas / hipótesis"
       >
         <option value="branch-a">Rama A (Base)</option>
       </select>
+
+      <button
+        id="btn-toggle-artifact-header"
+        type="button"
+        onclick="toggleArtifactPanel()"
+        aria-controls="artifact-panel"
+        aria-expanded="false"
+        class="btn-secondary px-2.5 py-1.5 text-xs"
+        title="Mostrar u ocultar el panel lateral del Artefacto"
+      >
+        <i data-lucide="layout-panel-right" class="w-3.5 h-3.5 text-brand-500"></i>
+        <span class="hidden md:inline">Artefacto</span>
+        <span id="header-artifact-badge" class="font-mono text-xs px-1.5 py-0.5 rounded badge-brand">0/5</span>
+      </button>
 
       <button
         id="btn-toggle-theme"
@@ -136,20 +146,22 @@
         type="button"
         onclick="openDeliverableModal()"
         class="btn-secondary px-3 py-1.5 text-xs shrink-0"
-        title="Exportar código consolidado y guía de implementación"
+        title="Exportar Artefacto PNG/SVG, Código consolidado y Guía"
       >
         <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-500"></i>
-        <span class="hidden sm:inline">Exportar Código y Guía</span>
-        <span class="sm:hidden">Exportar</span>
+        <span>Exportar</span>
       </button>
     </div>
   </header>
 
   <!-- ============================================================== -->
-  <!-- BARRA COLAPSABLE DE EVALUADOR (REQUISITOS + ÁRBOL HTA + DEMO)  -->
+  <!-- BARRA COLAPSABLE DE EVALUADOR / DISEÑADOR (HTA + PLANES 1.1–3.4)-->
   <!-- ============================================================== -->
-  <div id="designer-toolbar" class="designer-toolbar px-4 py-1.5 flex items-center justify-between gap-2 flex-wrap shrink-0 z-30" role="region" aria-label="Barra de evaluación de requisitos y herramientas HTA">
-    <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+  <div id="designer-toolbar" class="designer-toolbar px-4 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0 z-30" role="region" aria-label="Barra de evaluación HTA, planes y requisitos">
+    <div class="flex items-center gap-2 flex-wrap min-w-0">
+      <span id="designer-hta-plan-live" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded badge-warn shrink-0" title="Plan HTA activo en tiempo real">
+        Plan 1.1 → 1.2.1 · Listo para Etapa 01
+      </span>
       <span id="designer-reqs-counter" class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-brand shrink-0">
         Requisitos: 0/4
       </span>
@@ -157,7 +169,7 @@
     </div>
 
     <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-      <button id="btn-open-hta-guide" type="button" onclick="openHtaGuideModal()" class="btn-secondary px-2.5 py-1 text-xs" title="Ver Análisis de Usuarios (UNSA) y Árbol HTA (T1, T2, T3)">
+      <button id="btn-open-hta-guide" type="button" onclick="openHtaGuideModal()" class="btn-secondary px-2.5 py-1 text-xs" title="Abrir Árbol HTA Completo y mapeo de planes">
         <i data-lucide="network" class="w-3.5 h-3.5 text-brand-500"></i>
         <span>Árbol HTA</span>
       </button>
@@ -167,116 +179,151 @@
         <span id="btn-freemode-label">Modo: Guiado</span>
       </button>
 
-      <button id="btn-validate-all" type="button" onclick="openConfirmValidateAllModal()" class="btn-secondary px-2.5 py-1 text-xs" title="Desbloquear y verificar las 5 etapas automáticamente">
+      <button id="btn-validate-all" type="button" onclick="openConfirmValidateAllModal()" class="btn-secondary px-2.5 py-1 text-xs" title="Validar las 5 etapas automáticamente">
         <i data-lucide="check-check" class="w-3.5 h-3.5 text-emerald-500"></i>
-        <span>Verificar todo</span>
+        <span>Validar las 5 Etapas</span>
       </button>
 
       <button
         id="btn-toggle-demo-typing"
         type="button"
         aria-pressed="true"
-        title="Alternar tipeo demo en compositor paso a paso (Atajo: Alt+T)"
+        title="Alternar tipeo demo en el chat (Atajo: Alt+T)"
         class="btn-demo-toggle is-on px-2 py-1 rounded-md text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer"
       >
         <span class="w-2 h-2 rounded-full bg-current shrink-0" aria-hidden="true"></span>
         <span id="label-demo-typing">Tipeo demo: ON</span>
       </button>
 
-      <a
-        id="link-user-view"
-        href="index.html"
-        class="btn-brand px-2.5 py-1 text-xs"
-        title="Abrir vista limpia de estudiante (index.html)"
-      >
+      <a id="link-user-view" href="index.html" class="btn-brand px-2.5 py-1 text-xs" title="Abrir la vista limpia de estudiante (index.html)">
         <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-        <span>Vista Estudiante</span>
+        <span>Abrir vista Usuario</span>
       </a>
     </div>
   </div>
 
   <!-- ============================================================== -->
-  <!-- WORKSPACE: RIEL LATERAL COLAPSABLE + FLUJO VERTICAL STEPWISE   -->
+  <!-- DOS REGIONES PRINCIPALES: CHAT CONVERSACIONAL + ARTEFACTO      -->
   <!-- ============================================================== -->
   <div class="flex-1 flex overflow-hidden relative">
 
-    <aside
-      id="left-step-rail"
-      class="panel-collapsed-left w-[304px] relative flex flex-col shrink-0 z-30 shadow-xl"
-      aria-label="Mapa vertical de sub-objetivos y contexto"
-    >
-      <div class="side-panel-clip w-full h-full overflow-hidden flex flex-col">
-        <div class="w-[304px] h-full flex flex-col min-w-0">
-          <div class="px-4 py-3 surface-header border-b theme-border flex items-center justify-between gap-2 shrink-0">
-            <h2 class="text-sm font-bold theme-text-primary flex items-center gap-2 truncate">
-              <i data-lucide="list-tree" class="w-4 h-4 text-brand-500 shrink-0"></i>
-              <span>Mapa del Pipeline</span>
-            </h2>
-            <span id="rail-progress-pill" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full badge-brand shrink-0">
-              0/5
-            </span>
-          </div>
-
-          <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
-            <section aria-label="Sub-objetivos del pipeline">
-              <div id="rail-subgoal-map"></div>
-            </section>
-
-            <section class="p-3 rounded-xl surface-subtle border theme-border space-y-2" aria-label="Integridad del flujo de datos">
-              <h3 class="text-xs font-bold theme-text-primary flex items-center gap-1.5">
-                <i data-lucide="git-merge" class="w-3.5 h-3.5 text-brand-500"></i>
-                <span>Flujo de dependencias (HTA 1.3)</span>
-              </h3>
-              <ul id="rail-dependency-list" class="space-y-1.5"></ul>
-            </section>
-
-            <details class="p-3 rounded-xl surface-subtle border theme-border space-y-2">
-              <summary class="text-xs font-bold theme-text-primary cursor-pointer flex items-center justify-between gap-2 select-none">
-                <span class="flex items-center gap-1.5">
-                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand-500"></i>
-                  <span>Contexto de la consigna</span>
-                </span>
-                <i data-lucide="chevron-down" class="w-3.5 h-3.5 theme-text-secondary"></i>
-              </summary>
-              <div id="rail-problem-context-body" class="pt-2 space-y-2"></div>
-            </details>
-          </div>
-        </div>
+    <main id="chat-workspace" class="flex-1 flex flex-col min-w-0 overflow-hidden" aria-label="Conversación Stepwise del pipeline">
+      <div class="px-5 py-2 surface-1 border-b theme-border flex items-center justify-between gap-2 flex-wrap shrink-0">
+        <div id="chat-step-strip"></div>
+        <div id="chat-branch-strip"></div>
       </div>
 
+      <div id="chat-thread-scroll" class="flex-1 overflow-y-auto px-5 sm:px-8 py-6">
+        <div id="chat-thread" class="max-w-[820px] w-full mx-auto space-y-6 pb-4" role="log" aria-live="polite" aria-label="Hilo conversacional Stepwise"></div>
+      </div>
+
+      <footer id="chat-composer-footer" class="px-5 sm:px-8 py-3.5 shrink-0 z-20">
+        <div class="max-w-[820px] w-full mx-auto space-y-2.5">
+          <div id="chat-composer-suggestions"></div>
+
+          <form id="form-chat-composer" class="space-y-1.5" novalidate>
+            <label for="chat-input" class="sr-only">Escribe tu requerimiento o pregunta en el chat</label>
+            <div class="flex items-end gap-2">
+              <textarea
+                id="chat-input"
+                rows="1"
+                placeholder="Escribe o presiona teclas para redactar Etapa 01 (Alt+T alterna demo)..."
+                class="flex-1 theme-input rounded-xl px-3.5 py-2.5 text-xs leading-relaxed resize-none"
+              ></textarea>
+              <button id="btn-chat-send" type="submit" class="btn-secondary px-3.5 py-2 text-xs shrink-0" aria-label="Enviar mensaje">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Enviar</span>
+              </button>
+            </div>
+            <p id="error-chat-composer" class="hidden text-xs badge-error px-2.5 py-1.5 rounded-lg font-medium" role="alert"></p>
+          </form>
+        </div>
+      </footer>
+    </main>
+
+    <aside
+      id="artifact-panel"
+      class="panel-collapsed-right relative flex flex-col shrink-0 z-30 shadow-xl"
+      aria-label="Artefacto: Mapa del Pipeline"
+    >
       <button
-        id="btn-edge-left-rail"
+        id="btn-edge-artifact"
         type="button"
-        onclick="toggleLeftRail()"
-        aria-controls="left-step-rail"
+        onclick="toggleArtifactPanel()"
+        aria-controls="artifact-panel"
         aria-expanded="false"
-        aria-label="Abrir mapa de etapas"
-        title="Abrir mapa de etapas"
-        class="panel-edge-handle-left"
+        aria-label="Abrir mapa del pipeline"
+        title="Abrir mapa del pipeline"
+        class="panel-edge-handle-right"
       >
         <svg class="panel-edge-chevron w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="9 18 15 12 9 6"></polyline>
+          <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
       </button>
-    </aside>
 
-    <main id="workbench-main" class="flex-1 overflow-y-auto px-6 sm:px-10 py-5" aria-label="Área de trabajo Stepwise con código reactivo">
-      <div class="max-w-[1060px] mx-auto space-y-5 pb-12">
-        <div id="workbench-subbar" class="p-3 rounded-2xl surface-card border theme-border flex items-center justify-between gap-3 flex-wrap">
-          <div id="workbench-step-breadcrumbs"></div>
-          <div id="workbench-branch-actions"></div>
+      <div class="artifact-panel-clip w-full h-full overflow-hidden flex flex-col">
+        <div class="px-4 py-3 surface-1 border-b theme-border flex items-center justify-between gap-2 shrink-0 flex-wrap">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-lg badge-brand flex items-center justify-center shrink-0">
+              <i data-lucide="workflow" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <h2 class="text-xs font-extrabold theme-text-primary truncate">Artefacto: Mapa del Pipeline</h2>
+              <span id="artifact-branch-pill" class="text-xs font-mono theme-text-secondary block truncate">Rama A (Base)</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="artifact-status-pill" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-brand">0/5 verificadas</span>
+            <button type="button" onclick="openArtifactZoomModal()" class="btn-secondary p-1.5 text-xs" title="Ampliar mapa del pipeline" aria-label="Ampliar mapa del pipeline">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" onclick="ArtifactRenderer.downloadImage('svg')" class="btn-secondary px-2 py-1 text-xs font-mono" title="Descargar imagen vectorial SVG">SVG</button>
+            <button type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-secondary px-2 py-1 text-xs font-mono" title="Descargar imagen PNG">PNG</button>
+          </div>
         </div>
 
-        <div id="workbench-blocked-banner" class="hidden"></div>
-        <div id="workbench-cards-stack" class="space-y-5"></div>
-        <div id="workbench-composer-section"></div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+          <div id="artifact-complete-banner" class="hidden"></div>
+          <div id="artifact-svg-host" class="rounded-2xl overflow-hidden shadow-sm"></div>
+          <div id="artifact-live-metrics" class="space-y-2.5"></div>
+        </div>
       </div>
-    </main>
+    </aside>
   </div>
 
   <!-- ============================================================== -->
-  <!-- MODALES COMPARTIDOS + MODAL ÁRBOL HTA                          -->
+  <!-- MODALES (ZOOM ARTEFACTO, CONFIRMACIÓN, EXPORTAR, RAMAS, HTA)   -->
   <!-- ============================================================== -->
+  <div id="modal-artifact-zoom" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-zoom-title">
+    <div class="float-panel rounded-2xl w-full max-w-6xl max-h-[92vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
+      <div class="p-4 float-surface border-b flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg badge-brand flex items-center justify-center shrink-0">
+            <i data-lucide="workflow" class="w-4 h-4"></i>
+          </div>
+          <h2 id="modal-zoom-title" class="text-sm font-bold theme-text-primary">Vista ampliada — Artefacto: Mapa del Pipeline</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="ArtifactRenderer.downloadImage('svg')" class="btn-secondary px-3 py-1.5 text-xs">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Descargar SVG</span>
+          </button>
+          <button type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-brand px-3 py-1.5 text-xs">
+            <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
+            <span>Descargar PNG</span>
+          </button>
+          <button type="button" onclick="closeArtifactZoomModal()" aria-label="Cerrar vista ampliada" class="modal-close-btn">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto p-5">
+        <div id="artifact-zoom-svg-host" class="w-full"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-confirm-action" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
     <div class="float-panel rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-attention-once">
       <div class="p-4 float-surface border-b flex items-center justify-between gap-2">
@@ -308,12 +355,8 @@
             <i data-lucide="package-check" class="w-5 h-5"></i>
           </div>
           <div class="min-w-0">
-            <h2 class="text-sm font-bold theme-text-primary truncate" id="deliverable-branch-title">
-              Exportar Código Consolidado y Guía del Equipo (HTA 1.4)
-            </h2>
-            <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">
-              Rama A (Base) · 0/5 etapas verificadas
-            </p>
+            <h2 class="text-sm font-bold theme-text-primary truncate" id="deliverable-branch-title">Exportar Artefacto, Código y Guía (HTA 1.4)</h2>
+            <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">Rama A (Base) · 0/5 etapas verificadas</p>
           </div>
         </div>
         <button type="button" onclick="closeDeliverableModal()" aria-label="Cerrar exportación" class="modal-close-btn">
@@ -327,36 +370,56 @@
           <span id="deliverable-warning-text" class="leading-snug font-medium">Aún hay etapas pendientes por verificar.</span>
         </div>
         <button type="button" onclick="AppState.verifyAllStagesNow(); openDeliverableModal();" class="btn-primary px-3 py-1 text-xs shrink-0">
-          Verificar las 5 etapas ahora
+          Validar las 5 etapas ahora
         </button>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-5 space-y-4">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-xs font-bold theme-text-primary">Descargar scripts individuales por etapa:</span>
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
+              <i data-lucide="image" class="w-4 h-4 text-sky-500"></i>
+              <span>1. Artefacto visual del pipeline (PNG / SVG)</span>
+            </h3>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-export-artifact-svg" class="btn-secondary px-3 py-1.5 text-xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Descargar SVG</span>
+              </button>
+              <button type="button" id="btn-export-artifact-png" class="btn-brand px-3 py-1.5 text-xs">
+                <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
+                <span>Descargar PNG</span>
+              </button>
+            </div>
+          </div>
+          <div id="deliverable-artifact-preview" class="rounded-xl overflow-hidden border theme-border"></div>
+        </section>
+
+        <div class="flex items-center justify-between gap-2 flex-wrap pt-1 border-t theme-border">
+          <span class="text-xs font-bold theme-text-primary">Scripts individuales por etapa:</span>
           <div id="deliverable-stage-downloads" class="flex items-center gap-1.5 flex-wrap"></div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section class="flex flex-col space-y-2.5">
+          <section class="flex flex-col space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
                 <i data-lucide="file-code-2" class="w-4 h-4 text-brand-500"></i>
-                <span>1. Código consolidado (.py / .sh)</span>
+                <span>2. Código consolidado (.py / .sh)</span>
               </h3>
               <button type="button" id="btn-download-code-bundle" class="btn-brand px-3 py-1.5 text-xs">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 <span>Descargar scripts</span>
               </button>
             </div>
-            <pre id="deliverable-code-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed overflow-auto max-h-[380px] select-all"></pre>
+            <pre id="deliverable-code-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed overflow-auto max-h-[300px] select-all"></pre>
           </section>
 
-          <section class="flex flex-col space-y-2.5">
+          <section class="flex flex-col space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
                 <i data-lucide="book-open-check" class="w-4 h-4 text-emerald-500"></i>
-                <span>2. Guía técnica del equipo (máx. 5)</span>
+                <span>3. Guía técnica del equipo (máx. 5)</span>
               </h3>
               <div class="flex items-center gap-1.5">
                 <button type="button" id="btn-copy-deliverable-guide" class="btn-secondary px-2.5 py-1.5 text-xs">
@@ -369,7 +432,7 @@
                 </button>
               </div>
             </div>
-            <pre id="deliverable-guide-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap overflow-auto max-h-[380px] select-all"></pre>
+            <pre id="deliverable-guide-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap overflow-auto max-h-[300px] select-all"></pre>
           </section>
         </div>
       </div>
@@ -384,7 +447,7 @@
             <i data-lucide="git-branch" class="w-4 h-4"></i>
           </div>
           <div class="min-w-0">
-            <h2 id="modal-branch-title" class="text-sm font-bold theme-text-primary truncate">Nueva hipótesis alternativa (HTA T3)</h2>
+            <h2 id="modal-branch-title" class="text-sm font-bold theme-text-primary truncate">Nueva hipótesis alternativa (HTA Plan 3.1)</h2>
             <p class="text-xs theme-text-secondary truncate">Origen: <strong id="modal-branch-parent-label" class="theme-text-primary">01 | Ingesta</strong></p>
           </div>
         </div>
@@ -410,7 +473,7 @@
           <textarea id="new-branch-summary" required rows="2" placeholder="Describe qué cambia respecto a la Rama A (Base)..." class="w-full theme-input rounded-lg px-3 py-2 text-xs"></textarea>
         </div>
         <div class="space-y-1">
-          <label for="new-branch-details" class="text-xs font-bold theme-text-primary block">Asunción técnica adicional (opcional)</label>
+          <label for="new-branch-details" class="text-xs font-bold theme-text-primary block">Parámetro adicional (opcional)</label>
           <input type="text" id="new-branch-details" placeholder="Ej. min.insync.replicas=2" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
         </div>
         <div class="flex items-center justify-end gap-2 pt-2 border-t theme-border">
@@ -432,7 +495,7 @@
             <i data-lucide="columns-2" class="w-5 h-5"></i>
           </div>
           <div class="min-w-0">
-            <h2 id="modal-compare-title" class="text-sm font-bold theme-text-primary truncate">Comparación de ramas: código y rendimiento (HTA 3.2)</h2>
+            <h2 id="modal-compare-title" class="text-sm font-bold theme-text-primary truncate">Comparación de ramas: código y rendimiento (HTA Plan 3.2)</h2>
             <p id="modal-compare-subtitle" class="text-xs theme-text-secondary truncate">Rama A (Base) vs. Hipótesis activa</p>
           </div>
         </div>
@@ -444,7 +507,7 @@
     </div>
   </div>
 
-  <!-- MODAL ÁRBOL HTA Y PERFIL DE USUARIO (EXCLUSIVO EVALUADOR) -->
+  <!-- MODAL ÁRBOL HTA COMPLETO (EXCLUSIVO EVALUADOR) -->
   <div id="modal-hta-guide" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-hta-title">
     <div class="float-panel rounded-2xl w-full max-w-4xl max-h-[90vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
       <div class="p-4 float-surface border-b flex items-center justify-between gap-3 shrink-0">
@@ -454,7 +517,7 @@
           </div>
           <div class="min-w-0">
             <h2 id="modal-hta-title" class="text-sm font-bold theme-text-primary truncate">
-              Análisis de Usuarios y Árbol de Tareas (HTA) — DATAFORGE Stepwise
+              Análisis de Usuarios y Árbol de Tareas (HTA) — DATAFORGE
             </h2>
             <p class="text-xs theme-text-secondary truncate">
               Consigna «PIPELINE DE DATOS» (BigData 2025 · UNSA) · Kazemitabaar et al. (ACM UIST 2024)
@@ -476,11 +539,11 @@
   </div>
 
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
-  <div id="toast-container-bottom" class="fixed bottom-16 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
 
   <script src="js/code-templates.js"></script>
   <script src="js/pipeline-simulator.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/artifact-renderer.js"></script>
   <script src="js/branch-manager.js"></script>
   <script src="js/stepwise-workbench.js"></script>
   <script src="js/app.js"></script>
