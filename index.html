@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DATAFORGE — Diseño de Pipeline de Datos</title>
+  <title>DATAFORGE — Entorno Paso a Paso de Pipeline Big Data</title>
   <link rel="icon" type="image/jpeg" href="icono_sin_texto.jpeg">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,12 +29,11 @@
               700: '#4338ca',
               800: '#3730a3',
               900: '#312e81',
-              950: '#1e1b4b',
             }
           }
         }
       }
-    }
+    };
   </script>
 
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -43,11 +42,11 @@
 <body data-ui-mode="user" class="theme-dark h-screen w-screen overflow-hidden flex flex-col font-sans antialiased">
 
   <!-- ============================================================== -->
-  <!-- ÚNICA BARRA SUPERIOR LIMPIA (~54px)                            -->
+  <!-- BARRA SUPERIOR ÚNICA (54px)                                    -->
   <!-- ============================================================== -->
   <header id="app-top-header" class="app-header h-[54px] flex items-center justify-between px-4 shrink-0 z-40 shadow-sm relative overflow-visible">
 
-    <!-- Izquierda: Marca + botón discreto de consigna -->
+    <!-- Izquierda: Logo + Popover de consigna base -->
     <div class="flex items-center gap-3 min-w-0 overflow-visible">
       <div class="flex items-center gap-2 shrink-0">
         <img src="icono_sin_texto.jpeg" alt="Logo de DATAFORGE" class="w-8 h-8 rounded-lg object-cover shrink-0 border border-slate-500/30">
@@ -63,45 +62,43 @@
           aria-expanded="false"
           aria-controls="header-task-popover"
           aria-label="Ver enunciado del proyecto"
-          class="task-popover-trigger flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg left-surface text-xs font-semibold"
+          class="btn-secondary px-2.5 py-1.5 text-xs"
         >
           <i data-lucide="info" class="w-3.5 h-3.5 text-brand-500 shrink-0"></i>
           <span class="hidden sm:inline">Pipeline de Datos</span>
         </button>
 
         <div class="task-popover-bridge">
-          <div id="header-task-popover" role="region" aria-label="Enunciado del proyecto" class="float-panel rounded-xl p-3.5 shadow-2xl space-y-2.5 text-left">
+          <div id="header-task-popover" role="region" aria-label="Enunciado del proyecto" class="float-panel rounded-xl p-4 shadow-2xl space-y-2.5 text-left">
             <div class="flex items-start justify-between gap-2">
               <span class="text-xs font-bold theme-text-primary leading-snug" id="header-scenario-title">
-                Plataforma de Pipeline de Datos (Streaming + Batch + HDFS)
+                Plataforma Distribuida de Pipeline de Datos (Streaming + HDFS + Tiempo Real + Batch)
               </span>
-              <span class="text-xs font-mono px-1.5 py-0.5 rounded badge-brand shrink-0">Hasta 5</span>
+              <span class="text-xs font-mono px-2 py-0.5 rounded badge-brand shrink-0">Hasta 5</span>
             </div>
             <p class="text-xs theme-text-secondary leading-relaxed" id="header-scenario-topic">
-              Diseña una plataforma distribuida con múltiples productores y consumidores, streaming, almacenamiento en HDFS y análisis en tiempo real y batch.
+              Diseña e implementa una plataforma distribuida con múltiples productores y consumidores, streaming, almacenamiento en HDFS y resultados en tiempo real y batch.
             </p>
             <div class="pt-2 border-t theme-border space-y-1.5">
-              <span class="text-xs font-bold theme-text-primary block">Requisitos clave:</span>
-              <div id="header-evaluation-criteria" class="flex flex-wrap gap-1.5" aria-label="Requisitos del proyecto">
-                <!-- Populated dynamically by app.js -->
-              </div>
+              <span class="text-xs font-bold theme-text-primary block">Objetivos del proyecto:</span>
+              <div id="header-evaluation-criteria" class="flex flex-wrap gap-1.5"></div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Derecha: Progreso compacto + Selector de ramas + Tema + Exportar -->
+    <!-- Derecha: Progreso + Selector de ramas/hipótesis + Tema + Exportar -->
     <div class="flex items-center gap-2 shrink-0">
-      <span id="header-progress-pill" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg badge-brand shrink-0" title="Etapas validadas">
-        0/5
+      <span id="header-progress-pill" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg badge-brand shrink-0">
+        0/5 etapas verificadas
       </span>
 
-      <label for="select-active-branch-header" class="sr-only">Rama activa</label>
+      <label for="select-active-branch-header" class="sr-only">Rama o hipótesis activa</label>
       <select
         id="select-active-branch-header"
-        class="branch-selector-sync theme-input rounded-lg px-2 py-1 text-xs font-semibold max-w-[155px] cursor-pointer hidden sm:block"
-        title="Cambiar entre ramas de diseño"
+        class="theme-input rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[170px] cursor-pointer hidden sm:block"
+        title="Alternar entre la rama base y tus hipótesis"
       >
         <option value="branch-a">Rama A (Base)</option>
       </select>
@@ -123,114 +120,76 @@
         id="btn-open-deliverable"
         type="button"
         onclick="openDeliverableModal()"
-        class="btn-secondary px-3 py-1.5 text-xs"
-        title="Exportar diagrama SVG/PNG y guía de implementación"
+        class="btn-secondary px-3 py-1.5 text-xs shrink-0"
+        title="Descargar código consolidado por etapa y guía para el equipo"
       >
         <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-500"></i>
-        <span>Exportar</span>
+        <span class="hidden sm:inline">Exportar Código y Guía</span>
+        <span class="sm:hidden">Exportar</span>
       </button>
     </div>
   </header>
 
   <!-- ============================================================== -->
-  <!-- MAIN WORKSPACE: LEFT CHAT + CENTER CANVAS + RIGHT INSPECTOR    -->
+  <!-- WORKSPACE: RIEL LATERAL COLAPSABLE + FLUJO VERTICAL DE ETAPAS  -->
   <!-- ============================================================== -->
   <div class="flex-1 flex overflow-hidden relative">
 
-    <!-- ============================================================ -->
-    <!-- LEFT: CHAT DE REQUERIMIENTOS (COLAPSADO POR DEFECTO + ASA)   -->
-    <!-- ============================================================ -->
-    <aside class="side-panel side-panel-left panel-collapsed-left w-[345px] relative flex flex-col shrink-0 z-[35] overflow-visible shadow-xl" id="left-chat-panel" aria-label="Chat de requerimientos">
-
+    <!-- RIEL LATERAL IZQUIERDO (COLAPSADO POR DEFECTO + PESTAÑA EN BORDE) -->
+    <aside
+      id="left-step-rail"
+      class="panel-collapsed-left w-[304px] relative flex flex-col shrink-0 z-30 shadow-xl"
+      aria-label="Mapa vertical de sub-objetivos y contexto"
+    >
       <div class="side-panel-clip w-full h-full overflow-hidden flex flex-col">
-        <div class="side-panel-inner w-[345px] h-full flex flex-col justify-between min-w-0">
-
-          <!-- Cabecera compacta -->
-          <div class="left-panel-header px-3 py-2.5 border-b shrink-0 flex items-center justify-between gap-2">
+        <div class="w-[304px] h-full flex flex-col min-w-0">
+          <div class="px-4 py-3 surface-header border-b theme-border flex items-center justify-between gap-2 shrink-0">
             <h2 class="text-sm font-bold theme-text-primary flex items-center gap-2 truncate">
-              <i data-lucide="message-square-plus" class="w-4 h-4 text-brand-500 shrink-0"></i>
-              <span>Requerimientos</span>
+              <i data-lucide="list-tree" class="w-4 h-4 text-brand-500 shrink-0"></i>
+              <span>Mapa del Pipeline</span>
             </h2>
-            <span id="req-chat-progress" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full badge-brand shrink-0">
+            <span id="rail-progress-pill" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full badge-brand shrink-0">
               0/5
             </span>
           </div>
 
-          <!-- Historial de Requerimientos -->
-          <div id="req-chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5" role="log" aria-live="polite" aria-label="Historial de requerimientos">
-            <!-- Populated dynamically by inspector.js -->
-          </div>
+          <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
+            <section aria-label="Sub-objetivos del pipeline">
+              <div id="rail-subgoal-map"></div>
+            </section>
 
-          <!-- Zona de entrada paso a paso -->
-          <div class="left-panel-footer p-3 border-t space-y-2 shrink-0">
+            <section class="p-3 rounded-xl surface-subtle border theme-border space-y-2" aria-label="Integridad del flujo de datos">
+              <h3 class="text-xs font-bold theme-text-primary flex items-center gap-1.5">
+                <i data-lucide="git-merge" class="w-3.5 h-3.5 text-brand-500"></i>
+                <span>Flujo de dependencias</span>
+              </h3>
+              <ul id="rail-dependency-list" class="space-y-1.5"></ul>
+            </section>
 
-            <div id="req-next-suggestion-box" class="p-2.5 rounded-xl left-surface space-y-2 transition-all">
-              <div class="flex items-center justify-between gap-2">
-                <span id="req-next-status-title" class="text-xs font-bold theme-text-primary flex items-center gap-1.5 min-w-0">
-                  <i data-lucide="sparkles" class="w-3.5 h-3.5 text-brand-500 shrink-0"></i>
-                  <span class="whitespace-normal break-words leading-snug">Siguiente etapa: Nodo 01</span>
+            <details class="p-3 rounded-xl surface-subtle border theme-border space-y-2">
+              <summary class="text-xs font-bold theme-text-primary cursor-pointer flex items-center justify-between gap-2 select-none">
+                <span class="flex items-center gap-1.5">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand-500"></i>
+                  <span>Contexto del problema</span>
                 </span>
-                <span id="req-next-step-badge" class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-success shrink-0">
-                  01
-                </span>
-              </div>
-              <div id="req-parallel-selector" class="hidden grid grid-cols-2 gap-1.5" role="group" aria-label="Elegir siguiente ruta">
-                <!-- Populated dynamically when 03 and 04 are both available -->
-              </div>
-              <p id="req-next-suggestion-text" class="text-xs theme-text-secondary leading-snug italic">
-                "Necesito iniciar la ingesta con un solo programa secuencial que envíe eventos uno por uno."
-              </p>
-              <div id="req-parallel-choice-buttons" class="hidden grid grid-cols-2 gap-1.5">
-                <!-- Populated dynamically when 03 and 04 are both available -->
-              </div>
-              <button
-                id="btn-send-next-req"
-                type="button"
-                onclick="AppState.sendNextSuggestedRequirement()"
-                class="btn-brand w-full py-2 px-3 text-xs shadow-sm"
-              >
-                <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                <span>Agregar etapa 01</span>
-              </button>
-            </div>
-
-            <form id="form-req-chat" class="space-y-1.5" novalidate>
-              <label for="input-req-chat" class="sr-only">Describe la siguiente etapa de tu pipeline</label>
-              <div id="req-chat-input-wrapper" class="flex items-center gap-1.5 theme-input rounded-lg p-1.5 transition-all">
-                <input
-                  type="text"
-                  id="input-req-chat"
-                  autocomplete="off"
-                  placeholder="Describe la etapa 01..."
-                  class="flex-1 bg-transparent text-xs px-1.5 focus:outline-none"
-                >
-                <button
-                  id="btn-submit-req-chat"
-                  type="submit"
-                  aria-label="Enviar requerimiento"
-                  class="btn-secondary p-1.5 shrink-0"
-                  title="Enviar (Enter)"
-                >
-                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-              <p id="error-req-chat" class="hidden text-xs badge-error px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5" role="alert"></p>
-            </form>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 theme-text-secondary"></i>
+              </summary>
+              <div id="rail-problem-context-body" class="pt-2 space-y-2"></div>
+            </details>
           </div>
-
         </div>
       </div>
 
-      <!-- Asa única anclada al borde derecho del Panel Izquierdo -->
+      <!-- Pestaña única anclada en el borde izquierdo -->
       <button
-        id="btn-edge-left-panel"
+        id="btn-edge-left-rail"
         type="button"
-        onclick="toggleLeftPanel()"
-        aria-controls="left-chat-panel"
+        onclick="toggleLeftRail()"
+        aria-controls="left-step-rail"
         aria-expanded="false"
-        aria-label="Abrir chat de requerimientos"
-        title="Abrir chat de requerimientos"
-        class="panel-edge-handle panel-edge-handle-left"
+        aria-label="Abrir mapa de etapas"
+        title="Abrir mapa de etapas"
+        class="panel-edge-handle-left"
       >
         <svg class="panel-edge-chevron w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="9 18 15 12 9 6"></polyline>
@@ -238,491 +197,34 @@
       </button>
     </aside>
 
-    <!-- ============================================================ -->
-    <!-- CENTER: LIENZO DESPEJADO + CINTA INFERIOR COLAPSABLE         -->
-    <!-- ============================================================ -->
-    <main class="flex-1 relative canvas-grid overflow-hidden" id="canvas-container" aria-label="Lienzo de arquitectura del pipeline">
+    <!-- ÁREA CENTRAL: FLUJO VERTICAL DE TARJETAS PASO A PASO -->
+    <main id="workbench-main" class="flex-1 overflow-y-auto px-6 sm:px-10 py-5" aria-label="Área de trabajo paso a paso con asunciones y código">
+      <div class="max-w-[1060px] mx-auto space-y-5 pb-12">
 
-      <!-- Guía breve centrada mientras el lienzo está vacío (Paso 0) -->
-      <div id="canvas-empty-guide" class="canvas-empty-guide absolute inset-0 z-20 flex items-center justify-center pointer-events-none px-12" role="status" aria-live="polite">
-        <div class="float-panel rounded-2xl px-4 py-2.5 shadow-2xl flex items-center gap-3 flex-wrap justify-center pointer-events-auto">
-          <span class="w-7 h-7 rounded-lg badge-brand flex items-center justify-center shrink-0" aria-hidden="true">
-            <i data-lucide="hammer" class="w-4 h-4"></i>
-          </span>
-          <span class="text-xs font-semibold theme-text-primary">
-            Empieza a diseñar tu pipeline desde el chat.
-          </span>
-          <button
-            id="btn-start-step-one"
-            type="button"
-            onclick="openLeftChatForStepOne()"
-            class="btn-brand px-3 py-1.5 text-xs shrink-0"
-          >
-            <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
-            <span>Comenzar Paso 01</span>
-          </button>
+        <!-- Sub-barra de migas de etapas + acciones de hipótesis -->
+        <div id="workbench-subbar" class="p-3 rounded-2xl surface-card border theme-border flex items-center justify-between gap-3 flex-wrap">
+          <div id="workbench-step-breadcrumbs"></div>
+          <div id="workbench-branch-actions"></div>
         </div>
+
+        <!-- Alerta pedagógica ante intento de saltar dependencias -->
+        <div id="workbench-blocked-banner" class="hidden"></div>
+
+        <!-- Tarjetas de Sub-objetivos (Bloque A · Bloque B · Bloque C) -->
+        <div id="workbench-cards-stack" class="space-y-5"></div>
+
+        <!-- Compositor para crear la siguiente etapa del flujo -->
+        <div id="workbench-composer-section"></div>
+
       </div>
-
-      <!-- Pan/Zoom Viewport -->
-      <div id="canvas-viewport" class="w-full h-full relative origin-top-left">
-        <svg id="graph-svg-layer" class="absolute inset-0 w-full h-full pointer-events-none overflow-visible" aria-hidden="true"></svg>
-        <div id="graph-nodes-layer" class="absolute inset-0 w-full h-full"></div>
-      </div>
-
-      <!-- CINTA INFERIOR COLAPSABLE: CONTROLES, MULTIRAMAS, LEYENDA Y MINIMAPA -->
-      <section id="central-decision-ribbon" class="is-collapsed absolute bottom-3 left-1/2 -translate-x-1/2 z-30 float-panel rounded-2xl shadow-2xl w-[680px] max-w-[90%] overflow-hidden" aria-label="Controles y minimapa">
-
-        <div class="px-3.5 py-2 float-surface border-b flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <i data-lucide="compass" class="w-4 h-4 text-brand-500 shrink-0"></i>
-            <h2 class="text-xs font-bold theme-text-primary truncate">
-              Controles y minimapa
-            </h2>
-          </div>
-
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="text-xs font-mono theme-text-secondary">
-              <strong id="ribbon-validated-count" class="theme-text-primary">0/5</strong>
-            </span>
-            <button
-              id="btn-toggle-central-ribbon"
-              type="button"
-              onclick="toggleCentralRibbon()"
-              aria-expanded="false"
-              aria-controls="central-ribbon-body"
-              aria-label="Desplegar controles y minimapa"
-              class="btn-secondary px-2 py-0.5 text-xs"
-            >
-              <i data-lucide="chevron-down" id="central-ribbon-chevron" class="w-3.5 h-3.5 transition-transform" style="transform: rotate(180deg);"></i>
-              <span id="central-ribbon-toggle-text">Desplegar</span>
-            </button>
-          </div>
-        </div>
-
-        <div id="central-ribbon-body" class="p-3 space-y-2.5">
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-            <!-- Multiramas y utilidades -->
-            <div class="md:col-span-7 space-y-2">
-              <div class="flex items-center gap-1.5 pb-2 border-b theme-border">
-                <label for="select-active-branch" class="sr-only">Rama activa</label>
-                <select id="select-active-branch" class="branch-selector-sync theme-input rounded-lg px-2 py-1 text-xs font-semibold flex-1 min-w-0 cursor-pointer" title="Cambiar entre ramas">
-                  <option value="branch-a">Rama A (Base)</option>
-                </select>
-                <span id="branch-limit-counter" class="text-xs font-mono font-bold px-2 py-1 rounded badge-brand shrink-0" title="Ramas activas (máximo 5)">1/5</span>
-                <button
-                  id="btn-open-branch-modal"
-                  type="button"
-                  onclick="BranchManager.openBranchModal()"
-                  class="btn-secondary py-1 px-2 text-xs shrink-0"
-                  title="Crear una rama alternativa desde el nodo seleccionado"
-                >
-                  <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-500"></i>
-                  <span>Bifurcar</span>
-                </button>
-                <button
-                  id="btn-prune-branch"
-                  type="button"
-                  onclick="BranchManager.togglePruneActiveBranch()"
-                  class="btn-warning py-1 px-2 text-xs shrink-0"
-                  title="Podar la rama divergente hasta su bifurcación"
-                >
-                  <i data-lucide="scissors" class="w-3.5 h-3.5"></i>
-                  <span id="label-prune-branch">Podar</span>
-                </button>
-                <button
-                  id="btn-delete-branch"
-                  type="button"
-                  onclick="BranchManager.deleteActiveBranch()"
-                  class="btn-danger py-1 px-1.5 text-xs shrink-0"
-                  aria-label="Eliminar rama activa"
-                  title="Eliminar esta rama"
-                >
-                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2">
-                <div class="flex items-center gap-1">
-                  <button
-                    id="btn-auto-arrange-nodes"
-                    type="button"
-                    onclick="GraphEngine.autoArrangeNodes()"
-                    class="btn-secondary py-1.5 px-2.5 text-xs flex-1"
-                    title="Ordenar los nodos en el lienzo"
-                  >
-                    <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-sky-500"></i>
-                    <span>Auto-ordenar</span>
-                  </button>
-                  <button
-                    id="btn-undo-arrange-nodes"
-                    type="button"
-                    onclick="GraphEngine.undoAutoArrangeNodes()"
-                    class="hidden btn-secondary py-1.5 px-2 text-xs shrink-0"
-                    title="Restaurar posiciones anteriores"
-                  >
-                    <span>Deshacer</span>
-                  </button>
-                </div>
-
-                <button
-                  id="btn-reopen-validation"
-                  type="button"
-                  onclick="AppState.reopenNodeValidation()"
-                  class="btn-secondary py-1.5 px-2.5 text-xs"
-                  title="Volver a abrir la revisión del nodo seleccionado"
-                >
-                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-brand-500"></i>
-                  <span>Reabrir revisión</span>
-                </button>
-              </div>
-
-              <div class="pt-2 border-t theme-border grid grid-cols-2 gap-2">
-                <button
-                  id="btn-reset-node-context"
-                  type="button"
-                  onclick="openConfirmResetNodeModal()"
-                  class="btn-warning py-1.5 px-2.5 text-xs"
-                  title="Restaurar el nodo seleccionado a su configuración inicial"
-                >
-                  <i data-lucide="history" class="w-3.5 h-3.5"></i>
-                  <span>Restablecer nodo</span>
-                </button>
-
-                <button
-                  id="btn-reset-pipeline"
-                  type="button"
-                  onclick="openConfirmResetPipelineModal()"
-                  class="btn-danger py-1.5 px-2.5 text-xs"
-                  title="Reiniciar todo el diseño"
-                >
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                  <span>Reiniciar</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Minimapa + Zoom -->
-            <div class="md:col-span-5 md:border-l theme-border md:pl-3 space-y-2">
-              <div class="relative rounded-lg overflow-hidden border theme-border" style="background-color: var(--minimap-bg);">
-                <canvas id="minimap-canvas" width="220" height="96" class="w-full h-[96px] block" aria-label="Minimapa del pipeline"></canvas>
-              </div>
-              <div class="flex items-center justify-between gap-1 text-xs">
-                <div class="flex items-center gap-1">
-                  <button type="button" onclick="GraphEngine.zoom(0.85)" aria-label="Alejar" class="btn-secondary px-2 py-1 text-xs" title="Alejar (-)">
-                    <i data-lucide="minus" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <span id="zoom-indicator" class="font-mono text-xs theme-text-primary px-1.5 min-w-[44px] text-center font-semibold">100%</span>
-                  <button type="button" onclick="GraphEngine.zoom(1.15)" aria-label="Acercar" class="btn-secondary px-2 py-1 text-xs" title="Acercar (+)">
-                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                  </button>
-                </div>
-                <div class="flex items-center gap-1">
-                  <button type="button" onclick="GraphEngine.resetView()" aria-label="Centrar vista" class="btn-secondary px-2 py-1 text-xs" title="Centrar vista (0)">
-                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <button type="button" onclick="toggleFullScreen()" aria-label="Pantalla completa" class="btn-secondary px-2 py-1 text-xs" title="Pantalla completa">
-                    <i data-lucide="expand" class="w-3.5 h-3.5"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Leyenda compacta dentro de la cinta colapsable (borde superior del lienzo 100% despejado) -->
-          <div class="pt-2 border-t theme-border overflow-x-auto" aria-label="Componentes del pipeline">
-            <div id="canvas-component-legend" class="flex items-center gap-2 whitespace-nowrap">
-              <!-- Populated dynamically by graph-engine.js -->
-            </div>
-          </div>
-        </div>
-      </section>
     </main>
-
-    <!-- ============================================================ -->
-    <!-- RIGHT: PANEL INSPECTOR (COLAPSADO POR DEFECTO + ASA EN BORDE)-->
-    <!-- ============================================================ -->
-    <aside class="side-panel side-panel-right panel-collapsed-right ins-empty-mode w-[420px] relative flex flex-col shrink-0 z-[35] shadow-2xl overflow-visible" id="inspector-panel" aria-label="Inspector del componente">
-
-      <!-- Asa única anclada al borde izquierdo del Panel Derecho -->
-      <button
-        id="btn-edge-right-panel"
-        type="button"
-        onclick="toggleRightPanel()"
-        aria-controls="inspector-panel"
-        aria-expanded="false"
-        aria-label="Abrir inspector de nodo"
-        title="Abrir inspector de nodo"
-        class="panel-edge-handle panel-edge-handle-right"
-      >
-        <svg class="panel-edge-chevron w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="15 18 9 12 15 6"></polyline>
-        </svg>
-      </button>
-
-      <div class="side-panel-clip w-full h-full overflow-hidden flex flex-col">
-        <div class="side-panel-inner w-[420px] h-full flex flex-col min-w-0">
-
-          <!-- Estado vacío limpio antes de crear el Paso 01 -->
-          <div id="ins-empty-state" class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
-            <div class="w-10 h-10 rounded-xl badge-brand flex items-center justify-center">
-              <i data-lucide="hammer" class="w-5 h-5"></i>
-            </div>
-            <h2 class="text-sm font-bold theme-text-primary">Sin componente seleccionado</h2>
-            <p class="text-xs theme-text-secondary leading-relaxed max-w-xs">
-              Agrega la primera etapa desde el chat para revisar sus detalles y configuraciones.
-            </p>
-            <button type="button" onclick="openLeftChatForStepOne()" class="btn-brand px-4 py-2 text-xs">
-              <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
-              <span>Abrir chat</span>
-            </button>
-          </div>
-
-          <!-- Contenido activo del Inspector -->
-          <div id="ins-active-content" class="hidden flex-1 flex flex-col overflow-hidden min-h-0">
-
-            <div class="shrink-0" id="ins-header-wrapper">
-              <div id="ins-color-banner" class="ins-header-bar px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span id="ins-color-dot" class="w-5 h-5 rounded-full shrink-0 shadow-sm flex items-center justify-center text-xs font-bold" aria-hidden="true">●</span>
-                  <div class="min-w-0">
-                    <h2 class="text-sm font-bold ins-text-primary leading-snug" id="ins-node-label">
-                      01 | Productores Múltiples (Ingesta)
-                    </h2>
-                    <span class="sr-only" id="ins-node-id">01</span>
-                  </div>
-                </div>
-                <span id="ins-color-badge" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full border shrink-0">
-                  ● 01
-                </span>
-              </div>
-
-              <div id="ins-tablist" class="ins-tablist grid grid-cols-3 text-xs" role="tablist" aria-label="Secciones del componente">
-                <button id="btn-tab-info" role="tab" tabindex="0" aria-selected="true" aria-controls="ins-tab-info" class="inspector-tab-btn is-active py-2.5 px-2 font-semibold text-center flex items-center justify-center gap-1.5 cursor-pointer">
-                  <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i>
-                  <span>1. Guía</span>
-                </button>
-                <button id="btn-tab-config" role="tab" tabindex="-1" aria-selected="false" aria-controls="ins-tab-config" class="inspector-tab-btn py-2.5 px-2 font-semibold text-center flex items-center justify-center gap-1.5 cursor-pointer border-l" style="border-color: var(--ins-border-color);">
-                  <i data-lucide="sliders" class="w-3.5 h-3.5 shrink-0"></i>
-                  <span>2. Carga / Config</span>
-                </button>
-                <button id="btn-tab-chat" role="tab" tabindex="-1" aria-selected="false" aria-controls="ins-tab-chat" class="inspector-tab-btn py-2.5 px-2 font-semibold text-center flex items-center justify-center gap-1.5 cursor-pointer border-l" style="border-color: var(--ins-border-color);">
-                  <i data-lucide="edit-3" class="w-3.5 h-3.5 shrink-0"></i>
-                  <span>3. Ajustar</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- PESTAÑA 1: GUÍA -->
-            <div id="ins-tab-info" role="tabpanel" aria-labelledby="btn-tab-info" class="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
-              <section>
-                <div id="ins-stepwise-actions" class="min-h-[68px]">
-                  <!-- Populated dynamically by inspector.js -->
-                </div>
-              </section>
-
-              <section class="p-3.5 rounded-xl ins-surface space-y-2">
-                <h3 class="text-sm font-bold ins-text-primary flex items-center gap-1.5">
-                  <i data-lucide="lightbulb" class="w-4 h-4 ins-accent-text shrink-0"></i>
-                  <span>¿Qué hace este componente?</span>
-                </h3>
-                <p id="ins-info-what" class="text-xs ins-text-primary leading-relaxed"></p>
-                <p id="ins-info-analogy" class="text-xs ins-text-secondary leading-relaxed pl-3 border-l-2 italic" style="border-color: var(--ins-border-color);"></p>
-                <ul id="ins-hta-verifications" class="pt-2 border-t space-y-1 text-xs" style="border-color: var(--ins-divider-color);"></ul>
-              </section>
-
-              <section class="space-y-2">
-                <h3 class="text-sm font-bold ins-text-primary flex items-center gap-1.5">
-                  <i data-lucide="arrow-right-circle" class="w-4 h-4 ins-accent-text shrink-0"></i>
-                  <span>Entrada → Proceso → Salida</span>
-                </h3>
-                <div id="ins-info-io-flow" class="grid grid-cols-3 gap-2 text-xs"></div>
-              </section>
-
-              <details class="ins-accordion">
-                <summary>
-                  <span class="flex items-center gap-1.5">
-                    <i data-lucide="bookmark" class="w-3.5 h-3.5 ins-accent-text"></i>
-                    <span>Glosario y regla de conexión</span>
-                  </span>
-                  <i data-lucide="chevron-down" class="w-4 h-4 accordion-chevron ins-text-secondary"></i>
-                </summary>
-                <div class="ins-accordion-body pt-3 space-y-3">
-                  <div class="space-y-1">
-                    <span class="text-xs font-bold ins-accent-text block">Cómo conectarlo:</span>
-                    <p id="ins-info-connection-rule" class="text-xs ins-text-secondary leading-relaxed"></p>
-                  </div>
-                  <div id="ins-info-glossary" class="space-y-2"></div>
-                </div>
-              </details>
-            </div>
-
-            <!-- PESTAÑA 2: CARGA / CONFIG -->
-            <div id="ins-tab-config" role="tabpanel" aria-labelledby="btn-tab-config" class="hidden flex-1 overflow-y-auto p-4 space-y-4 text-xs">
-              <section class="space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="text-sm font-bold ins-text-primary flex items-center gap-1.5">
-                    <i data-lucide="list-checks" class="w-4 h-4 ins-accent-text"></i>
-                    <span>Configuraciones</span>
-                  </h3>
-                  <span id="ins-assumptions-count" class="text-xs font-mono font-bold px-2 py-0.5 rounded ins-surface ins-accent-text">4 ítems</span>
-                </div>
-
-                <div id="ins-assumptions-list" class="ins-surface rounded-xl ins-divide overflow-hidden"></div>
-
-                <form id="form-add-assumption" class="space-y-1.5 pt-1" novalidate>
-                  <div class="flex items-center gap-1.5">
-                    <label for="input-new-assumption" class="sr-only">Añadir configuración</label>
-                    <input
-                      type="text"
-                      id="input-new-assumption"
-                      placeholder="+ Añadir parámetro (ej. 6 particiones, Snappy)..."
-                      class="flex-1 ins-input rounded-lg px-2.5 py-1.5 text-xs"
-                    >
-                    <button type="submit" class="btn-secondary px-3 py-1.5 text-xs shrink-0">Añadir</button>
-                  </div>
-                  <p id="error-add-assumption" class="hidden text-xs badge-error px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5" role="alert"></p>
-                </form>
-              </section>
-
-              <section class="space-y-2">
-                <div class="flex items-center justify-between">
-                  <h3 class="text-sm font-bold ins-text-primary flex items-center gap-1.5">
-                    <i data-lucide="code" class="w-4 h-4 ins-accent-text"></i>
-                    <span>Código de referencia</span>
-                  </h3>
-                  <button id="btn-copy-spec" type="button" class="btn-secondary px-2.5 py-1 text-xs">
-                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                    <span>Copiar</span>
-                  </button>
-                </div>
-                <pre id="ins-code-spec" class="code-spec-box p-3 max-h-40 select-all"></pre>
-              </section>
-
-              <details id="ins-simulator-details" class="ins-accordion" open>
-                <summary>
-                  <span class="flex items-center gap-1.5">
-                    <i data-lucide="activity" class="w-3.5 h-3.5 ins-accent-text"></i>
-                    <span>Simulador de carga</span>
-                  </span>
-                  <i data-lucide="chevron-down" class="w-4 h-4 accordion-chevron ins-text-secondary"></i>
-                </summary>
-                <div class="ins-accordion-body pt-3 space-y-3">
-                  <div class="pipeline-stage-frame flex items-center justify-center p-1">
-                    <canvas id="pipeline-canvas" width="356" height="104" class="w-full h-[104px]" aria-label="Flujo del simulador de carga"></canvas>
-                  </div>
-
-                  <div class="grid grid-cols-2 gap-2">
-                    <div class="p-2.5 rounded-lg ins-surface-soft space-y-0.5">
-                      <span class="text-xs font-mono ins-text-secondary block">Latencia Tiempo Real</span>
-                      <strong id="ins-metric-rt-latency" class="text-sm font-mono ins-text-primary block">62 ms</strong>
-                    </div>
-                    <div class="p-2.5 rounded-lg ins-surface-soft space-y-0.5">
-                      <span class="text-xs font-mono ins-text-secondary block">Volumen HDFS (x3)</span>
-                      <strong id="ins-metric-hdfs-volume" class="text-sm font-mono ins-text-primary block">180 MB/min</strong>
-                    </div>
-                  </div>
-
-                  <div id="ins-sim-status" role="status" class="p-2.5 rounded-lg badge-success text-xs font-semibold flex items-center gap-1.5">
-                    <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
-                    <span>Latencia dentro del límite esperado.</span>
-                  </div>
-
-                  <div id="ins-bottleneck-card" class="hidden p-2.5 rounded-xl ins-surface space-y-2 border"></div>
-
-                  <div class="space-y-1.5">
-                    <div class="flex items-center justify-between text-xs font-mono ins-text-secondary">
-                      <label for="input-load-rate">Carga:</label>
-                      <strong id="ins-sim-rate-label" class="ins-text-primary">2,500 ev/s</strong>
-                    </div>
-                    <input type="range" id="input-load-rate" min="500" max="15000" step="500" value="2500" class="w-full cursor-pointer">
-                  </div>
-
-                  <div class="flex flex-wrap gap-1.5">
-                    <button type="button" class="btn-load-preset btn-secondary px-2 py-1 text-xs font-mono" data-rate="1000">1k (Baja)</button>
-                    <button type="button" class="btn-load-preset btn-secondary px-2 py-1 text-xs font-mono" data-rate="3000">3k (Normal)</button>
-                    <button type="button" class="btn-load-preset btn-secondary px-2 py-1 text-xs font-mono" data-rate="7000">7k (Pico)</button>
-                    <button type="button" class="btn-load-preset btn-secondary px-2 py-1 text-xs font-mono" data-rate="11000">⚡ 11k (Estrés)</button>
-                    <button type="button" class="btn-load-preset btn-secondary px-2 py-1 text-xs font-mono" data-rate="15000">▲ 15k (Crítico)</button>
-                  </div>
-                </div>
-              </details>
-            </div>
-
-            <!-- PESTAÑA 3: AJUSTAR / CONSULTAR -->
-            <div id="ins-tab-chat" role="tabpanel" aria-labelledby="btn-tab-chat" class="hidden flex-1 flex flex-col overflow-hidden text-xs">
-              <div id="ins-redefine-banner" class="p-3 ins-surface border-x-0 border-t-0 space-y-2 shrink-0">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="text-sm font-bold ins-text-primary flex items-center gap-1.5">
-                    <i data-lucide="edit-3" class="w-4 h-4 ins-accent-text"></i>
-                    <span>Mejoras rápidas</span>
-                  </h3>
-                  <span id="ins-redefine-mode-badge" class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-warn shrink-0">
-                    Ajuste directo
-                  </span>
-                </div>
-                <div id="ins-redefine-chips-container" class="flex flex-col gap-1.5"></div>
-              </div>
-
-              <div id="ins-chat-messages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 flex flex-col" role="log" aria-live="polite" aria-label="Conversación sobre este componente"></div>
-
-              <div class="p-3 ins-header-bar border-t border-b-0 shrink-0 space-y-2">
-                <div class="grid grid-cols-12 gap-1.5">
-                  <button
-                    type="button"
-                    id="btn-feedback-error"
-                    class="col-span-8 btn-warning btn-multiline py-2 px-3 text-xs"
-                    title="Aplicar ajuste y actualizar tu requerimiento en el chat izquierdo"
-                  >
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
-                    <span class="whitespace-normal break-words text-left leading-snug">Aplicar ajuste</span>
-                  </button>
-                  <button
-                    type="button"
-                    id="btn-explain-node"
-                    class="col-span-4 btn-secondary btn-multiline py-2 px-2.5 text-xs"
-                    title="Pedir explicación sin modificar el componente"
-                  >
-                    <i data-lucide="help-circle" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
-                    <span class="whitespace-normal break-words text-left leading-snug">Explicar</span>
-                  </button>
-                </div>
-
-                <form id="form-node-chat" class="space-y-1.5" novalidate>
-                  <label for="input-node-chat" class="sr-only">Escribe un ajuste o pregunta</label>
-                  <div id="node-chat-input-wrapper" class="flex items-center gap-1.5 ins-input rounded-lg p-1.5 transition-all">
-                    <input
-                      type="text"
-                      id="input-node-chat"
-                      placeholder="Escribe un ajuste o pregunta (ej. ¿por qué 3 particiones?)..."
-                      class="flex-1 bg-transparent text-xs px-1.5 focus:outline-none"
-                    >
-                    <button
-                      type="submit"
-                      aria-label="Enviar mensaje"
-                      class="btn-secondary p-1.5 shrink-0"
-                      title="Enviar"
-                    >
-                      <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                    </button>
-                  </div>
-                  <p id="error-node-chat" class="hidden text-xs badge-error px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5" role="alert"></p>
-                </form>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </div>
-    </aside>
-
   </div>
 
   <!-- ============================================================== -->
-  <!-- MODAL DE CONFIRMACIÓN                                          -->
+  <!-- MODAL DE CONFIRMACIÓN LITERAL                                  -->
   <!-- ============================================================== -->
   <div id="modal-confirm-action" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
-    <div class="float-panel rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-node-pop">
+    <div class="float-panel rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-attention-once">
       <div class="p-4 float-surface border-b flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <div id="modal-confirm-icon-wrap" class="w-8 h-8 rounded-lg badge-warn flex items-center justify-center shrink-0">
@@ -735,27 +237,20 @@
         </button>
       </div>
       <div class="p-4 space-y-4">
-        <p id="modal-confirm-description" class="text-xs theme-text-secondary leading-relaxed">
-          ¿Deseas continuar con esta acción?
-        </p>
+        <p id="modal-confirm-description" class="text-xs theme-text-secondary leading-relaxed"></p>
         <div class="flex items-center justify-end gap-2 pt-2 border-t theme-border">
-          <button id="btn-confirm-cancel" type="button" onclick="closeConfirmActionModal()" class="btn-secondary px-4 py-2 text-xs">
-            Cancelar
-          </button>
-          <button id="btn-confirm-accept" type="button" onclick="executeConfirmAction()" class="btn-danger px-4 py-2 text-xs">
-            Confirmar
-          </button>
+          <button id="btn-confirm-cancel" type="button" onclick="closeConfirmActionModal()" class="btn-secondary px-4 py-2 text-xs">Cancelar</button>
+          <button id="btn-confirm-accept" type="button" onclick="executeConfirmAction()" class="btn-danger px-4 py-2 text-xs">Confirmar</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- ============================================================== -->
-  <!-- MODAL DE EXPORTACIÓN: DIAGRAMA SVG/PNG + GUÍA                  -->
+  <!-- MODAL EXPORTAR CÓDIGO CONSOLIDADO Y GUÍA DEL EQUIPO            -->
   <!-- ============================================================== -->
   <div id="modal-deliverable" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="deliverable-branch-title">
-    <div class="float-panel rounded-2xl w-full max-w-5xl max-h-[92vh] shadow-2xl overflow-hidden flex flex-col animate-node-pop">
-
+    <div class="float-panel rounded-2xl w-full max-w-5xl max-h-[92vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
       <div class="p-4 float-surface border-b flex items-center justify-between shrink-0 gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-9 h-9 rounded-xl badge-success flex items-center justify-center shrink-0">
@@ -763,10 +258,10 @@
           </div>
           <div class="min-w-0">
             <h2 class="text-sm font-bold theme-text-primary truncate" id="deliverable-branch-title">
-              Exportar diseño del pipeline
+              Exportar Código Consolidado y Guía del Equipo
             </h2>
             <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">
-              Arquitectura Lambda • Validados: 0/5
+              Rama A (Base) · 0/5 etapas verificadas
             </p>
           </div>
         </div>
@@ -778,67 +273,72 @@
       <div id="deliverable-warning-banner" class="hidden px-4 py-2.5 badge-warn border-x-0 border-t-0 flex items-center justify-between gap-3 text-xs shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
-          <span id="deliverable-warning-text" class="leading-snug font-medium">Aún hay etapas pendientes por validar.</span>
+          <span id="deliverable-warning-text" class="leading-snug font-medium">Aún hay etapas pendientes por verificar.</span>
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-7 flex flex-col space-y-3">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
-              <i data-lucide="image" class="w-4 h-4 text-sky-500"></i>
-              <span>1. Diagrama visual</span>
-            </h3>
-            <div class="flex items-center gap-1.5">
-              <button type="button" id="btn-download-blueprint-svg" class="btn-secondary px-2.5 py-1 text-xs">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span>SVG</span>
-              </button>
-              <button type="button" id="btn-download-blueprint-png" class="btn-brand px-3 py-1 text-xs">
-                <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
-                <span>PNG</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="deliverable-svg-container" class="rounded-xl border theme-border p-2 overflow-hidden shadow-inner" style="background-color: #0b0f19;"></div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-bold theme-text-primary">Descargar scripts individuales por etapa:</span>
+          <div id="deliverable-stage-downloads" class="flex items-center gap-1.5 flex-wrap"></div>
         </div>
 
-        <div class="lg:col-span-5 flex flex-col space-y-3">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
-              <i data-lucide="terminal" class="w-4 h-4 text-emerald-500"></i>
-              <span>2. Guía técnica</span>
-            </h3>
-            <button type="button" id="btn-copy-deliverable-prompt" class="btn-primary px-3 py-1.5 text-xs">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span>Copiar guía</span>
-            </button>
-          </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section class="flex flex-col space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
+                <i data-lucide="file-code-2" class="w-4 h-4 text-brand-500"></i>
+                <span>1. Código consolidado (.py / .sh)</span>
+              </h3>
+              <button type="button" id="btn-download-code-bundle" class="btn-brand px-3 py-1.5 text-xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Descargar scripts</span>
+              </button>
+            </div>
+            <pre id="deliverable-code-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed overflow-auto max-h-[380px] select-all"></pre>
+          </section>
 
-          <pre id="deliverable-prompt-text" class="flex-1 code-spec-box p-3.5 whitespace-pre-wrap overflow-y-auto max-h-[380px] select-all"></pre>
+          <section class="flex flex-col space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-sm font-bold theme-text-primary flex items-center gap-1.5">
+                <i data-lucide="book-open-check" class="w-4 h-4 text-emerald-500"></i>
+                <span>2. Guía técnica del equipo (máx. 5)</span>
+              </h3>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="btn-copy-deliverable-guide" class="btn-secondary px-2.5 py-1.5 text-xs">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Copiar</span>
+                </button>
+                <button type="button" id="btn-download-markdown-guide" class="btn-primary px-3 py-1.5 text-xs">
+                  <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                  <span>Descargar .md</span>
+                </button>
+              </div>
+            </div>
+            <pre id="deliverable-guide-text" class="code-surface border theme-border rounded-xl p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap overflow-auto max-h-[380px] select-all"></pre>
+          </section>
         </div>
       </div>
     </div>
   </div>
 
   <!-- ============================================================== -->
-  <!-- MODAL DE CREACIÓN DE RAMA ALTERNATIVA                          -->
+  <!-- MODAL BIFURCAR HIPÓTESIS / MULTIRAMAS                          -->
   <!-- ============================================================== -->
   <div id="modal-branch" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-branch-title">
-    <div class="float-panel rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-node-pop">
+    <div class="float-panel rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-attention-once">
       <div class="p-4 float-surface border-b flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <div class="w-8 h-8 rounded-lg badge-success flex items-center justify-center shrink-0">
             <i data-lucide="git-branch" class="w-4 h-4"></i>
           </div>
           <div class="min-w-0">
-            <h2 id="modal-branch-title" class="text-sm font-bold theme-text-primary truncate">Nueva rama alternativa</h2>
-            <p class="text-xs theme-text-secondary truncate">Desde: <strong id="modal-branch-parent-label" class="theme-text-primary">01 | Productores</strong></p>
+            <h2 id="modal-branch-title" class="text-sm font-bold theme-text-primary truncate">Nueva hipótesis alternativa</h2>
+            <p class="text-xs theme-text-secondary truncate">Bifurcando desde: <strong id="modal-branch-parent-label" class="theme-text-primary">01 | Ingesta</strong></p>
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <span id="modal-branch-limit-badge" class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-brand">Ramas: 1/5</span>
+          <span id="modal-branch-limit-badge" class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-brand">Ramas activas: 1/5</span>
           <button type="button" onclick="BranchManager.closeBranchModal()" aria-label="Cerrar" class="modal-close-btn">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
@@ -847,49 +347,69 @@
 
       <form id="form-create-branch" class="p-4 space-y-3.5 text-xs">
         <div class="space-y-1.5">
-          <span class="text-xs font-bold theme-text-primary block">Opciones sugeridas:</span>
-          <div id="branch-suggestions-container" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+          <span class="text-xs font-bold theme-text-primary block">Alternativas técnicas sugeridas (actualizan asunciones y código):</span>
+          <div id="branch-suggestions-container" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
         </div>
 
         <div class="space-y-1">
-          <label for="new-branch-title" class="text-xs font-bold theme-text-primary block">Título de la alternativa *</label>
-          <input type="text" id="new-branch-title" required placeholder="Ej. Evaluar Apache Flink para latencia < 15 ms" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
+          <label for="new-branch-title" class="text-xs font-bold theme-text-primary block">Nombre de la hipótesis *</label>
+          <input type="text" id="new-branch-title" required placeholder="Ej. Parquet + Zstandard + compactación 5 min" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
         </div>
 
         <div class="space-y-1">
-          <label for="new-branch-summary" class="text-xs font-bold theme-text-primary block">¿Qué cambia? *</label>
-          <textarea id="new-branch-summary" required rows="2" placeholder="Describe brevemente esta alternativa..." class="w-full theme-input rounded-lg px-3 py-2 text-xs"></textarea>
+          <label for="new-branch-summary" class="text-xs font-bold theme-text-primary block">¿Qué técnica estás probando? *</label>
+          <textarea id="new-branch-summary" required rows="2" placeholder="Describe qué cambia respecto a la Rama A (Base)..." class="w-full theme-input rounded-lg px-3 py-2 text-xs"></textarea>
         </div>
 
         <div class="space-y-1">
-          <label for="new-branch-details" class="text-xs font-bold theme-text-primary block">Parámetros técnicos (opcional)</label>
-          <input type="text" id="new-branch-details" placeholder="Ej. RocksDB State Backend • Watermark 2s" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
+          <label for="new-branch-details" class="text-xs font-bold theme-text-primary block">Asunción técnica adicional (opcional)</label>
+          <input type="text" id="new-branch-details" placeholder="Ej. min.insync.replicas=2" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t theme-border">
-          <button type="button" onclick="BranchManager.closeBranchModal()" class="btn-secondary px-4 py-2 text-xs">
-            Cancelar
-          </button>
+          <button type="button" onclick="BranchManager.closeBranchModal()" class="btn-secondary px-4 py-2 text-xs">Cancelar</button>
           <button type="submit" class="btn-brand px-4 py-2 text-xs">
             <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
-            <span>Crear rama</span>
+            <span>Crear hipótesis</span>
           </button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Contenedores de Toasts Fóveales -->
-  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
-  <div id="toast-container-bottom" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
-  <div id="toast-container-right" class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
+  <!-- ============================================================== -->
+  <!-- MODAL COMPARAR RAMAS (CÓDIGO Y MÉTRICAS LADO A LADO)           -->
+  <!-- ============================================================== -->
+  <div id="modal-compare-branches" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-compare-title">
+    <div class="float-panel rounded-2xl w-full max-w-5xl max-h-[90vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
+      <div class="p-4 float-surface border-b flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl badge-brand flex items-center justify-center shrink-0">
+            <i data-lucide="columns-2" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 id="modal-compare-title" class="text-sm font-bold theme-text-primary truncate">Comparación de ramas: código y rendimiento</h2>
+            <p id="modal-compare-subtitle" class="text-xs theme-text-secondary truncate">Rama A (Base) vs. Hipótesis activa</p>
+          </div>
+        </div>
+        <button type="button" onclick="BranchManager.closeCompareModal()" aria-label="Cerrar comparación" class="modal-close-btn">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modal-compare-body" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+    </div>
+  </div>
 
-  <!-- Scripts compartidos -->
-  <script src="js/state.js"></script>
+  <!-- Contenedores de avisos breves (esquina inferior derecha para no tapar el contenido) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
+  <div id="toast-container-bottom" class="fixed bottom-16 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Scripts modulares sin build -->
+  <script src="js/code-templates.js"></script>
   <script src="js/pipeline-simulator.js"></script>
-  <script src="js/graph-engine.js"></script>
-  <script src="js/inspector.js"></script>
+  <script src="js/state.js"></script>
   <script src="js/branch-manager.js"></script>
+  <script src="js/stepwise-workbench.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

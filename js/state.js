@@ -1,6 +1,7 @@
 /**
- * DATAFORGE — State Management Store (Arquitectura Lambda de 5 Nodos)
- * Compartido por index.html (Usuario) y designer.html (Diseñador / Evaluador)
+ * DATAFORGE — Stepwise Code & Assumptions Workbench Store
+ * Arquitectura Lambda de 5 etapas (01 → 02 → [03 ∥ 04] → 05), asunciones editables
+ * vinculadas a código real, propagación de dependencias y multiramas (≤ 5).
  */
 
 window.isDesignerMode = function() {
@@ -13,326 +14,88 @@ window.isUserMode = function() {
 const AppState = {
   dataset: null,
   activeScenario: null,
-  selectedNodeId: null,
-  activeInspectorTab: 'info', // 'info' | 'config' | 'chat'
   theme: 'dark', // 'dark' | 'light'
-
-  // Estado del diseño paso a paso detenido + Plan HTA 1.2 (arranque limpio Paso 0 antes de 01)
-  stepwiseMode: true,
   isFreeMode: false,
-  unlockedStage: 0, // 0..5 (conteo de componentes base desbloqueados)
-  unlockedNodes: {},
-  _savedGuidedStage: 0,
-  _savedUnlockedNodes: {},
-  _savedAwaitingNextPrompt: true,
-  _autoSyncedFreeModeMsgIds: [],
-  awaitingNextPrompt: true,
-  validatedNodes: {}, // { '01': true, ... }
-  preferredParallelNodeId: '03', // Opción activa por defecto cuando Plan HTA 1.2 ofrece 03 ∥ 04
+  preferredParallelStageId: '03',
+  activeStageId: null,
+  flashSeq: 0,
 
-  // Estado del grafo activo
-  currentNodes: [],
-  currentEdges: [],
+  // Dependencias directas y transitivas del pipeline Lambda
+  DEPENDENCY_DOWNSTREAM: {
+    '01': ['02', '03', '04', '05'],
+    '02': ['03', '04', '05'],
+    '03': ['05'],
+    '04': [],
+    '05': []
+  },
 
-  // Sistema Multiramas & Mitigación de Sobrecarga Cognitiva (Kazemitabaar et al. / Sweller)
-  MAX_ACTIVE_BRANCHES: 5,
-  branches: [],
-  activeBranchId: 'branch-a',
-  _branchSequence: 1,
-  lastPrunedSnapshot: null,
-
-  // Chat izquierdo de requerimientos y corrección pedagógica
-  leftChatMessages: [],
-  lastCorrectedMessageId: null,
-  redefiningNodeId: null,
-  nodeChatHistories: {},
-
-  // Disparadores one-shot para micro-animación de martillo forjando (se limpian al consumirse)
-  _pendingNodeForge: null,
-  _pendingPromptForge: null,
-
-  // Paleta de los 5 componentes (WCAG >= 5.02:1, BT.709 dY >= 18.0, Machado 2009 Deut >= 67.6 / Prot >= 85.4)
-  NODE_COLOR_MAP: {
+  // Paleta accesible por etapa (WCAG AA >= 4.5:1 + formas redundantes para daltonismo — Cap. 4)
+  STAGE_PALETTE: {
     '01': {
-      id: '01',
-      name: '01 | Productores',
-      shortColor: 'Celeste',
       symbol: '●',
-      dark: {
-        hex: '#38bdf8',
-        panelBg: '#082f49',
-        headerBg: '#0c4a6e',
-        surfaceBg: '#062033',
-        surfaceAlt: '#0a3a58',
-        border: '#38bdf8',
-        divider: 'rgba(125, 211, 252, 0.28)',
-        textPrimary: '#f8fafc',
-        textSecondary: '#e2e8f0',
-        accentText: '#bae6fd',
-        badgeBg: '#041929',
-        badgeText: '#bae6fd',
-        dotText: '#020617'
-      },
-      light: {
-        hex: '#38bdf8',
-        panelBg: '#e0f2fe',
-        headerBg: '#bae6fd',
-        surfaceBg: '#ffffff',
-        surfaceAlt: '#f0f9ff',
-        border: '#0284c7',
-        divider: 'rgba(2, 132, 199, 0.22)',
-        textPrimary: '#0f172a',
-        textSecondary: '#1e293b',
-        accentText: '#075985',
-        badgeBg: '#ffffff',
-        badgeText: '#075985',
-        dotText: '#0f172a'
-      }
+      shortColor: 'Celeste',
+      dark: { accent: '#38bdf8', badgeBg: '#082f49', badgeText: '#bae6fd', border: '#38bdf8' },
+      light: { accent: '#0284c7', badgeBg: '#e0f2fe', badgeText: '#075985', border: '#0284c7' }
     },
     '02': {
-      id: '02',
-      name: '02 | Apache Kafka',
-      shortColor: 'Naranja',
       symbol: '■',
-      dark: {
-        hex: '#f97316',
-        panelBg: '#431407',
-        headerBg: '#5c1d0c',
-        surfaceBg: '#2e0d05',
-        surfaceAlt: '#4f1809',
-        border: '#fb923c',
-        divider: 'rgba(253, 186, 116, 0.28)',
-        textPrimary: '#f8fafc',
-        textSecondary: '#fed7aa',
-        accentText: '#fed7aa',
-        badgeBg: '#260a03',
-        badgeText: '#ffedd5',
-        dotText: '#020617'
-      },
-      light: {
-        hex: '#ea580c',
-        panelBg: '#ffedd5',
-        headerBg: '#fed7aa',
-        surfaceBg: '#ffffff',
-        surfaceAlt: '#fff7ed',
-        border: '#c2410c',
-        divider: 'rgba(194, 65, 12, 0.22)',
-        textPrimary: '#0f172a',
-        textSecondary: '#1e293b',
-        accentText: '#9a3412',
-        badgeBg: '#ffffff',
-        badgeText: '#9a3412',
-        dotText: '#0f172a'
-      }
+      shortColor: 'Naranja',
+      dark: { accent: '#fb923c', badgeBg: '#431407', badgeText: '#fed7aa', border: '#fb923c' },
+      light: { accent: '#c2410c', badgeBg: '#ffedd5', badgeText: '#9a3412', border: '#c2410c' }
     },
     '03': {
-      id: '03',
-      name: '03 | HDFS',
-      shortColor: 'Turquesa',
       symbol: '◆',
-      dark: {
-        hex: '#0f766e',
-        panelBg: '#042f2e',
-        headerBg: '#115e59',
-        surfaceBg: '#02201f',
-        surfaceAlt: '#0a3d3b',
-        border: '#2dd4bf',
-        divider: 'rgba(153, 246, 228, 0.28)',
-        textPrimary: '#f8fafc',
-        textSecondary: '#ccfbf1',
-        accentText: '#99f6e4',
-        badgeBg: '#021817',
-        badgeText: '#ccfbf1',
-        dotText: '#ffffff'
-      },
-      light: {
-        hex: '#0f766e',
-        panelBg: '#ccfbf1',
-        headerBg: '#99f6e4',
-        surfaceBg: '#ffffff',
-        surfaceAlt: '#f0fdfa',
-        border: '#0f766e',
-        divider: 'rgba(15, 118, 110, 0.22)',
-        textPrimary: '#0f172a',
-        textSecondary: '#1e293b',
-        accentText: '#115e59',
-        badgeBg: '#ffffff',
-        badgeText: '#115e59',
-        dotText: '#ffffff'
-      }
+      shortColor: 'Turquesa',
+      dark: { accent: '#2dd4bf', badgeBg: '#042f2e', badgeText: '#ccfbf1', border: '#2dd4bf' },
+      light: { accent: '#0f766e', badgeBg: '#ccfbf1', badgeText: '#115e59', border: '#0f766e' }
     },
     '04': {
-      id: '04',
-      name: '04 | Tiempo Real',
-      shortColor: 'Azul',
       symbol: '▲',
-      dark: {
-        hex: '#1d4ed8',
-        panelBg: '#172554',
-        headerBg: '#1e3a8a',
-        surfaceBg: '#0f1a3d',
-        surfaceAlt: '#1b2e68',
-        border: '#60a5fa',
-        divider: 'rgba(191, 219, 254, 0.28)',
-        textPrimary: '#f8fafc',
-        textSecondary: '#dbeafe',
-        accentText: '#bfdbfe',
-        badgeBg: '#0b132e',
-        badgeText: '#dbeafe',
-        dotText: '#ffffff'
-      },
-      light: {
-        hex: '#1e3a8a',
-        panelBg: '#dbeafe',
-        headerBg: '#bfdbfe',
-        surfaceBg: '#ffffff',
-        surfaceAlt: '#eff6ff',
-        border: '#1d4ed8',
-        divider: 'rgba(29, 78, 216, 0.22)',
-        textPrimary: '#0f172a',
-        textSecondary: '#1e293b',
-        accentText: '#1e3a8a',
-        badgeBg: '#ffffff',
-        badgeText: '#1e3a8a',
-        dotText: '#ffffff'
-      }
+      shortColor: 'Azul',
+      dark: { accent: '#60a5fa', badgeBg: '#172554', badgeText: '#dbeafe', border: '#60a5fa' },
+      light: { accent: '#1d4ed8', badgeBg: '#dbeafe', badgeText: '#1e3a8a', border: '#1d4ed8' }
     },
     '05': {
-      id: '05',
-      name: '05 | Spark Batch',
-      shortColor: 'Amarillo',
       symbol: '★',
-      dark: {
-        hex: '#facc15',
-        panelBg: '#422006',
-        headerBg: '#572c08',
-        surfaceBg: '#2b1404',
-        surfaceAlt: '#4d2607',
-        border: '#facc15',
-        divider: 'rgba(254, 240, 138, 0.28)',
-        textPrimary: '#f8fafc',
-        textSecondary: '#fef9c3',
-        accentText: '#fef08a',
-        badgeBg: '#241002',
-        badgeText: '#fef08a',
-        dotText: '#020617'
-      },
-      light: {
-        hex: '#facc15',
-        panelBg: '#fef9c3',
-        headerBg: '#fef08a',
-        surfaceBg: '#ffffff',
-        surfaceAlt: '#fefce8',
-        border: '#a16207',
-        divider: 'rgba(161, 98, 7, 0.25)',
-        textPrimary: '#0f172a',
-        textSecondary: '#1e293b',
-        accentText: '#713f12',
-        badgeBg: '#ffffff',
-        badgeText: '#713f12',
-        dotText: '#0f172a'
-      }
-    },
-    'fork': {
-      id: 'fork',
-      name: 'Bifurcación',
-      shortColor: 'Esmeralda',
-      symbol: '⑂',
-      dark: {
-        hex: '#10b981',
-        panelBg: '#022c22',
-        headerBg: '#064e3b',
-        surfaceBg: '#021f18',
-        surfaceAlt: '#065f46',
-        border: '#34d399',
-        divider: 'rgba(110, 231, 183, 0.28)',
-        textPrimary: '#f8fafc',
-        textSecondary: '#d1fae5',
-        accentText: '#6ee7b7',
-        badgeBg: '#021a14',
-        badgeText: '#a7f3d0',
-        dotText: '#020617'
-      },
-      light: {
-        hex: '#059669',
-        panelBg: '#d1fae5',
-        headerBg: '#a7f3d0',
-        surfaceBg: '#ffffff',
-        surfaceAlt: '#ecfdf5',
-        border: '#059669',
-        divider: 'rgba(5, 150, 105, 0.25)',
-        textPrimary: '#0f172a',
-        textSecondary: '#1e293b',
-        accentText: '#065f46',
-        badgeBg: '#ffffff',
-        badgeText: '#065f46',
-        dotText: '#ffffff'
-      }
+      shortColor: 'Ámbar',
+      dark: { accent: '#facc15', badgeBg: '#422006', badgeText: '#fef08a', border: '#facc15' },
+      light: { accent: '#a16207', badgeBg: '#fef9c3', badgeText: '#713f12', border: '#a16207' }
     }
   },
 
-  // Estado del simulador RT + HDFS
-  simulator: {
-    loadRate: 2500,
-    currentLatency: 62,
-    hdfsVolumeMbPerMin: 180,
-    status: 'healthy',
-    benchmark: null
-  },
+  // Estado de la rama activa
+  stages: {}, // { '01': {...}, ..., '05': {...} }
+  unlockOrder: [], // Orden en que el estudiante desbloqueó las etapas (soporta 03→04 o 04→03)
+  globalLoadRate: 5000,
+  blockedAlert: null, // { stageId, message, ts }
 
-  // Cámara del lienzo (Zoom 100% por defecto)
-  camera: {
-    scale: 1.0,
-    panX: 30,
-    panY: 36
-  },
+  // Multiramas / Hipótesis (máx. 5 ramas)
+  MAX_ACTIVE_BRANCHES: 5,
+  branches: [],
+  activeBranchId: 'branch-a',
+  _branchSeq: 1,
+  lastRemovedBranchSnapshot: null,
+
+  // Respaldo reversible para Modo Guiado <-> Modo Libre (solo designer.html)
+  _savedGuidedSnapshot: null,
 
   listeners: [],
 
-  subscribe(callback) {
-    this.listeners.push(callback);
+  subscribe(cb) {
+    this.listeners.push(cb);
   },
 
   notify(event, payload) {
-    this.listeners.forEach(cb => cb(event, payload));
+    this.listeners.forEach(cb => {
+      try {
+        cb(event, payload);
+      } catch (err) {
+        console.error('Error en listener de AppState:', event, err);
+      }
+    });
   },
 
-  queueNodeForge(nodeId, variant = 'node') {
-    if (!nodeId) return;
-    const nc = this.getNodeColor(nodeId);
-    this._pendingNodeForge = {
-      nodeId,
-      variant,
-      color: nc.hex,
-      borderColor: nc.border
-    };
-  },
-
-  queuePromptForge(msgId, nodeId = null, variant = 'prompt') {
-    if (!msgId) return;
-    const nc = this.getNodeColor(nodeId || '01');
-    this._pendingPromptForge = {
-      msgId,
-      nodeId,
-      variant,
-      color: nc.hex,
-      borderColor: nc.border
-    };
-  },
-
-  hasAnyUnlockedNode() {
-    if (this.isFreeMode || !this.stepwiseMode) return this.currentNodes.length > 0;
-    return this.currentNodes.some(n => this.isNodeUnlocked(n));
-  },
-
-  setPreferredParallelNode(nodeId) {
-    if (nodeId !== '03' && nodeId !== '04') return;
-    this.preferredParallelNodeId = nodeId;
-    this.notify('parallel_choice_changed', nodeId);
-    this.notify('left_chat_updated', this.leftChatMessages);
-  },
-
-  // Limpia códigos académicos/HTA en la vista de Usuario sin alterar el JSON compartido con designer.html
+  // Filtra terminología interna de evaluación/papers en la vista de estudiante (index.html)
   cleanTextForUser(text) {
     const raw = String(text || '');
     if (window.isDesignerMode && window.isDesignerMode()) return raw;
@@ -342,36 +105,22 @@ const AppState = {
       .replace(/^HTA\s+[\d.]+\s*[·•-]\s*/i, '')
       .replace(/^\d+(?:\.\d+){2,}\s+/, '')
       .replace(/\s*\(HTA[^)]*\)/gi, '')
+      .replace(/\s*\(Plan\s*[\d.]+\)/gi, '')
       .replace(/\s*\(Sweller\)/gi, '')
+      .replace(/\s*\(Kazemitabaar[^)]*\)/gi, '')
+      .replace(/\s*\(Johnson[^)]*\)/gi, '')
       .replace(/\s*\(Tarea\s*\d+\)/gi, '')
+      .replace(/\brúbrica\b/gi, 'requisitos')
       .trim();
   },
 
-  getTotalStages() {
-    if (this.activeScenario && Array.isArray(this.activeScenario.nodes) && this.activeScenario.nodes.length > 0) {
-      return Math.max(...this.activeScenario.nodes.map(n => n.stepNumber || 1));
-    }
-    return 5;
-  },
-
-  getValidatedCount() {
-    const coreIds = new Set(['01', '02', '03', '04', '05']);
-    return this.currentNodes.filter(n => coreIds.has(n.id) && this.isNodeValidated(n.id)).length;
-  },
-
-  getNodeColor(nodeOrId) {
-    const id = typeof nodeOrId === 'string' ? nodeOrId : (nodeOrId && nodeOrId.id ? nodeOrId.id : '01');
-    const isDynamicFork = id.startsWith('node-dyn-') || id.startsWith('merge-');
-    const base = isDynamicFork
-      ? this.NODE_COLOR_MAP['fork']
-      : (this.NODE_COLOR_MAP[id] || this.NODE_COLOR_MAP['fork'] || this.NODE_COLOR_MAP['01']);
-    const palette = this.theme === 'light' ? base.light : base.dark;
+  getStagePalette(stageId) {
+    const base = this.STAGE_PALETTE[stageId] || this.STAGE_PALETTE['01'];
+    const mode = this.theme === 'light' ? 'light' : 'dark';
     return {
-      id: base.id,
-      name: base.name,
-      shortColor: base.shortColor,
       symbol: base.symbol,
-      ...palette
+      shortColor: base.shortColor,
+      ...base[mode]
     };
   },
 
@@ -385,68 +134,135 @@ const AppState = {
     this.notify('theme_changed', this.theme);
   },
 
+  getTotalStages() {
+    return 5;
+  },
+
+  getDatasetNode(stageId) {
+    if (!this.activeScenario || !Array.isArray(this.activeScenario.nodes)) return null;
+    return this.activeScenario.nodes.find(n => n.id === stageId) || null;
+  },
+
+  createFreshStageState(stageId) {
+    const dsNode = this.getDatasetNode(stageId) || {};
+    const meta = CodeTemplates.STAGE_META[stageId];
+    const defaultParams = CodeTemplates.getDefaultParams(stageId);
+    return {
+      id: stageId,
+      stepNumber: parseInt(stageId, 10),
+      label: dsNode.label || meta.shortTitle,
+      shortTitle: meta.shortTitle,
+      railTitle: meta.railTitle,
+      roleLabel: meta.roleLabel,
+      filename: meta.filename,
+      language: meta.language,
+      langLabel: meta.langLabel,
+      htaCode: dsNode.htaCode || '',
+      rubricBadge: dsNode.rubricBadge || '',
+      subgoal: dsNode.subgoal || dsNode.summary || '',
+      summary: dsNode.summary || '',
+      defaultPrompt: dsNode.userPrompt || `Configurar ${meta.shortTitle}`,
+      intentPrompt: dsNode.userPrompt || `Configurar ${meta.shortTitle}`,
+      originalIntentPrompt: dsNode.userPrompt || `Configurar ${meta.shortTitle}`,
+      refinedComparison: null, // { before, after, expectation, tip }
+      redefinePresets: JSON.parse(JSON.stringify(dsNode.redefinePresets || [])),
+      studentGuide: JSON.parse(JSON.stringify(dsNode.studentGuide || { what: '', analogy: '', input: '', process: '', output: '', connRule: '', glossary: [] })),
+      htaVerifications: JSON.parse(JSON.stringify(dsNode.htaVerifications || [])),
+      params: defaultParams,
+      customAssumptions: [],
+      manualCode: null,
+      codeEditMode: false,
+      unlocked: false,
+      verified: false,
+      collapsed: false,
+      refinePanelOpen: false,
+      sideExplainOpen: false,
+      sideChat: [],
+      loadRate: this.globalLoadRate,
+      executionResult: null,
+      staleUpstream: null, // { sourceStageId, sourceTitle, changedText, syncPatch }
+      lastAffectedLines: [],
+      lastFlashToken: 0
+    };
+  },
+
   loadScenario(scenarioId = 'lab-bigdata-pipeline') {
-    if (!this.dataset || !this.dataset.scenarios) return;
+    if (!this.dataset || !Array.isArray(this.dataset.scenarios)) return;
     const found = this.dataset.scenarios.find(s => s.id === scenarioId) || this.dataset.scenarios[0];
     if (!found) return;
 
     this.activeScenario = found;
-    this.currentNodes = JSON.parse(JSON.stringify(found.nodes));
-    this.currentEdges = JSON.parse(JSON.stringify(found.edges));
-
-    // Arranque limpio en Paso 0 (antes de forjar 01): historial vacío y lienzo despejado
-    this.stepwiseMode = true;
     this.isFreeMode = false;
-    this.unlockedStage = 0;
-    this.unlockedNodes = {};
-    this._savedGuidedStage = 0;
-    this._savedUnlockedNodes = {};
-    this._savedAwaitingNextPrompt = true;
-    this._autoSyncedFreeModeMsgIds = [];
-    this.awaitingNextPrompt = true;
-    this.validatedNodes = {};
-    this.selectedNodeId = null;
-    this.preferredParallelNodeId = '03';
-    this.activeInspectorTab = 'info';
-    this.redefiningNodeId = null;
-    this.lastCorrectedMessageId = null;
-    this.lastPrunedSnapshot = null;
-    this._branchSequence = 1;
-    this._pendingNodeForge = null;
-    this._pendingPromptForge = null;
+    this._savedGuidedSnapshot = null;
+    this.preferredParallelStageId = '03';
+    this.activeStageId = null;
+    this.globalLoadRate = 5000;
+    this.blockedAlert = null;
+    this.unlockOrder = [];
+    this.lastRemovedBranchSnapshot = null;
+    this._branchSeq = 1;
 
-    this.initChatHistoriesForCurrentNodes();
-    this.initLeftChatMessages();
+    this.stages = {};
+    CodeTemplates.STAGE_ORDER.forEach(id => {
+      this.stages[id] = this.createFreshStageState(id);
+    });
 
-    // Inicializar árbol multiramas (Kazemitabaar et al. / Sweller)
     this.branches = [
       {
         id: 'branch-a',
-        name: 'Rama A (Lambda Base)',
+        name: 'Rama A (Base)',
         shortName: 'Rama A (Base)',
         parentBranchId: null,
-        forkedFromStep: null,
-        forkReason: 'Arquitectura Lambda canónica de la consigna «PIPELINE DE DATOS»',
+        forkedFromStageId: null,
+        forkSummary: 'Arquitectura distribuida base (Kafka + HDFS + Tiempo Real + Batch)',
         status: 'active',
-        unlockedStage: this.unlockedStage,
-        unlockedNodes: { ...this.unlockedNodes },
-        validatedNodes: { ...this.validatedNodes },
-        nodes: this.currentNodes,
-        edges: this.currentEdges,
-        leftChatMessages: this.leftChatMessages,
-        nodeChatHistories: this.nodeChatHistories,
-        selectedNodeId: this.selectedNodeId
+        stages: this.stages,
+        unlockOrder: this.unlockOrder,
+        activeStageId: this.activeStageId,
+        globalLoadRate: this.globalLoadRate
       }
     ];
     this.activeBranchId = 'branch-a';
 
-    this.resetSimulation();
-
     this.notify('scenario_changed', found);
-    this.notify('left_chat_updated', this.leftChatMessages);
   },
 
-  // Estado en vivo de los 4 requisitos obligatorios de la consigna «PIPELINE DE DATOS» (HTA 1.1.2)
+  // Contexto propagado desde etapas previas para mantener coherencia entre scripts
+  getUpstreamContext(stageId) {
+    const s01 = this.stages['01'];
+    const s02 = this.stages['02'];
+    const s03 = this.stages['03'];
+    return {
+      ingestFormat: s01 ? s01.params.format : 'json',
+      ingestCompression: s01 ? s01.params.compression : 'none',
+      topicName: s02 ? s02.params.topicName : 'eventos-plataforma',
+      partitions: s02 ? s02.params.partitions : '3',
+      fileFormat: s03 ? s03.params.fileFormat : 'parquet',
+      hdfsCompression: s03 ? s03.params.compression : 'snappy',
+      hdfsReplication: s03 ? s03.params.hdfsReplication : '3'
+    };
+  },
+
+  getVerifiedCount() {
+    return CodeTemplates.STAGE_ORDER.filter(id => this.stages[id] && this.stages[id].verified && !this.stages[id].staleUpstream).length;
+  },
+
+  getUnlockedCount() {
+    return CodeTemplates.STAGE_ORDER.filter(id => this.stages[id] && this.stages[id].unlocked).length;
+  },
+
+  isStageVerified(stageId) {
+    const st = this.stages[stageId];
+    return Boolean(st && st.verified && !st.staleUpstream);
+  },
+
+  isStageUnlocked(stageId) {
+    if (this.isFreeMode) return true;
+    const st = this.stages[stageId];
+    return Boolean(st && st.unlocked);
+  },
+
+  // Estado de los 4 requisitos obligatorios de la consigna (consigna oficial)
   getMandatoryRequirementsStatus() {
     const consigna = (this.dataset && this.dataset.official_consigna) ? this.dataset.official_consigna : null;
     const reqs = (consigna && Array.isArray(consigna.mandatory_requirements))
@@ -459,1277 +275,1033 @@ const AppState = {
         ];
 
     return reqs.map(r => {
-      const done = r.requiredNodes.every(nId => this.isNodeValidated(nId));
-      const partial = !done && r.requiredNodes.some(nId => this.isNodeValidated(nId));
+      const done = r.requiredNodes.every(id => this.isStageVerified(id));
+      const partial = !done && r.requiredNodes.some(id => this.isStageVerified(id));
       return { ...r, done, partial };
     });
   },
 
-  getNodePromptTemplate(nodeId) {
-    const node = this.currentNodes.find(n => n.id === nodeId);
-    if (!node) return null;
-    return {
-      stage: node.stepNumber || 1,
-      nodeId: node.id,
-      nodeIds: [node.id],
-      badgeLabel: `Nodo ${node.id}: ${node.shortTitle || node.label}`,
-      userPrompt: node.userPrompt || `Diseñar ${node.label} con sus parámetros clave.`,
-      aiProposal: node.aiProposal || `Definí ${node.label} conectado a la arquitectura.`
-    };
+  // Etapas desbloqueadas pendientes de verificar (o desactualizadas)
+  getPendingVerificationStageIds() {
+    return CodeTemplates.STAGE_ORDER.filter(id => {
+      const st = this.stages[id];
+      return st && st.unlocked && (!st.verified || Boolean(st.staleUpstream));
+    });
   },
 
-  getStagePromptTemplate(stageNumber) {
-    const stageNodes = this.currentNodes.filter(n => (n.stepNumber || 1) === stageNumber);
-    if (stageNodes.length === 0) return null;
-    return this.getNodePromptTemplate(stageNodes[0].id);
-  },
+  // Siguientes etapas habilitadas según dependencias: 01 → 02 → [03 ∥ 04 en cualquier orden] → 05
+  getNextAvailableStageIds() {
+    const s = this.stages;
+    if (!s['01'] || !s['01'].unlocked) return ['01'];
+    if (!s['01'].verified && !this.isFreeMode) return [];
+    if (!s['02'].unlocked) return ['02'];
+    if (!s['02'].verified && !this.isFreeMode) return [];
 
-  // Implementación exacta de HTA Plan 1.2:
-  // "hacer 1.2.1 (01) - 1.2.2 (02); luego 1.2.3 (03) y 1.2.4 (04) en cualquier orden; luego 1.2.5 (05)."
-  getUnvalidatedUnlockedCoreNodes() {
-    const coreIds = ['01', '02', '03', '04', '05'];
-    return coreIds.filter(id => this.unlockedNodes[id] && !this.isNodeValidated(id));
-  },
+    const pendingParallel = ['03', '04'].filter(id => !s[id].unlocked);
+    if (pendingParallel.length > 0) return pendingParallel;
 
-  getNextCandidateNodeIds() {
-    if (!this.unlockedNodes['01']) return ['01'];
-    if (!this.unlockedNodes['02']) return ['02'];
-    const pendingParallel = ['03', '04'].filter(id => !this.unlockedNodes[id]);
-    if (pendingParallel.length > 0) return pendingParallel; // ¡03 y 04 disponibles en cualquier orden!
-    if (!this.unlockedNodes['05']) return ['05'];
+    if ((!s['03'].verified || !s['04'].verified) && !this.isFreeMode) return [];
+    if (!s['05'].unlocked) return ['05'];
     return [];
   },
 
-  initLeftChatMessages() {
-    // Arranque limpio en Paso 0: el historial comienza vacío sin ningún prompt enviado
-    this.leftChatMessages = [];
-    this.lastCorrectedMessageId = null;
+  // Explicación pedagógica al intentar saltar dependencias (ej. ir de 01 directo a 05)
+  getBlockedDependencyMessage(targetStageId) {
+    const s = this.stages;
+    if (this.isStageUnlocked(targetStageId)) return null;
+
+    if (targetStageId === '02') {
+      if (!s['01'].unlocked) return 'Primero crea y verifica la Etapa 01 (Ingesta de eventos) antes de configurar el broker de streaming (Etapa 02).';
+      if (!s['01'].verified) return 'Verifica y ejecuta primero el código de la Etapa 01 (Productores) para habilitar la Etapa 02 (Apache Kafka).';
+    }
+    if (targetStageId === '03' || targetStageId === '04') {
+      const name = targetStageId === '03' ? 'Almacenamiento Distribuido (HDFS)' : 'Procesamiento en Tiempo Real';
+      if (!s['01'].verified) return `No puedes pasar a la Etapa ${targetStageId} (${name}) sin completar antes la Etapa 01 (Ingesta) y la Etapa 02 (Apache Kafka).`;
+      if (!s['02'].verified) return `Verifica primero la Etapa 02 (Apache Kafka) para desacoplar el flujo y habilitar las etapas paralelas 03 (HDFS) y 04 (Tiempo Real).`;
+    }
+    if (targetStageId === '05') {
+      if (!s['02'].verified) {
+        return 'No es válido saltar directo desde Productores (01) hacia Análisis Batch (05). Primero debes desacoplar eventos en Kafka (02), almacenar el histórico en HDFS (03) y completar Tiempo Real (04).';
+      }
+      if (!s['03'].verified && !s['04'].verified) {
+        return 'La Etapa 05 (Spark Batch) requiere antes persistir los bloques históricos en HDFS (03) y verificar el análisis en Tiempo Real (04). Puedes completar 03 y 04 en cualquier orden.';
+      }
+      if (!s['03'].verified) {
+        return 'Spark Batch (05) lee directamente desde bloques distribuidos en HDFS. Debes crear y verificar primero la Etapa 03 (HDFS).';
+      }
+      if (!s['04'].verified) {
+        return 'Completa y verifica la Etapa 04 (Procesamiento en Tiempo Real) para cerrar la rama paralela antes de habilitar la Etapa 05 (Spark Batch).';
+      }
+    }
+    return `Aún hay etapas previas pendientes por verificar antes de abrir la Etapa ${targetStageId}.`;
   },
 
-  syncLeftChatUpToStage(targetStage, trackAsAutoFree = false) {
-    const coreOrder = ['01', '02', '03', '04', '05'].slice(0, targetStage);
-    coreOrder.forEach(nId => {
-      if (!this.leftChatMessages.some(m => m.nodeIds && m.nodeIds.includes(nId))) {
-        const tmpl = this.getNodePromptTemplate(nId);
-        if (tmpl) {
-          const msgId = `req-${nId}`;
-          this.leftChatMessages.push({
-            id: msgId,
-            stage: tmpl.stage,
-            nodeIds: [nId],
-            userPrompt: tmpl.userPrompt,
-            originalUserPrompt: tmpl.userPrompt,
-            aiProposal: tmpl.aiProposal,
-            isCorrectedFeedback: false
-          });
-          if (trackAsAutoFree && !this._autoSyncedFreeModeMsgIds.includes(msgId)) {
-            this._autoSyncedFreeModeMsgIds.push(msgId);
-          }
-        }
-      }
-    });
-  },
+  attemptOpenStage(stageId) {
+    const st = this.stages[stageId];
+    if (!st) return { ok: false, reason: 'Etapa desconocida.' };
 
-  initChatHistoriesForCurrentNodes() {
-    this.nodeChatHistories = {};
-    const isDes = window.isDesignerMode && window.isDesignerMode();
-    this.currentNodes.forEach(node => {
-      const tag = isDes ? ` (${node.htaCode || 'HTA'})` : '';
-      this.nodeChatHistories[node.id] = [
-        {
-          sender: 'ai',
-          time: 'Inicio',
-          text: `Asistente de "${node.shortTitle || node.label}"${tag}. Elige una mejora rápida arriba o escribe un ajuste o pregunta abajo.`
-        }
-      ];
-    });
-  },
-
-  // ============================================================================
-  // ENVÍO DE REQUERIMIENTOS EN PANEL IZQUIERDO (SOPORTA PLAN 1.2 PARALELO 03 / 04)
-  // ============================================================================
-  sendNextSuggestedRequirement(preferredNodeId = null) {
-    const candidates = this.getNextCandidateNodeIds();
-    if (candidates.length === 0) {
-      if (window.showToast) {
-        window.showToast('Ya están los 5 componentes del pipeline en el lienzo.', 'info');
-      }
-      return;
-    }
-
-    const pendingVal = this.getUnvalidatedUnlockedCoreNodes();
-    if (!this.isFreeMode && pendingVal.length > 0) {
-      if (window.showToast) {
-        window.showToast(`Primero valida el Nodo ${pendingVal[0]} en el panel derecho antes de avanzar.`, 'warning');
-      }
-      return;
-    }
-
-    let targetId = candidates[0];
-    if (preferredNodeId && candidates.includes(preferredNodeId)) {
-      targetId = preferredNodeId;
-    } else if (candidates.length > 1 && candidates.includes(this.preferredParallelNodeId)) {
-      targetId = this.preferredParallelNodeId;
-    }
-
-    const tmpl = this.getNodePromptTemplate(targetId);
-    if (tmpl) {
-      this.sendLeftChatRequirement(tmpl.userPrompt, true, targetId);
-    }
-  },
-
-  sendLeftChatRequirement(rawText, isSuggested = false, forcedTargetNodeId = null) {
-    const text = (rawText || '').trim();
-    if (!text) return;
-
-    const totalStages = this.getTotalStages();
-    const candidates = this.getNextCandidateNodeIds();
-    const pendingVal = this.getUnvalidatedUnlockedCoreNodes();
-
-    if (!this.isFreeMode && candidates.length > 0 && pendingVal.length > 0) {
-      if (window.showToast) {
-        window.showToast(`Valida primero el Nodo ${pendingVal[0]} en el panel derecho antes de generar el siguiente componente.`, 'warning');
-      }
-      return;
-    }
-
-    if (candidates.length > 0) {
-      let targetId = (forcedTargetNodeId && candidates.includes(forcedTargetNodeId))
-        ? forcedTargetNodeId
-        : ((candidates.length > 1 && candidates.includes(this.preferredParallelNodeId))
-          ? this.preferredParallelNodeId
-          : candidates[0]);
-
-      // Si están disponibles 03 y 04 en cualquier orden y el estudiante escribió texto libre, detectar su intención
-      if (!forcedTargetNodeId && candidates.length > 1) {
-        const low = text.toLowerCase();
-        if (low.includes('tiempo real') || low.includes('alerta') || low.includes('ventana') || low.includes('vivo') || low.includes('04')) {
-          targetId = '04';
-        } else if (low.includes('hdfs') || low.includes('bloque') || low.includes('parquet') || low.includes('hist') || low.includes('csv') || low.includes('03')) {
-          targetId = '03';
-        }
-      }
-
-      const tmpl = this.getNodePromptTemplate(targetId);
-      this.unlockedNodes[targetId] = true;
-      this.unlockedStage = ['01', '02', '03', '04', '05'].filter(id => this.unlockedNodes[id]).length;
-      this._savedGuidedStage = this.unlockedStage;
-      this._savedUnlockedNodes = { ...this.unlockedNodes };
-      this.awaitingNextPrompt = false;
-
-      const msgId = `req-${targetId}-${Date.now().toString(36)}`;
-      this.leftChatMessages.push({
-        id: msgId,
-        stage: tmpl ? tmpl.stage : this.unlockedStage,
-        nodeIds: [targetId],
-        userPrompt: text,
-        originalUserPrompt: text,
-        aiProposal: tmpl ? tmpl.aiProposal : `Nodo ${targetId} generado en el lienzo.`,
-        isCorrectedFeedback: false
-      });
-
-      const newNode = this.currentNodes.find(n => n.id === targetId);
-      if (newNode) {
-        newNode.status = 'current_state';
-        this.selectedNodeId = newNode.id;
-      }
-
-      // Encolar micro-animación de martillo forjando (una sola ejecución) en el nodo nuevo y su prompt
-      this.queueNodeForge(targetId, 'node');
-      this.queuePromptForge(msgId, targetId, 'prompt');
-
+    if (this.isStageUnlocked(stageId)) {
+      st.collapsed = false;
+      this.activeStageId = stageId;
+      this.blockedAlert = null;
       this.syncActiveBranchState();
-      this.resetSimulation();
+      this.notify('stage_focused', { stageId });
+      return { ok: true };
+    }
 
-      if (window.showToast) {
-        window.showToast(`Componente ${newNode ? newNode.shortTitle : targetId} forjado en el lienzo.`, 'success');
+    const available = this.getNextAvailableStageIds();
+    if (available.includes(stageId)) {
+      if (stageId === '03' || stageId === '04') {
+        this.preferredParallelStageId = stageId;
       }
+      this.blockedAlert = null;
+      this.notify('composer_updated', { preferredStageId: stageId });
+      return { ok: true, focusComposer: true };
+    }
 
-      this.notify('stepwise_updated', {
-        unlockedStage: this.unlockedStage,
-        selectedNodeId: this.selectedNodeId,
-        autoFocusNodeId: this.selectedNodeId
+    const reason = this.getBlockedDependencyMessage(stageId);
+    this.blockedAlert = { stageId, message: reason, ts: Date.now() };
+    this.notify('dependency_blocked', this.blockedAlert);
+    if (window.showToast) {
+      window.showToast(reason, 'error', 'bottom');
+    }
+    return { ok: false, reason };
+  },
+
+  setPreferredParallelStage(stageId) {
+    if (stageId !== '03' && stageId !== '04') return;
+    this.preferredParallelStageId = stageId;
+    this.blockedAlert = null;
+    this.notify('parallel_choice_changed', stageId);
+  },
+
+  // Crear / desbloquear una etapa desde el compositor paso a paso
+  unlockStageWithPrompt(stageId, rawPrompt) {
+    const available = this.getNextAvailableStageIds();
+    const targetId = stageId || (available.length > 1 && available.includes(this.preferredParallelStageId) ? this.preferredParallelStageId : available[0]);
+
+    if (!targetId || !available.includes(targetId)) {
+      const reason = this.getBlockedDependencyMessage(stageId || '05');
+      this.blockedAlert = { stageId: stageId || '05', message: reason, ts: Date.now() };
+      this.notify('dependency_blocked', this.blockedAlert);
+      return { ok: false, reason };
+    }
+
+    const st = this.stages[targetId];
+    const cleanPrompt = (rawPrompt || '').trim() || st.defaultPrompt;
+
+    // Alinear paralelismo inicial de Etapa 04 con las particiones de Etapa 02 si ya existe
+    if (targetId === '04' && this.stages['02'] && this.stages['02'].unlocked) {
+      const p02 = this.stages['02'].params.partitions;
+      if (['1', '3', '6', '12'].includes(p02)) {
+        st.params.shufflePartitions = p02;
+      }
+    }
+
+    st.unlocked = true;
+    st.collapsed = false;
+    st.intentPrompt = cleanPrompt;
+    st.originalIntentPrompt = cleanPrompt;
+    st.loadRate = this.globalLoadRate;
+    if (!this.unlockOrder.includes(targetId)) {
+      this.unlockOrder.push(targetId);
+    }
+
+    this.activeStageId = targetId;
+    this.blockedAlert = null;
+    this.syncActiveBranchState();
+
+    if (window.showToast) {
+      window.showToast(`Etapa ${targetId} (${st.railTitle}) lista para revisar asunciones y código.`, 'success', 'top');
+    }
+
+    this.notify('stage_unlocked', { stageId: targetId });
+    return { ok: true, stageId: targetId };
+  },
+
+  // ============================================================================
+  // BLOQUE B: EDICIÓN DE ASUNCIONES → CÓDIGO REACTIVO + PROPAGACIÓN DOWNSTREAM
+  // ============================================================================
+  updateStageAssumption(stageId, key, value, options = {}) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return null;
+
+    const oldVal = st.params[key];
+    if (oldVal === String(value) && !options.force) return null;
+
+    st.params[key] = String(value);
+    st.manualCode = null; // Volver al código reactivo sincronizado con asunciones
+    st.codeEditMode = false;
+
+    const upstream = this.getUpstreamContext(stageId);
+    const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, [key]);
+    this.flashSeq += 1;
+    st.lastAffectedLines = generated.affectedLines;
+    st.lastFlashToken = this.flashSeq;
+
+    // Si la etapa ya se había ejecutado, recalcular métricas de verificación al instante
+    if (st.executionResult) {
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    }
+
+    // Propagación de dependencias (Kazemitabaar et al. UIST 2024):
+    // Si la etapa ya estaba verificada, avisar a las etapas posteriores dependientes
+    const schemaItem = (CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || []).find(item => item.key === key);
+    const optLabel = schemaItem
+      ? ((schemaItem.options.find(o => o.value === String(value)) || {}).label || value)
+      : value;
+    const changeSummary = `${schemaItem ? schemaItem.label : key}: ${optLabel}`;
+
+    const impactedDownstream = this.markDownstreamStale(stageId, key, String(value), changeSummary);
+
+    this.syncActiveBranchState();
+    this.notify('assumption_updated', {
+      stageId,
+      changedKeys: [key],
+      affectedLines: generated.affectedLines,
+      flashToken: st.lastFlashToken,
+      impactedDownstream
+    });
+
+    return { affectedLines: generated.affectedLines, impactedDownstream };
+  },
+
+  applyStageAssumptionPatch(stageId, patch, toastMessage = null) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked || !patch) return null;
+
+    const changedKeys = [];
+    const summaries = [];
+    Object.entries(patch).forEach(([k, v]) => {
+      if (st.params[k] !== String(v)) {
+        st.params[k] = String(v);
+        changedKeys.push(k);
+        const schemaItem = (CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || []).find(item => item.key === k);
+        const optLabel = schemaItem
+          ? ((schemaItem.options.find(o => o.value === String(v)) || {}).label || v)
+          : v;
+        summaries.push(`${schemaItem ? schemaItem.label : k}: ${optLabel}`);
+      }
+    });
+
+    if (changedKeys.length === 0) return null;
+
+    st.manualCode = null;
+    st.codeEditMode = false;
+
+    const upstream = this.getUpstreamContext(stageId);
+    const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, changedKeys);
+    this.flashSeq += 1;
+    st.lastAffectedLines = generated.affectedLines;
+    st.lastFlashToken = this.flashSeq;
+
+    // Re-evaluar ejecución automáticamente tras aplicar patch óptimo
+    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+
+    const impactedDownstream = [];
+    changedKeys.forEach((k, idx) => {
+      const list = this.markDownstreamStale(stageId, k, st.params[k], summaries[idx] || k);
+      list.forEach(id => {
+        if (!impactedDownstream.includes(id)) impactedDownstream.push(id);
       });
-      this.notify('left_chat_updated', this.leftChatMessages);
-    } else {
-      const targetNode = this.currentNodes.find(n => n.id === this.selectedNodeId) || this.currentNodes[this.currentNodes.length - 1];
-      const noteMsgId = `req-note-${Date.now().toString(36)}`;
-      this.leftChatMessages.push({
-        id: noteMsgId,
-        stage: totalStages,
-        nodeIds: targetNode ? [targetNode.id] : ['05'],
-        userPrompt: text,
-        originalUserPrompt: text,
-        aiProposal: `Nota registrada para "${targetNode ? targetNode.shortTitle : 'el pipeline'}". Usa la pestaña "3. Redefinir" para aplicarla al componente.`,
-        isCorrectedFeedback: false
-      });
-      this.queuePromptForge(noteMsgId, targetNode ? targetNode.id : '05', 'prompt');
-      this.syncActiveBranchState();
-      if (!isSuggested && window.showToast) {
-        window.showToast('Nota técnica añadida al historial.', 'info');
-      }
-      this.notify('left_chat_updated', this.leftChatMessages);
+    });
+
+    this.syncActiveBranchState();
+    if (toastMessage && window.showToast) {
+      window.showToast(toastMessage, 'success', 'top');
     }
+
+    this.notify('assumption_updated', {
+      stageId,
+      changedKeys,
+      affectedLines: generated.affectedLines,
+      flashToken: st.lastFlashToken,
+      impactedDownstream
+    });
+    return { affectedLines: generated.affectedLines, impactedDownstream };
+  },
+
+  addCustomAssumption(stageId, rawText) {
+    const st = this.stages[stageId];
+    const clean = (rawText || '').trim();
+    if (!st || !st.unlocked || !clean) return false;
+
+    if (!st.customAssumptions.includes(clean)) {
+      st.customAssumptions.push(clean);
+    }
+    const newIdx = st.customAssumptions.indexOf(clean);
+    st.manualCode = null;
+    st.codeEditMode = false;
+
+    const upstream = this.getUpstreamContext(stageId);
+    const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, [`custom:${newIdx}`, 'custom']);
+    this.flashSeq += 1;
+    st.lastAffectedLines = generated.affectedLines;
+    st.lastFlashToken = this.flashSeq;
+
+    if (st.executionResult) {
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    }
+
+    const impactedDownstream = this.markDownstreamStale(stageId, 'custom', clean, `Asunción añadida: "${clean.slice(0, 48)}"`);
+    this.syncActiveBranchState();
+
+    if (window.showToast) {
+      window.showToast(`Asunción añadida a Etapa ${stageId}. Código actualizado.`, 'success', 'top');
+    }
+
+    this.notify('assumption_updated', {
+      stageId,
+      changedKeys: ['custom'],
+      affectedLines: generated.affectedLines,
+      flashToken: st.lastFlashToken,
+      impactedDownstream
+    });
+    return true;
+  },
+
+  removeCustomAssumption(stageId, index) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked || index < 0 || index >= st.customAssumptions.length) return false;
+
+    st.customAssumptions.splice(index, 1);
+    st.manualCode = null;
+    const upstream = this.getUpstreamContext(stageId);
+    const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, ['custom']);
+    this.flashSeq += 1;
+    st.lastAffectedLines = generated.affectedLines;
+    st.lastFlashToken = this.flashSeq;
+
+    if (st.executionResult) {
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    }
+
+    this.syncActiveBranchState();
+    this.notify('assumption_updated', {
+      stageId,
+      changedKeys: ['custom'],
+      affectedLines: generated.affectedLines,
+      flashToken: st.lastFlashToken,
+      impactedDownstream: []
+    });
+    return true;
+  },
+
+  markDownstreamStale(sourceStageId, changedKey, changedVal, changeSummary) {
+    const src = this.stages[sourceStageId];
+    if (!src || !src.verified) return [];
+
+    const downstreamIds = this.DEPENDENCY_DOWNSTREAM[sourceStageId] || [];
+    const impacted = [];
+
+    downstreamIds.forEach(depId => {
+      const dep = this.stages[depId];
+      if (!dep || !dep.unlocked) return;
+
+      // Construir sincronización automática sugerida preservando parches previos del mismo origen
+      const prevSync = (dep.staleUpstream && dep.staleUpstream.sourceStageId === sourceStageId && dep.staleUpstream.syncPatch)
+        ? { ...dep.staleUpstream.syncPatch }
+        : {};
+      if (sourceStageId === '02' && changedKey === 'partitions' && depId === '04') {
+        if (['1', '3', '6', '12'].includes(changedVal)) {
+          prevSync.shufflePartitions = changedVal;
+        }
+      }
+
+      const prevSummary = (dep.staleUpstream && dep.staleUpstream.sourceStageId === sourceStageId && dep.staleUpstream.changedSummary && dep.staleUpstream.changedSummary !== changeSummary)
+        ? `${dep.staleUpstream.changedSummary}; ${changeSummary}`
+        : changeSummary;
+
+      dep.staleUpstream = {
+        sourceStageId,
+        sourceTitle: src.shortTitle,
+        changedSummary: prevSummary,
+        syncPatch: prevSync,
+        ts: Date.now()
+      };
+      impacted.push(depId);
+    });
+
+    return impacted;
+  },
+
+  syncAndReverifyStage(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return false;
+
+    const patch = (st.staleUpstream && st.staleUpstream.syncPatch) ? st.staleUpstream.syncPatch : {};
+    const changedKeys = ['upstream'];
+    Object.entries(patch).forEach(([k, v]) => {
+      st.params[k] = String(v);
+      changedKeys.push(k);
+    });
+
+    st.staleUpstream = null;
+    st.manualCode = null;
+    st.codeEditMode = false;
+
+    const upstream = this.getUpstreamContext(stageId);
+    const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, changedKeys);
+    this.flashSeq += 1;
+    st.lastAffectedLines = generated.affectedLines.length > 0 ? generated.affectedLines : [1, 2];
+    st.lastFlashToken = this.flashSeq;
+
+    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    st.verified = true;
+    this.syncActiveBranchState();
+
+    if (window.showToast) {
+      window.showToast(`Etapa ${stageId} sincronizada y re-verificada con los cambios previos.`, 'success', 'top');
+    }
+
+    this.notify('stage_verified', {
+      stageId,
+      affectedLines: st.lastAffectedLines,
+      flashToken: st.lastFlashToken,
+      syncedFromUpstream: true
+    });
+    return true;
   },
 
   // ============================================================================
-  // VALIDACIÓN SEMÁNTICA DE CONEXIONES (HTA 1.3: 01→02, 02→03/04, 03→05)
+  // BLOQUE C: VERIFICAR Y EJECUTAR ETAPA + SIMULADOR DE CARGA
   // ============================================================================
-  validateConnection(sourceId, targetId) {
-    if (sourceId === targetId) {
-      return { valid: false, reason: 'Un componente no puede conectarse consigo mismo.' };
+  setStageLoadRate(stageId, rate) {
+    const parsed = parseInt(rate, 10) || 5000;
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return null;
+
+    st.loadRate = parsed;
+    this.globalLoadRate = parsed;
+    const upstream = this.getUpstreamContext(stageId);
+    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, parsed, st.customAssumptions, upstream);
+    this.syncActiveBranchState();
+    this.notify('load_evaluated', { stageId, result: st.executionResult });
+    return st.executionResult;
+  },
+
+  verifyAndExecuteStage(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return null;
+
+    const upstream = this.getUpstreamContext(stageId);
+    const result = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    st.executionResult = result;
+    st.staleUpstream = null;
+
+    const wasVerified = st.verified;
+    st.verified = true;
+    this.activeStageId = stageId;
+    this.blockedAlert = null;
+    this.syncActiveBranchState();
+
+    const verifiedCount = this.getVerifiedCount();
+    const nextAvail = this.getNextAvailableStageIds();
+
+    if (window.showToast) {
+      if (result.status === 'bottleneck') {
+        window.showToast(`Etapa ${stageId} ejecutada con alerta de cuello de botella (${result.latencyMs} ms). Revisa la mejora sugerida.`, 'warning', 'top');
+      } else if (verifiedCount >= 5) {
+        window.showToast('¡5/5 etapas verificadas! Ya puedes exportar el código consolidado y la guía del equipo.', 'success', 'top');
+      } else if (!wasVerified && nextAvail.length > 1) {
+        window.showToast(`Etapa ${stageId} verificada. Ahora puedes continuar con 03 (HDFS) o 04 (Tiempo Real) en cualquier orden.`, 'success', 'top');
+      } else if (!wasVerified && nextAvail.length === 1) {
+        window.showToast(`Etapa ${stageId} verificada. Etapa ${nextAvail[0]} desbloqueada abajo.`, 'success', 'top');
+      } else {
+        window.showToast(`Etapa ${stageId} re-verificada correctamente (${result.latencyMs} ms).`, 'success', 'top');
+      }
     }
 
-    const alreadyExists = this.currentEdges.some(e => e.source === sourceId && e.target === targetId);
-    if (alreadyExists) {
-      return { valid: false, reason: `La conexión ${sourceId} → ${targetId} ya existe en el diagrama.` };
-    }
+    this.notify('stage_verified', { stageId, result, newlyUnlockedNext: !wasVerified ? nextAvail : [] });
+    return result;
+  },
 
-    const validMap = {
-      '01->02': 'Eventos JSON',
-      '02->03': 'Ruta HDFS',
-      '02->04': 'Ruta Tiempo Real',
-      '03->05': 'Bloques HDFS'
+  applyOptimalBottleneckFix(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return false;
+
+    const upstream = this.getUpstreamContext(stageId);
+    const evalRes = st.executionResult || PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    if (!evalRes || !evalRes.optimalFix || !evalRes.optimalFix.patch) return false;
+
+    this.applyStageAssumptionPatch(
+      stageId,
+      evalRes.optimalFix.patch,
+      `Mejora óptima aplicada en Etapa ${stageId}. Código y métricas actualizados.`
+    );
+    return true;
+  },
+
+  setManualCode(stageId, codeText) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return;
+    st.manualCode = String(codeText || '');
+    this.syncActiveBranchState();
+  },
+
+  toggleCodeEditMode(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return;
+    if (!st.codeEditMode && st.manualCode === null) {
+      const gen = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, this.getUpstreamContext(stageId));
+      st.manualCode = gen.rawCode;
+    }
+    st.codeEditMode = !st.codeEditMode;
+    this.syncActiveBranchState();
+    this.notify('stage_ui_toggled', { stageId });
+  },
+
+  // ============================================================================
+  // BLOQUE A: REFINAR INTENCIÓN (Antes vs. Descripción ideal) + SOLO EXPLICAR
+  // ============================================================================
+  toggleRefinePanel(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return;
+    st.refinePanelOpen = !st.refinePanelOpen;
+    if (st.refinePanelOpen) st.sideExplainOpen = false;
+    this.notify('stage_ui_toggled', { stageId });
+  },
+
+  applyIntentRefinement(stageId, expectationText, idealPromptText = null, presetPatch = null) {
+    const st = this.stages[stageId];
+    const cleanExp = (expectationText || '').trim();
+    if (!st || !st.unlocked || !cleanExp) return false;
+
+    const beforeText = st.originalIntentPrompt || st.intentPrompt;
+    const afterText = (idealPromptText || '').trim()
+      || `Para la ${st.shortTitle}, implementar específicamente: ${cleanExp}.`;
+
+    st.intentPrompt = afterText;
+    st.refinedComparison = {
+      before: beforeText,
+      after: afterText,
+      expectation: cleanExp,
+      tip: `Especificar "${cleanExp.slice(0, 68)}" evita configuraciones ambiguas desde el primer intento.`
     };
+    st.refinePanelOpen = false;
 
-    const key = `${sourceId}->${targetId}`;
-    if (validMap[key]) {
-      return {
-        valid: true,
-        label: validMap[key],
-        reason: `Conexión válida (${validMap[key]}) según la arquitectura Lambda.`
-      };
-    }
-
-    if (targetId === '05' && (sourceId === '01' || sourceId === '02')) {
-      return {
-        valid: false,
-        reason: 'El análisis Batch (05) debe leer desde HDFS (03), no directamente de los productores ni de Kafka.'
-      };
-    }
-    if (sourceId === '01' && (targetId === '03' || targetId === '04')) {
-      return {
-        valid: false,
-        reason: 'Los Productores (01) deben enviar primero a Apache Kafka (02) para desacoplar la ingesta.'
-      };
-    }
-    if (sourceId === '03' && targetId === '04') {
-      return {
-        valid: false,
-        reason: 'HDFS (03) guarda el histórico para Batch (05). El Análisis en Tiempo Real (04) consume directo de Kafka (02).'
-      };
-    }
-    if (sourceId === '04' || sourceId === '05') {
-      return {
-        valid: false,
-        reason: `El nodo ${sourceId} es una etapa final de resultados y no alimenta a componentes previos.`
-      };
-    }
-
-    return {
-      valid: false,
-      reason: `Conexión no válida (${sourceId} → ${targetId}). Flujos permitidos: 01→02, 02→04 (RT), 02→03 (HDFS) y 03→05 (Batch).`
-    };
-  },
-
-  addManualEdge(sourceId, targetId) {
-    const check = this.validateConnection(sourceId, targetId);
-    if (!check.valid) {
-      if (window.showToast) window.showToast(`✕ ${check.reason}`, 'error');
-      return false;
-    }
-
-    this.currentEdges.push({
-      source: sourceId,
-      target: targetId,
-      type: 'derivation',
-      label: check.label || 'Flujo'
-    });
-
-    if (window.showToast) {
-      window.showToast(`Conexión creada: ${sourceId} → ${targetId} (${check.label}).`, 'success');
-    }
-
-    this.notify('node_updated', { node: this.currentNodes.find(n => n.id === sourceId) });
-    return true;
-  },
-
-  // Limpia borradores huérfanos en inputs del Panel Derecho al cambiar de nodo (previene closure slips)
-  selectNode(nodeId) {
-    if (this.selectedNodeId !== nodeId) {
-      this.redefiningNodeId = null;
-      const assumpInput = document.getElementById('input-new-assumption');
-      const nodeChatInput = document.getElementById('input-node-chat');
-      if (assumpInput) assumpInput.value = '';
-      if (nodeChatInput) nodeChatInput.value = '';
-    }
-    this.selectedNodeId = nodeId;
-    const node = this.currentNodes.find(n => n.id === nodeId);
-    this.resetSimulation();
-    this.notify('node_selected', node);
-  },
-
-  setInspectorTab(tabKey) {
-    if (tabKey !== 'chat') {
-      this.redefiningNodeId = null;
-    }
-    this.activeInspectorTab = tabKey;
-    this.notify('tab_changed', tabKey);
-  },
-
-  isNodeUnlocked(node) {
-    if (this.isFreeMode || !this.stepwiseMode) return true;
-    if (!node) return false;
-    if (node.id && (node.id.startsWith('node-dyn-') || node.id.startsWith('merge-'))) return true;
-    if (this.unlockedNodes) {
-      return !!this.unlockedNodes[node.id];
-    }
-    const stage = node.stepNumber || 1;
-    return stage <= this.unlockedStage;
-  },
-
-  isNodeValidated(nodeId) {
-    return !!this.validatedNodes[nodeId];
-  },
-
-  // Modo Guiado ↔ Modo Libre 100% reversible (incluyendo regreso limpio a Paso 0)
-  toggleFreeMode() {
-    if (!this.isFreeMode) {
-      this._savedGuidedStage = this.unlockedStage;
-      this._savedUnlockedNodes = { ...(this.unlockedNodes || {}) };
-      this._savedAwaitingNextPrompt = this.awaitingNextPrompt;
-      this._autoSyncedFreeModeMsgIds = [];
-      this.isFreeMode = true;
-      this.unlockedStage = this.getTotalStages();
-      this.unlockedNodes = { '01': true, '02': true, '03': true, '04': true, '05': true };
-      this.awaitingNextPrompt = false;
-      this.syncLeftChatUpToStage(this.getTotalStages(), true);
-      if (!this.selectedNodeId || !this.currentNodes.some(n => n.id === this.selectedNodeId)) {
-        this.selectedNodeId = this.currentNodes[0]?.id || '01';
-      }
+    // Inferir mejoras de parámetros estructurados según la intención o el preset
+    const patch = presetPatch ? { ...presetPatch } : this.inferParamPatchFromIntent(stageId, cleanExp);
+    if (patch && Object.keys(patch).length > 0) {
+      this.applyStageAssumptionPatch(stageId, patch);
     } else {
-      this.isFreeMode = false;
-      this.unlockedNodes = { ...(this._savedUnlockedNodes || {}) };
-      this.unlockedStage = ['01', '02', '03', '04', '05'].filter(id => this.unlockedNodes[id]).length;
-      // Limpiar mensajes auto-generados al entrar a Modo Libre si sus nodos vuelven a quedar bloqueados y no fueron corregidos
-      if (Array.isArray(this._autoSyncedFreeModeMsgIds) && this._autoSyncedFreeModeMsgIds.length > 0) {
-        const autoSet = new Set(this._autoSyncedFreeModeMsgIds);
-        this.leftChatMessages = this.leftChatMessages.filter(m => {
-          if (!autoSet.has(m.id)) return true;
-          if (m.isCorrectedFeedback) return true;
-          const nId = m.nodeIds && m.nodeIds[0];
-          return !!(nId && this.unlockedNodes[nId]);
-        });
-        this._autoSyncedFreeModeMsgIds = [];
-      }
-      const pendingVal = this.getUnvalidatedUnlockedCoreNodes();
-      const candidates = this.getNextCandidateNodeIds();
-      this.awaitingNextPrompt = candidates.length > 0 && pendingVal.length === 0;
-      const selNode = this.currentNodes.find(n => n.id === this.selectedNodeId);
-      if (!selNode || !this.isNodeUnlocked(selNode)) {
-        const firstUnlocked = ['05', '04', '03', '02', '01'].find(id => this.unlockedNodes[id]) || null;
-        this.selectedNodeId = firstUnlocked;
-      }
+      this.addCustomAssumption(stageId, cleanExp);
+    }
+
+    if (window.showToast) {
+      window.showToast(`Intención refinada en Etapa ${stageId}. Revisa la comparación Antes vs. Ideal.`, 'success', 'top');
     }
     this.syncActiveBranchState();
-    this.resetSimulation();
-
-    this.notify('stepwise_updated', {
-      isFreeMode: this.isFreeMode,
-      unlockedStage: this.unlockedStage,
-      selectedNodeId: this.selectedNodeId,
-      resetView: true
-    });
-    this.notify('left_chat_updated', this.leftChatMessages);
+    this.notify('intent_refined', { stageId });
+    return true;
   },
 
-  // ============================================================================
-  // VALIDAR PASO (DETENIDO + PLAN 1.2 PARALELO + ESCALONAMIENTO 480ms)
-  // ============================================================================
-  validateNode(nodeId) {
-    const targetId = nodeId || this.selectedNodeId;
-    const currentNode = this.currentNodes.find(n => n.id === targetId);
-    if (!currentNode) return;
-
-    const totalStages = this.getTotalStages();
-    this.validatedNodes[targetId] = true;
-    currentNode.status = 'resolved';
-    this.redefiningNodeId = null;
-    this.syncActiveBranchState();
-
-    const pendingVal = this.getUnvalidatedUnlockedCoreNodes();
-    const candidates = this.getNextCandidateNodeIds();
-    const shouldAwaitNext = candidates.length > 0 && pendingVal.length === 0;
-
-    this.awaitingNextPrompt = !!shouldAwaitNext;
-
-    if (shouldAwaitNext) {
-      const nextHint = candidates.length > 1
-        ? `Elige 03 (HDFS) o 04 (Tiempo Real) en el chat izquierdo.`
-        : `Continúa con la etapa ${candidates[0]} en el chat izquierdo.`;
-      if (window.showToast) {
-        window.showToast(`Paso ${targetId} validado. ${nextHint}`, 'success', 'right');
+  inferParamPatchFromIntent(stageId, text) {
+    const low = String(text || '').toLowerCase();
+    if (stageId === '01') {
+      if (low.includes('avro') || low.includes('lz4')) return { producers: '4', format: 'avro', compression: 'lz4', lingerMs: '10', partitionKey: 'device_id' };
+      return { producers: '4', format: 'json', partitionKey: 'device_id', lingerMs: '10' };
+    }
+    if (stageId === '02') {
+      if (low.includes('6') || low.includes('15,000') || low.includes('crít') || low.includes('escalar')) {
+        return { partitions: '6', replication: '3', consumerGroups: '2_independent' };
       }
-    } else if (this.getValidatedCount() >= totalStages) {
-      if (window.showToast) {
-        const readyMsg = (window.isDesignerMode && window.isDesignerMode())
-          ? `¡Consigna completa (${totalStages}/${totalStages})! Ya puedes abrir Exportar.`
-          : `¡Pipeline completo (${totalStages}/${totalStages})! Ya puedes exportar tu diseño.`;
-        window.showToast(readyMsg, 'success', 'right');
+      return { partitions: '3', replication: '3', consumerGroups: '2_independent', retentionHours: '24' };
+    }
+    if (stageId === '03') {
+      if (low.includes('compact') || low.includes('5 min') || low.includes('zstd')) {
+        return { hdfsReplication: '3', blockSizeMb: '128', fileFormat: 'parquet', compression: 'zstd', partitionBy: 'fecha', compactionTrigger: '5 minutes' };
       }
+      return { hdfsReplication: '3', blockSizeMb: '128', fileFormat: 'parquet', compression: 'snappy', partitionBy: 'fecha' };
+    }
+    if (stageId === '04') {
+      if (low.includes('checkpoint') || low.includes('paralel')) {
+        return { watermark: '10 seconds', shufflePartitions: '6', checkpoint: 'enabled', outputMode: 'update' };
+      }
+      return { windowDuration: '5 seconds', watermark: '10 seconds', outputMode: 'update', checkpoint: 'enabled' };
+    }
+    if (stageId === '05') {
+      if (low.includes('aqe') || low.includes('adapt')) {
+        return { aqeEnabled: 'true', partitionPruning: 'date_range', outputFormat: 'parquet' };
+      }
+      return { aqeEnabled: 'true', partitionPruning: 'date_range', writeMode: 'overwrite', outputFormat: 'parquet' };
+    }
+    return {};
+  },
+
+  toggleSideExplain(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return;
+    st.sideExplainOpen = !st.sideExplainOpen;
+    if (st.sideExplainOpen) st.refinePanelOpen = false;
+    this.notify('stage_ui_toggled', { stageId });
+  },
+
+  // Pregunta conceptual sin modificar asunciones ni código ("Solo Explicar" / Side Conversation UIST 2024)
+  askSideQuestion(stageId, questionText) {
+    const st = this.stages[stageId];
+    const clean = (questionText || '').trim();
+    if (!st || !st.unlocked || !clean) return false;
+
+    const low = clean.toLowerCase();
+    const guide = st.studentGuide || {};
+    let answer = '';
+
+    if (low.includes('partici') || low.includes('kafka')) {
+      answer = 'Cada partición actúa como un carril independiente dentro del tópico. Con 3 a 6 particiones varios consumidores procesan en paralelo sin acumular retraso; con 1 sola partición todo se encola en fila.';
+    } else if (low.includes('grupo') || low.includes('consumidor')) {
+      answer = 'Tener 2 grupos independientes (grupo-tiempo-real y grupo-hdfs) permite que ambas rutas reciban el 100% de los eventos a su propio ritmo, sin interferirse.';
+    } else if (low.includes('watermark') || low.includes('tard')) {
+      answer = 'El watermark define cuánto tiempo esperar eventos que llegaron con retraso por la red (ej. 10 s). Sin watermark, Spark acumula estado en RAM sin límite y termina fallando.';
+    } else if (low.includes('parquet') || low.includes('csv') || low.includes('hdfs') || low.includes('replic')) {
+      answer = 'HDFS divide los archivos en bloques de 128 MB con 3 copias en servidores distintos (dfs.replication=3). Guardar en formato columnar Parquet con partición por fecha reduce espacio y acelera las lecturas de Spark Batch.';
+    } else if (low.includes('aqe') || low.includes('batch') || low.includes('localidad')) {
+      answer = 'Spark Batch lee directamente los bloques distribuidos de HDFS en paralelo. Activar AQE (Adaptive Query Execution) balancea automáticamente particiones desiguales en agrupaciones históricas.';
+    } else if (low.includes('clave') || low.includes('key') || low.includes('lz4') || low.includes('avro')) {
+      answer = 'La clave de partición (device_id) asegura que los eventos de un mismo sensor viajen ordenados a la misma partición, mientras LZ4 y Avro reducen drásticamente el ancho de banda en picos de 15,000 ev/s.';
     } else {
-      if (window.showToast) {
-        window.showToast(`Paso ${targetId} validado.`, 'success', 'right');
-      }
+      answer = `${guide.what || st.summary} ${guide.analogy ? `Analogía: ${guide.analogy}` : ''}`.trim();
     }
 
-    this.notify('stepwise_updated', {
-      unlockedStage: this.unlockedStage,
-      validatedNodes: this.validatedNodes,
-      selectedNodeId: this.selectedNodeId
-    });
-    this.notify('left_chat_updated', this.leftChatMessages);
-
-    if (shouldAwaitNext) {
-      setTimeout(() => {
-        if (window.expandLeftPanel) {
-          window.expandLeftPanel();
-        }
-        this.notify('left_prompt_ready', { nextCandidates: candidates });
-      }, 480);
-    }
-  },
-
-  autoValidateAll() {
-    const totalStages = this.getTotalStages();
-    this.unlockedStage = totalStages;
-    this.unlockedNodes = { '01': true, '02': true, '03': true, '04': true, '05': true };
-    this._savedGuidedStage = totalStages;
-    this._savedUnlockedNodes = { ...this.unlockedNodes };
-    this._autoSyncedFreeModeMsgIds = [];
-    this.awaitingNextPrompt = false;
-    this.currentNodes.forEach(n => {
-      this.validatedNodes[n.id] = true;
-      n.status = 'resolved';
-    });
-    this.redefiningNodeId = null;
-    this.syncLeftChatUpToStage(totalStages);
-    this.selectedNodeId = this.currentNodes[this.currentNodes.length - 1]?.id || '05';
+    st.sideChat.push({ sender: 'user', text: clean });
+    st.sideChat.push({ sender: 'ai', text: answer });
     this.syncActiveBranchState();
-    this.resetSimulation();
-
-    if (window.showToast) {
-      window.showToast(`Las ${totalStages} etapas fueron validadas.`, 'success');
-    }
-
-    this.notify('stepwise_updated', {
-      unlockedStage: totalStages,
-      validatedNodes: this.validatedNodes,
-      selectedNodeId: this.selectedNodeId,
-      resetView: true
-    });
-    this.notify('left_chat_updated', this.leftChatMessages);
-  },
-
-  // ============================================================================
-  // CONTROLES DE NODOS Y TAREA 2 (AJUSTE DE CUELLO DE BOTELLA / RESTABLECER)
-  // ============================================================================
-  reopenNodeValidation(nodeId) {
-    const targetId = nodeId || this.selectedNodeId;
-    const node = this.currentNodes.find(n => n.id === targetId);
-    if (!node || !this.isNodeUnlocked(node)) {
-      if (window.showToast) {
-        window.showToast('Primero forja y selecciona un componente en el lienzo.', 'info', 'bottom');
-      }
-      return false;
-    }
-
-    if (!this.isNodeValidated(targetId)) {
-      if (window.showToast) {
-        window.showToast(`El nodo ${node.shortTitle || targetId} ya está en estado "En revisión".`, 'info', 'bottom');
-      }
-      return false;
-    }
-
-    delete this.validatedNodes[targetId];
-    node.status = 'current_state';
-    this.awaitingNextPrompt = false;
-    this.syncActiveBranchState();
-
-    if (window.showToast) {
-      window.showToast(`Validación reabierta en ${node.shortTitle || targetId} (configuraciones conservadas).`, 'info', 'bottom');
-    }
-
-    this.notify('stepwise_updated', {
-      unlockedStage: this.unlockedStage,
-      validatedNodes: this.validatedNodes,
-      selectedNodeId: this.selectedNodeId
-    });
-    this.notify('left_chat_updated', this.leftChatMessages);
+    this.notify('side_explain_updated', { stageId });
     return true;
   },
 
-  resetNodeContext(nodeId) {
-    const targetId = nodeId || this.selectedNodeId;
-    const node = this.currentNodes.find(n => n.id === targetId);
-    if (!node || !this.isNodeUnlocked(node)) return false;
+  // ============================================================================
+  // RESTABLECER ETAPA (HTA 2.4.2.2) Y REINICIAR DISEÑO
+  // ============================================================================
+  resetStage(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return false;
 
-    const baseNode = (this.activeScenario && this.activeScenario.nodes || []).find(n => n.id === targetId);
-    if (baseNode) {
-      node.label = baseNode.label;
-      node.summary = baseNode.summary;
-      node.subgoal = baseNode.subgoal || baseNode.summary;
-      node.assumptions = JSON.parse(JSON.stringify(baseNode.assumptions || []));
-      node.codeSpec = baseNode.codeSpec;
-    }
-    node._isRedefined = false;
-    node._optimizedBoost = 1;
+    const fresh = this.createFreshStageState(stageId);
+    st.params = fresh.params;
+    st.customAssumptions = [];
+    st.manualCode = null;
+    st.codeEditMode = false;
+    st.intentPrompt = st.originalIntentPrompt || fresh.defaultPrompt;
+    st.refinedComparison = null;
+    st.refinePanelOpen = false;
+    st.staleUpstream = null;
 
-    const isDes = window.isDesignerMode && window.isDesignerMode();
-    this.nodeChatHistories[targetId] = [
-      {
-        sender: 'ai',
-        time: 'Restablecido',
-        text: isDes
-          ? `El nodo "${node.shortTitle || node.label}" fue restablecido a su versión original (HTA 2.4.2.2).`
-          : `El componente "${node.shortTitle || node.label}" volvió a su configuración inicial.`
-      }
-    ];
+    const upstream = this.getUpstreamContext(stageId);
+    const allKeys = Object.keys(st.params);
+    const gen = CodeTemplates.generateStageCode(stageId, st.params, [], upstream, allKeys);
+    this.flashSeq += 1;
+    st.lastAffectedLines = gen.affectedLines;
+    st.lastFlashToken = this.flashSeq;
 
-    let restoredMsgId = null;
-    this.leftChatMessages.forEach(m => {
-      if (m.nodeIds && m.nodeIds.includes(targetId)) {
-        if (m.originalUserPrompt) {
-          m.userPrompt = m.originalUserPrompt;
-        }
-        if (m.isCorrectedFeedback) {
-          restoredMsgId = m.id;
-        }
-        m.isCorrectedFeedback = false;
-        delete m.correctedPrompt;
-        delete m.feedbackTip;
-        if (this.lastCorrectedMessageId === m.id) {
-          this.lastCorrectedMessageId = null;
-        }
-      }
-    });
-
-    this.redefiningNodeId = null;
-    this.queueNodeForge(targetId, 'reset');
-    if (restoredMsgId) {
-      this.queuePromptForge(restoredMsgId, targetId, 'reset');
+    if (st.executionResult) {
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, [], upstream);
     }
 
     this.syncActiveBranchState();
-    if (window.PipelineSimulator) {
-      window.PipelineSimulator.updateLoadRate(this.simulator.loadRate);
-    }
     if (window.showToast) {
-      const msg = (window.isDesignerMode && window.isDesignerMode())
-        ? `Versión original restaurada en ${node.shortTitle || targetId} (HTA 2.4.2.2).`
-        : `Configuración inicial restaurada en ${node.shortTitle || targetId}.`;
-      window.showToast(msg, 'info', 'bottom');
+      window.showToast(`Etapa ${stageId} restablecida a sus asunciones y código originales.`, 'info', 'top');
     }
-
-    this.notify('node_updated', { node });
-    this.notify('chat_updated', { nodeId: targetId, messages: this.nodeChatHistories[targetId] });
-    this.notify('left_chat_updated', this.leftChatMessages);
+    this.notify('stage_reset', { stageId });
     return true;
   },
 
-  resetPipelineToStepOne() {
+  toggleStageCollapse(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return;
+    st.collapsed = !st.collapsed;
+    this.syncActiveBranchState();
+    this.notify('stage_ui_toggled', { stageId });
+  },
+
+  resetAllPipeline() {
     if (!this.activeScenario) return;
     this.loadScenario(this.activeScenario.id);
     if (window.showToast) {
-      const msg = (window.isDesignerMode && window.isDesignerMode())
-        ? 'Pipeline reiniciado al inicio (Paso 0 — listo para forjar el Nodo 01).'
-        : 'Diseño reiniciado. Puedes comenzar desde la etapa 01.';
-      window.showToast(msg, 'info', 'bottom');
+      window.showToast('Diseño reiniciado a 0/5 etapas verificadas.', 'info', 'top');
     }
   },
 
   // ============================================================================
-  // EDICIÓN DE PARÁMETROS (HTA 2.3.1) Y MEJORA DE CUELLO DE BOTELLA (HTA 2.2.3)
+  // ACCIONES DE EVALUADOR / DISEÑADOR (MODO LIBRE Y VERIFICAR TODO)
   // ============================================================================
-  addNodeAssumption(nodeId, text) {
-    const clean = (text || '').trim();
-    const targetId = nodeId || this.selectedNodeId;
-    const node = this.currentNodes.find(n => n.id === targetId);
-    if (!node || !clean) return false;
-
-    if (!Array.isArray(node.assumptions)) node.assumptions = [];
-    if (!node.assumptions.includes(clean)) {
-      node.assumptions.unshift(clean);
-    }
-    if (node.codeSpec && !node.codeSpec.includes(clean)) {
-      node.codeSpec = `${node.codeSpec}\n# Parámetro ajustado: ${clean}`;
-    }
-    node._isRedefined = true;
-    node._optimizedBoost = 3.2;
-    this.queueNodeForge(targetId, 'config');
-    this.syncActiveBranchState();
-
-    if (window.PipelineSimulator) {
-      window.PipelineSimulator.updateLoadRate(this.simulator.loadRate);
-    }
-    if (window.showToast) {
-      window.showToast(`Parámetro aplicado en ${node.shortTitle || targetId}. Configuración y simulador actualizados.`, 'success', 'right');
-    }
-    this.notify('node_updated', { node, codeUpdated: true });
-    return true;
-  },
-
-  applyBottleneckFix(nodeId) {
-    const targetId = nodeId || this.selectedNodeId;
-    const node = this.currentNodes.find(n => n.id === targetId);
-    if (!node || !node.bottleneckGuide) return false;
-    return this.addNodeAssumption(targetId, node.bottleneckGuide.recommendedFix);
-  },
-
-  removeNodeAssumption(nodeId, idx) {
-    const targetId = nodeId || this.selectedNodeId;
-    const node = this.currentNodes.find(n => n.id === targetId);
-    if (!node || !Array.isArray(node.assumptions)) return false;
-
-    const removed = node.assumptions.splice(idx, 1)[0];
-    // Si se quita una optimización de cuello de botella y ya no quedan parámetros nuevos sobre los base, recalibrar boost
-    const baseNode = (this.activeScenario && this.activeScenario.nodes || []).find(n => n.id === targetId);
-    if (baseNode && removed) {
-      const baseSet = new Set(baseNode.assumptions || []);
-      const stillHasCustom = node.assumptions.some(a => !baseSet.has(a));
-      if (!stillHasCustom && (!node.bottleneckGuide || removed === node.bottleneckGuide.recommendedFix)) {
-        node._optimizedBoost = 1;
-      }
-    }
-    this.queueNodeForge(targetId, 'config');
-    this.syncActiveBranchState();
-    if (window.PipelineSimulator) {
-      window.PipelineSimulator.updateLoadRate(this.simulator.loadRate);
-    }
-    this.notify('node_updated', { node });
-    return true;
-  },
-
-  // ============================================================================
-  // REDEFINIR NODO Y AUTO-ABRIR PANEL IZQUIERDO PARA BACKTRACK VISIBLE (480 ms)
-  // ============================================================================
-  startRedefineNode(nodeId) {
-    const targetId = nodeId || this.selectedNodeId;
-    const node = this.currentNodes.find(n => n.id === targetId);
-    if (!node || !this.isNodeUnlocked(node)) return;
-
-    if (window.expandRightPanel) {
-      window.expandRightPanel();
-    }
-
-    this.selectedNodeId = targetId;
-    this.redefiningNodeId = targetId;
-    this.activeInspectorTab = 'chat';
-
-    if (!this.nodeChatHistories[targetId]) {
-      this.nodeChatHistories[targetId] = [];
-    }
-
-    this.nodeChatHistories[targetId].push({
-      sender: 'ai',
-      time: 'Ahora',
-      text: `✎ Modo ajuste activo para "${node.shortTitle || node.label}": elige una mejora rápida arriba o escribe tu cambio y pulsa Enter. Al aplicarlo, corregiré también tu prompt en el chat izquierdo.`
-    });
-
-    this.syncActiveBranchState();
-    this.notify('node_selected', node);
-    this.notify('tab_changed', 'chat');
-    this.notify('chat_updated', { nodeId: targetId, messages: this.nodeChatHistories[targetId] });
-    this.notify('redefine_started', { nodeId: targetId });
-
-    // Respetar escalonamiento anti-Attentional-Blink (~480 ms) antes de expandir el chat izquierdo
-    setTimeout(() => {
-      if (window.expandLeftPanel) {
-        window.expandLeftPanel();
-      }
-    }, 480);
-  },
-
-  redefineNodeFromChat(nodeId, expectationText, customIdealPrompt = null) {
-    const targetId = nodeId || this.selectedNodeId;
-    const targetNode = this.currentNodes.find(n => n.id === targetId);
-    if (!targetNode || !expectationText) return;
-
-    const cleanExp = expectationText.trim();
-    targetNode._isRedefined = true;
-    targetNode._optimizedBoost = 3.2;
-    targetNode.subgoal = `Ajustado: ${cleanExp}`;
-    targetNode.summary = `${cleanExp} (Configuración refinada desde el chat del nodo).`;
-    if (!Array.isArray(targetNode.assumptions)) targetNode.assumptions = [];
-    const tagAssump = `Ajuste aplicado: ${cleanExp}`;
-    if (!targetNode.assumptions.includes(tagAssump)) {
-      targetNode.assumptions.unshift(tagAssump);
-    }
-    if (targetNode.codeSpec && !targetNode.codeSpec.includes(cleanExp)) {
-      targetNode.codeSpec = `${targetNode.codeSpec}\n# Ajuste: ${cleanExp}`;
-    }
-
-    const idealPrompt = customIdealPrompt
-      || `Para el componente "${targetNode.shortTitle || targetNode.label}", necesito específicamente: ${cleanExp}.`;
-
-    if (!this.nodeChatHistories[targetId]) {
-      this.nodeChatHistories[targetId] = [];
-    }
-    this.nodeChatHistories[targetId].push({
-      sender: 'user',
-      time: 'Ahora',
-      text: `✎ Ajustar nodo: "${cleanExp}"`
-    });
-    this.nodeChatHistories[targetId].push({
-      sender: 'ai',
-      time: 'Ahora',
-      text: `✓ Nodo [${targetNode.shortTitle || targetNode.label}] actualizado. Revisa en el Chat Izquierdo la comparación (Antes vs. Descripción ideal).`
-    });
-
-    this.redefiningNodeId = null;
-    this.queueNodeForge(targetId, 'redefine');
-    this.syncActiveBranchState();
-    if (window.PipelineSimulator) {
-      window.PipelineSimulator.updateLoadRate(this.simulator.loadRate);
-    }
-
-    this.notify('node_updated', { node: targetNode, codeUpdated: true });
-    this.notify('chat_updated', { nodeId: targetId, messages: this.nodeChatHistories[targetId] });
-
-    // Escalonar 480 ms (anti attentional-blink): primero forja el nodo (t=0ms), luego expande y corrige el prompt izquierdo (t=480ms)
-    setTimeout(() => {
-      if (window.expandLeftPanel) {
-        window.expandLeftPanel();
-      }
-      let msgEntry = this.leftChatMessages.find(m => m.nodeIds && m.nodeIds.includes(targetId));
-      if (!msgEntry) {
-        const tmpl = this.getNodePromptTemplate(targetId);
-        const origText = (tmpl && tmpl.userPrompt) || targetNode.summary || `Configuración inicial de ${targetNode.shortTitle || targetId}`;
-        msgEntry = {
-          id: `req-${targetId}-${Date.now().toString(36)}`,
-          stage: targetNode.stepNumber || 1,
-          nodeIds: [targetId],
-          userPrompt: origText,
-          originalUserPrompt: origText,
-          aiProposal: (tmpl && tmpl.aiProposal) || `Componente ${targetNode.shortTitle || targetId} actualizado.`,
-          isCorrectedFeedback: false
-        };
-        this.leftChatMessages.push(msgEntry);
-      }
-
-      if (!msgEntry.originalUserPrompt) {
-        msgEntry.originalUserPrompt = msgEntry.userPrompt;
-      }
-      msgEntry.isCorrectedFeedback = true;
-      msgEntry.correctedNodeId = targetId;
-      msgEntry.correctedPrompt = idealPrompt;
-      msgEntry.userPrompt = idealPrompt;
-      msgEntry.feedbackTip = `Incluye "${cleanExp.slice(0, 56)}" desde tu requerimiento inicial para que "${targetNode.shortTitle || targetNode.label}" nazca bien configurado.`;
-      this.lastCorrectedMessageId = msgEntry.id;
-
-      this.queuePromptForge(msgEntry.id, targetId, 'redefine');
-      this.syncActiveBranchState();
-      this.notify('left_chat_updated', this.leftChatMessages);
-      if (window.showToast) {
-        window.showToast(`Nodo ${targetId} ajustado y prompt izquierdo corregido.`, 'success', 'right');
-      }
-    }, 480);
-  },
-
-  sendNodeChat(nodeId, text, forceExplain = false) {
-    if (!text || !text.trim()) return;
-    const cleanText = text.trim();
-    const lower = cleanText.toLowerCase();
-    const targetNode = this.currentNodes.find(n => n.id === nodeId);
-
-    const isQuestionIntent =
-      forceExplain ||
-      cleanText.includes('?') ||
-      lower.startsWith('que ') ||
-      lower.startsWith('qué ') ||
-      lower.startsWith('como ') ||
-      lower.startsWith('cómo ') ||
-      lower.startsWith('por que') ||
-      lower.startsWith('por qué') ||
-      lower.startsWith('cual ') ||
-      lower.startsWith('cuál ') ||
-      lower.includes('explic') ||
-      lower.includes('como funciona') ||
-      lower.includes('cómo funciona');
-
-    if (this.redefiningNodeId === nodeId && !isQuestionIntent) {
-      this.redefineNodeFromChat(nodeId, cleanText);
-      return;
-    }
-
-    if (!this.nodeChatHistories[nodeId]) this.nodeChatHistories[nodeId] = [];
-    this.nodeChatHistories[nodeId].push({
-      sender: 'user',
-      time: 'Ahora',
-      text: cleanText
-    });
-
-    let aiReply = '';
-    if (isQuestionIntent && targetNode && targetNode.studentGuide) {
-      aiReply = `${targetNode.studentGuide.what} ${targetNode.studentGuide.analogy}`;
-    } else if (lower.includes('kafka') || lower.includes('partici') || lower.includes('grupo')) {
-      aiReply = 'Usar ≥ 3 particiones y 2 consumer_groups (cg-realtime y cg-hdfs-sink) permite que Tiempo Real y HDFS consuman los mismos eventos en paralelo sin interferirse.';
-    } else if (lower.includes('hdfs') || lower.includes('replic') || lower.includes('bloque')) {
-      aiReply = 'Con dfs.replication = 3 y bloques de 128 MB en formato Parquet particionado por fecha, el almacenamiento distribuido tolera fallos y acelera las lecturas Batch.';
-    } else if (lower.includes('batch') || lower.includes('spark') || lower.includes('ventana') || lower.includes('watermark')) {
-      aiReply = 'Spark Structured Streaming procesa ventanas de 5–10 s desde Kafka para alertas en vivo, mientras Spark Batch lee directo los bloques de HDFS para reportes históricos.';
+  toggleFreeMode() {
+    if (!this.isFreeMode) {
+      this._savedGuidedSnapshot = {
+        stages: JSON.parse(JSON.stringify(this.stages)),
+        unlockOrder: [...this.unlockOrder],
+        activeStageId: this.activeStageId
+      };
+      this.isFreeMode = true;
+      CodeTemplates.STAGE_ORDER.forEach(id => {
+        this.stages[id].unlocked = true;
+        if (!this.unlockOrder.includes(id)) this.unlockOrder.push(id);
+      });
+      if (!this.activeStageId) this.activeStageId = '01';
     } else {
-      aiReply = `Para aplicar "${cleanText.slice(0, 48)}" como cambio real del nodo y corregir tu prompt izquierdo, pulsa "Aplicar Ajuste y Corregir Prompt Izq.".`;
-    }
-
-    this.nodeChatHistories[nodeId].push({
-      sender: 'ai',
-      time: 'Ahora',
-      text: aiReply
-    });
-
-    this.notify('chat_updated', { nodeId, messages: this.nodeChatHistories[nodeId] });
-  },
-
-  // ============================================================================
-  // PROMPT MAESTRO CON PROGRESO REAL ([x]/[ ]) Y SIN BLOQUES ALL CAPS
-  // ============================================================================
-  getMasterPrompt() {
-    const sc = this.activeScenario || {};
-    const visibleSteps = this.currentNodes.filter(n => this.isNodeUnlocked(n));
-
-    const criteriaChecks = [
-      {
-        label: 'Procesamiento y almacenamiento distribuido',
-        done: this.isNodeValidated('01') && this.isNodeValidated('02') && this.isNodeValidated('03')
-      },
-      {
-        label: 'Resultados en tiempo real',
-        done: this.isNodeValidated('04')
-      },
-      {
-        label: 'Resultados en batch',
-        done: this.isNodeValidated('05')
-      },
-      {
-        label: 'Configuraciones e implementación',
-        done: this.getValidatedCount() >= this.getTotalStages()
+      this.isFreeMode = false;
+      if (this._savedGuidedSnapshot) {
+        this.stages = this._savedGuidedSnapshot.stages;
+        this.unlockOrder = this._savedGuidedSnapshot.unlockOrder;
+        this.activeStageId = this._savedGuidedSnapshot.activeStageId;
+        this._savedGuidedSnapshot = null;
       }
-    ];
-    const criteriaList = criteriaChecks.map(c => `- [${c.done ? 'x' : ' '}] ${c.label}`).join('\n');
+    }
+    this.syncActiveBranchState();
+    this.notify('mode_changed', { isFreeMode: this.isFreeMode });
+  },
 
-    const isDes = window.isDesignerMode && window.isDesignerMode();
-    const stepsMarkdown = visibleSteps.length > 0
-      ? visibleSteps.map((node, idx) => {
-          const isVal = this.isNodeValidated(node.id);
-          const assumptionsList = (node.assumptions || [node.summary]).map(a => `  * ${a}`).join('\n');
-          const rubricLine = isDes
-            ? `- **Criterio de evaluación:** ${node.rubricBadge || 'Arquitectura distribuida'}\n`
-            : '';
-          return `### Componente ${String(idx + 1).padStart(2, '0')}: ${node.label} (${isVal ? '✓ Validado' : '⏳ En revisión'})
-${rubricLine}- **Objetivo:** ${node.subgoal || node.summary}
-- **Configuraciones elegidas:**
-${assumptionsList}
-- **Referencia técnica:**
-\`\`\`
-${node.codeSpec || '# Configuración definida'}
-\`\`\``;
-        }).join('\n\n')
-      : (isDes
-        ? '_Aún no se han forjado componentes en el lienzo. Comienza desde el Chat de Requerimientos (Paso 01) o usa «Validar las 5 Etapas Ahora»._'
-        : '_Aún no has agregado componentes al lienzo. Comienza desde el chat izquierdo con la etapa 01._');
-
-    const titleLine = isDes
-      ? '# Prompt Maestro — Diseño de Plataforma de Pipeline Big Data (Lambda)'
-      : '# Guía de Implementación — Plataforma de Pipeline de Datos (Lambda)';
-    const criteriaHeading = isDes
-      ? `## 3. Criterios de rúbrica (${criteriaChecks.filter(c => c.done).length}/4 completados)`
-      : `## 3. Requisitos verificados (${criteriaChecks.filter(c => c.done).length}/4 completados)`;
-
-    return `${titleLine}
-
-## 1. Rol e instrucción para la IA
-Actúa como un Ingeniero Senior de Datos y docente de Big Data. Genera la implementación completa y documentada (Docker Compose + scripts de productores, configuración de tópicos Kafka, ingesta a HDFS, job Spark Structured Streaming y job Spark Batch) respetando estrictamente la arquitectura de 5 componentes diseñada abajo.
-
-## 2. Contexto del proyecto
-- **Proyecto:** ${sc.title || 'Diseño de Plataforma de Pipeline de Datos (Streaming + Batch + HDFS)'}
-- **Descripción:** ${sc.problem_statement || ''}
-- **Topología Lambda:**
-  - Ingesta: \`01 Productores Múltiples\` → \`02 Apache Kafka\`
-  - Rama Tiempo Real (línea sólida): \`02 Apache Kafka (cg-realtime)\` → \`04 Spark Structured Streaming\`
-  - Rama Batch + HDFS (línea discontinua): \`02 Apache Kafka (cg-hdfs-sink)\` → \`03 HDFS\` → \`05 Apache Spark Batch\`
-
-${criteriaHeading}
-${criteriaList}
-
-## 4. Componentes y configuraciones (${this.getValidatedCount()}/${this.getTotalStages()} validados)
-${stepsMarkdown}
-
-## 5. Reparto sugerido para equipo (hasta 5 integrantes)
-- **Integrante 1 (Nodo 01):** Scripts concurrentes de productores (sensores + logs) con clave de partición y esquema JSON/Avro.
-- **Integrante 2 (Nodo 02):** Despliegue de Apache Kafka, creación de tópico (≥ 3 particiones) y validación de los 2 consumer_groups independientes.
-- **Integrante 3 (Nodo 03):** Despliegue de HDFS (NameNode + DataNodes, \`dfs.replication=3\`, bloques 128 MB) e ingesta particionada en Parquet.
-- **Integrante 4 (Nodo 04):** Job de Spark Structured Streaming con ventanas de 5–10 s, watermark y panel/salida de alertas en tiempo real.
-- **Integrante 5 (Nodo 05):** Job de Spark Batch leyendo desde \`hdfs://namenode:9000/data/raw/\`, generación de reportes consolidados e integración del informe final.`;
+  verifyAllStagesNow() {
+    this.blockedAlert = null;
+    CodeTemplates.STAGE_ORDER.forEach(id => {
+      const st = this.stages[id];
+      st.unlocked = true;
+      st.staleUpstream = null;
+      st.collapsed = id !== '05';
+      if (!this.unlockOrder.includes(id)) this.unlockOrder.push(id);
+      const upstream = this.getUpstreamContext(id);
+      st.executionResult = PipelineSimulator.evaluateStage(id, st.params, st.loadRate, st.customAssumptions, upstream);
+      st.verified = true;
+    });
+    this.activeStageId = '05';
+    this.syncActiveBranchState();
+    if (window.showToast) {
+      window.showToast('Las 5 etapas fueron desbloqueadas y verificadas (5/5).', 'success', 'top');
+    }
+    this.notify('all_verified', {});
   },
 
   // ============================================================================
-  // GESTIÓN MULTIRAMAS & PODA QUIRÚRGICA (Kazemitabaar et al. / Sweller)
+  // MULTIRAMAS / HIPÓTESIS (MÁX. 5 RAMAS + COMPARACIÓN + ELIMINAR/DESHACER)
   // ============================================================================
   syncActiveBranchState() {
     const active = this.getActiveBranch();
     if (!active) return;
-    active.nodes = this.currentNodes;
-    active.edges = this.currentEdges;
-    active.validatedNodes = { ...this.validatedNodes };
-    active.unlockedStage = this.unlockedStage;
-    active.unlockedNodes = { ...(this.unlockedNodes || {}) };
-    active.leftChatMessages = this.leftChatMessages;
-    active.nodeChatHistories = this.nodeChatHistories;
-    active.selectedNodeId = this.selectedNodeId;
+    active.stages = this.stages;
+    active.unlockOrder = this.unlockOrder;
+    active.activeStageId = this.activeStageId;
+    active.globalLoadRate = this.globalLoadRate;
   },
 
   getActiveBranch() {
-    if (!this.branches || this.branches.length === 0) return null;
-    return this.branches.find(b => b.id === this.activeBranchId) || this.branches[0];
-  },
-
-  getParentBranch() {
-    const active = this.getActiveBranch();
-    if (!active || !active.parentBranchId) return null;
-    return this.branches.find(b => b.id === active.parentBranchId) || null;
+    return this.branches.find(b => b.id === this.activeBranchId) || this.branches[0] || null;
   },
 
   setActiveBranch(branchId) {
     this.syncActiveBranchState();
-    const targetBranch = this.branches.find(b => b.id === branchId);
-    if (!targetBranch) return false;
+    const target = this.branches.find(b => b.id === branchId);
+    if (!target) return false;
 
-    this.activeBranchId = targetBranch.id;
-    this.currentNodes = targetBranch.nodes;
-    this.currentEdges = targetBranch.edges;
-    this.validatedNodes = { ...(targetBranch.validatedNodes || {}) };
-    this.unlockedStage = targetBranch.unlockedStage !== undefined ? targetBranch.unlockedStage : 0;
-    this.unlockedNodes = targetBranch.unlockedNodes ? { ...targetBranch.unlockedNodes } : {};
-    this.leftChatMessages = targetBranch.leftChatMessages || [];
-    this.nodeChatHistories = targetBranch.nodeChatHistories || {};
-    this.lastPrunedSnapshot = null;
+    this.activeBranchId = target.id;
+    this.stages = target.stages;
+    this.unlockOrder = target.unlockOrder;
+    this.activeStageId = target.activeStageId;
+    this.globalLoadRate = target.globalLoadRate || 5000;
+    this.blockedAlert = null;
 
-    if (
-      targetBranch.selectedNodeId &&
-      this.currentNodes.some(n => n.id === targetBranch.selectedNodeId && this.isNodeUnlocked(n))
-    ) {
-      this.selectedNodeId = targetBranch.selectedNodeId;
-    } else {
-      const firstUnlocked = this.currentNodes.find(n => this.isNodeUnlocked(n));
-      this.selectedNodeId = firstUnlocked ? firstUnlocked.id : null;
-    }
-
-    const pendingVal = this.getUnvalidatedUnlockedCoreNodes();
-    const candidates = this.getNextCandidateNodeIds();
-    this.awaitingNextPrompt = candidates.length > 0 && pendingVal.length === 0;
-
-    this.resetSimulation();
-    this.notify('branch_changed', targetBranch);
-    this.notify('left_chat_updated', this.leftChatMessages);
+    this.notify('branch_changed', target);
     return true;
   },
 
-  modifyStepAndFork({ nodeId, newAssumption, newCodeLine, reasonLabel, forceFork = false }) {
+  forkBranch({ stageId, title, summary, paramPatch = null, customAssumption = '' }) {
     this.syncActiveBranchState();
-    const active = this.getActiveBranch();
-    if (!active) return false;
-
-    const targetNode = this.currentNodes.find(n => n.id === (nodeId || this.selectedNodeId));
-    if (!targetNode || !this.isNodeUnlocked(targetNode)) return false;
-
-    const activeCount = this.branches.filter(b => b.status === 'active').length;
-    const isValidated = this.isNodeValidated(targetNode.id);
-    const shouldFork = forceFork || isValidated;
-
-    if (shouldFork && activeCount >= this.MAX_ACTIVE_BRANCHES) {
+    if (this.branches.length >= this.MAX_ACTIVE_BRANCHES) {
       if (window.showToast) {
-        const msg = (window.isDesignerMode && window.isDesignerMode())
-          ? `Límite de ramas activas (${this.MAX_ACTIVE_BRANCHES}) alcanzado. Poda o elimina una rama inactiva (Sweller).`
-          : `Máximo de ${this.MAX_ACTIVE_BRANCHES} ramas activas alcanzado. Elimina o poda una rama antes de crear otra.`;
-        window.showToast(msg, 'warning');
+        window.showToast(`Límite de ${this.MAX_ACTIVE_BRANCHES} ramas alcanzado. Elimina una hipótesis antes de crear otra.`, 'warning', 'top');
       }
-      return false;
+      return null;
     }
 
-    if (shouldFork) {
-      const clonedNodes = JSON.parse(JSON.stringify(this.currentNodes));
-      const clonedEdges = JSON.parse(JSON.stringify(this.currentEdges));
-      const clonedLeftChat = JSON.parse(JSON.stringify(this.leftChatMessages));
-      const clonedNodeChats = JSON.parse(JSON.stringify(this.nodeChatHistories));
-      const clonedValidated = { ...this.validatedNodes };
+    const parent = this.getActiveBranch();
+    const clonedStages = JSON.parse(JSON.stringify(this.stages));
+    const clonedOrder = [...this.unlockOrder];
+    const targetId = stageId && clonedStages[stageId] && clonedStages[stageId].unlocked
+      ? stageId
+      : (this.activeStageId || clonedOrder[clonedOrder.length - 1] || '01');
 
-      const clonedTarget = clonedNodes.find(n => n.id === targetNode.id);
-      if (clonedTarget) {
-        clonedTarget._forkedFromParent = true;
-        if (newAssumption) {
-          if (!Array.isArray(clonedTarget.assumptions)) clonedTarget.assumptions = [];
-          if (!clonedTarget.assumptions.includes(newAssumption)) {
-            clonedTarget.assumptions.unshift(newAssumption);
-          }
+    if (!clonedStages[targetId].unlocked) {
+      clonedStages[targetId].unlocked = true;
+      if (!clonedOrder.includes(targetId)) clonedOrder.push(targetId);
+    }
+
+    const letter = String.fromCharCode(65 + Math.min(25, this._branchSeq));
+    this._branchSeq += 1;
+    const branchId = `branch-${Date.now().toString(36)}-${this._branchSeq}`;
+    const cleanTitle = (title || `Alternativa en Etapa ${targetId}`).trim();
+    const cleanSummary = (summary || `Hipótesis exploratoria creada desde Etapa ${targetId}`).trim();
+
+    const targetStage = clonedStages[targetId];
+    const changedKeys = [];
+    if (paramPatch && typeof paramPatch === 'object') {
+      Object.entries(paramPatch).forEach(([k, v]) => {
+        if (targetStage.params[k] !== undefined) {
+          targetStage.params[k] = String(v);
+          changedKeys.push(k);
         }
-        if (newCodeLine && clonedTarget.codeSpec && !clonedTarget.codeSpec.includes(newCodeLine)) {
-          clonedTarget.codeSpec = `${clonedTarget.codeSpec}\n${newCodeLine}`;
-        }
-      }
-
-      const seq = this._branchSequence || this.branches.length;
-      const nextLetter = String.fromCharCode(65 + Math.min(25, seq));
-      this._branchSequence = seq + 1;
-      const newBranchId = `branch-${Date.now().toString(36)}-${seq}`;
-      const shortTitle = targetNode.shortTitle || targetNode.label || 'Nodo';
-      const newBranch = {
-        id: newBranchId,
-        name: `Rama ${nextLetter} (Fork en ${shortTitle})`,
-        shortName: `Rama ${nextLetter} (${shortTitle})`,
-        parentBranchId: active.id,
-        forkedFromStep: targetNode.stepNumber || 1,
-        forkReason: reasonLabel || `Exploración en ${shortTitle}`,
-        status: 'active',
-        unlockedStage: this.unlockedStage,
-        unlockedNodes: { ...(this.unlockedNodes || {}) },
-        validatedNodes: clonedValidated,
-        nodes: clonedNodes,
-        edges: clonedEdges,
-        leftChatMessages: clonedLeftChat,
-        nodeChatHistories: clonedNodeChats,
-        selectedNodeId: targetNode.id
-      };
-
-      this.branches.push(newBranch);
-      this.activeBranchId = newBranchId;
-      this.currentNodes = newBranch.nodes;
-      this.currentEdges = newBranch.edges;
-      this.validatedNodes = newBranch.validatedNodes;
-      this.leftChatMessages = newBranch.leftChatMessages;
-      this.nodeChatHistories = newBranch.nodeChatHistories;
-      this.selectedNodeId = targetNode.id;
-
-      if (window.showToast) {
-        window.showToast(`Nueva ${newBranch.shortName} creada. La rama anterior permanece intacta.`, 'success');
-      }
-      this.notify('branch_created', newBranch);
-      this.notify('left_chat_updated', this.leftChatMessages);
-      return true;
-    } else {
-      if (newAssumption) {
-        this.addNodeAssumption(targetNode.id, newAssumption);
-      }
-      return true;
+      });
     }
-  },
-
-  // Poda quirúrgica hasta la bifurcación anterior:
-  // Elimina todos los nodos siguientes y los predecesores lineales hasta encontrar un nodo padre
-  // de bifurcación (>= 2 conexiones salientes o el nodo canónico padre cuando se poda una bifurcación dinámica),
-  // preservando siempre intacto el nodo raíz '01' y el tronco base.
-  pruneBranchAtNode(targetNodeId) {
-    const startId = targetNodeId || this.selectedNodeId;
-    const startNode = this.currentNodes.find(n => n.id === startId);
-    if (!startNode || !this.isNodeUnlocked(startNode)) {
-      if (window.showToast) {
-        window.showToast('Selecciona un nodo derivado en el lienzo para podar su camino.', 'warning');
-      }
-      return false;
-    }
-
-    if (startNode.id === '01' || (startNode.depth === 0 && this.currentEdges.every(e => e.target !== startNode.id))) {
-      if (window.showToast) {
-        window.showToast('El nodo raíz (01) no se poda. Selecciona una rama o nodo derivado.', 'warning');
-      }
-      return false;
-    }
-
-    const coreIds = new Set(['01', '02', '03', '04', '05']);
-    const startedOnDynamicFork = !coreIds.has(startId);
-    const visibleIds = new Set(this.currentNodes.filter(n => this.isNodeUnlocked(n)).map(n => n.id));
-    const visibleEdges = this.currentEdges.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target));
-
-    // 1. Forward traversal: todos los siguientes desde startId
-    const nodesToDelete = new Set([startId]);
-    const forwardQueue = [startId];
-    while (forwardQueue.length > 0) {
-      const curr = forwardQueue.shift();
-      const outgoing = this.currentEdges.filter(e => e.source === curr);
-      for (const e of outgoing) {
-        if (!nodesToDelete.has(e.target)) {
-          const externalInputs = this.currentEdges.filter(inE => inE.target === e.target && !nodesToDelete.has(inE.source));
-          if (externalInputs.length === 0) {
-            nodesToDelete.add(e.target);
-            forwardQueue.push(e.target);
-          }
-        }
+    if (customAssumption && customAssumption.trim()) {
+      const cText = customAssumption.trim();
+      if (!targetStage.customAssumptions.includes(cText)) {
+        targetStage.customAssumptions.push(cText);
+        changedKeys.push('custom', `custom:${targetStage.customAssumptions.length - 1}`);
       }
     }
+    targetStage.manualCode = null;
+    targetStage.collapsed = false;
 
-    // 2. Backward traversal: retroceder hasta nodo padre de bifurcación (>= 2 salidas visibles,
-    //    nodo canónico padre si empezamos en nodo dinámico, o nodo raíz '01' que nunca se borra)
-    let currentBackwardId = startId;
-    let stopBifurcationNode = null;
-    while (true) {
-      const incoming = this.currentEdges.filter(e => e.target === currentBackwardId);
-      if (incoming.length === 0) break;
-
-      const parentId = incoming[0].source;
-      const parentNode = this.currentNodes.find(n => n.id === parentId);
-      if (!parentNode) break;
-
-      // Proteger siempre el nodo raíz '01' y el tronco canónico cuando se poda una rama dinámica
-      if (parentNode.id === '01' || (startedOnDynamicFork && coreIds.has(parentNode.id))) {
-        stopBifurcationNode = parentNode;
-        break;
-      }
-
-      const parentVisibleOutgoing = visibleEdges.filter(e => e.source === parentId);
-      const parentTotalOutgoing = this.currentEdges.filter(e => e.source === parentId);
-      if (parentVisibleOutgoing.length >= 2 || parentTotalOutgoing.length >= 2) {
-        stopBifurcationNode = parentNode;
-        break;
-      } else {
-        nodesToDelete.add(parentId);
-        currentBackwardId = parentId;
-      }
-    }
-
-    // 3. Snapshot completo para Deshacer Poda (1 clic, incluyendo validaciones y desbloqueos)
-    const backupNodes = this.currentNodes.filter(n => nodesToDelete.has(n.id));
-    const backupEdges = this.currentEdges.filter(e => nodesToDelete.has(e.source) || nodesToDelete.has(e.target));
-    const backupValidatedIds = Array.from(nodesToDelete).filter(id => !!this.validatedNodes[id]);
-    const backupUnlockedIds = Array.from(nodesToDelete).filter(id => !!this.unlockedNodes[id]);
-    this.lastPrunedSnapshot = {
-      bifurcationNodeId: stopBifurcationNode ? stopBifurcationNode.id : null,
-      nodes: JSON.parse(JSON.stringify(backupNodes)),
-      edges: JSON.parse(JSON.stringify(backupEdges)),
-      validatedIds: backupValidatedIds,
-      unlockedIds: backupUnlockedIds
+    const newBranch = {
+      id: branchId,
+      name: `Hipótesis ${letter} — ${cleanTitle}`,
+      shortName: `Hipótesis ${letter} (${cleanTitle.slice(0, 18)})`,
+      parentBranchId: parent ? parent.id : 'branch-a',
+      forkedFromStageId: targetId,
+      forkSummary: cleanSummary,
+      status: 'active',
+      stages: clonedStages,
+      unlockOrder: clonedOrder,
+      activeStageId: targetId,
+      globalLoadRate: this.globalLoadRate
     };
 
-    // 4. Eliminar nodos y aristas de la rama podada
-    this.currentNodes = this.currentNodes.filter(n => !nodesToDelete.has(n.id));
-    this.currentEdges = this.currentEdges.filter(e => !nodesToDelete.has(e.source) && !nodesToDelete.has(e.target));
-    nodesToDelete.forEach(id => {
-      delete this.validatedNodes[id];
-      delete this.unlockedNodes[id];
-    });
-    this.unlockedStage = ['01', '02', '03', '04', '05'].filter(id => this.unlockedNodes[id]).length;
+    this.branches.push(newBranch);
+    this.activeBranchId = branchId;
+    this.stages = newBranch.stages;
+    this.unlockOrder = newBranch.unlockOrder;
+    this.activeStageId = targetId;
 
-    if (stopBifurcationNode && this.currentNodes.some(n => n.id === stopBifurcationNode.id)) {
-      this.selectedNodeId = stopBifurcationNode.id;
-    } else {
-      const firstUnlocked = this.currentNodes.find(n => this.isNodeUnlocked(n));
-      this.selectedNodeId = firstUnlocked ? firstUnlocked.id : null;
-    }
+    const upstream = this.getUpstreamContext(targetId);
+    const gen = CodeTemplates.generateStageCode(targetId, targetStage.params, targetStage.customAssumptions, upstream, changedKeys.length ? changedKeys : ['meta']);
+    this.flashSeq += 1;
+    targetStage.lastAffectedLines = gen.affectedLines;
+    targetStage.lastFlashToken = this.flashSeq;
+    targetStage.executionResult = PipelineSimulator.evaluateStage(targetId, targetStage.params, targetStage.loadRate, targetStage.customAssumptions, upstream);
 
-    this.syncActiveBranchState();
-    this.resetSimulation();
-    const bifLabel = stopBifurcationNode ? (stopBifurcationNode.shortTitle || stopBifurcationNode.label) : 'tronco base';
+    this.notify('branch_created', newBranch);
     if (window.showToast) {
-      window.showToast(`Rama podada (${nodesToDelete.size} nodo/s) hasta la bifurcación "${bifLabel}".`, 'info', 'bottom');
+      window.showToast(`Creada ${newBranch.shortName}. Rama A (Base) permanece intacta.`, 'success', 'top');
     }
-    this.notify('branch_pruned', { deletedCount: nodesToDelete.size, bifurcationNode: stopBifurcationNode });
-    return true;
-  },
-
-  restoreLastPruned() {
-    if (!this.lastPrunedSnapshot || !this.lastPrunedSnapshot.nodes.length) {
-      if (window.showToast) window.showToast('No hay poda reciente para deshacer.', 'info', 'bottom');
-      return false;
-    }
-
-    const { nodes, edges, bifurcationNodeId, validatedIds = [], unlockedIds = [] } = this.lastPrunedSnapshot;
-    nodes.forEach(n => {
-      if (!this.currentNodes.some(ex => ex.id === n.id)) {
-        this.currentNodes.push(n);
-      }
-    });
-    edges.forEach(e => {
-      if (!this.currentEdges.some(ex => ex.source === e.source && ex.target === e.target)) {
-        this.currentEdges.push(e);
-      }
-    });
-    validatedIds.forEach(id => { this.validatedNodes[id] = true; });
-    unlockedIds.forEach(id => { this.unlockedNodes[id] = true; });
-    this.unlockedStage = ['01', '02', '03', '04', '05'].filter(id => this.unlockedNodes[id]).length;
-
-    this.selectedNodeId = nodes[0]?.id || bifurcationNodeId || this.currentNodes[0]?.id || null;
-    const count = nodes.length;
-    this.lastPrunedSnapshot = null;
-    this.syncActiveBranchState();
-    this.resetSimulation();
-
-    if (window.showToast) {
-      window.showToast(`Poda deshecha: ${count} nodo(s) restaurados al lienzo.`, 'success', 'bottom');
-    }
-    this.notify('branch_pruned', { restored: true });
-    return true;
-  },
-
-  pruneBranch(branchId) {
-    const target = this.branches.find(b => b.id === (branchId || this.activeBranchId));
-    if (!target) return false;
-    target.status = target.status === 'pruned' ? 'active' : 'pruned';
-    this.notify('branch_pruned', target);
-    return true;
+    return newBranch;
   },
 
   deleteBranch(branchId) {
-    if (this.branches.length <= 1) {
-      if (window.showToast) window.showToast('No puedes eliminar la única rama base del proyecto.', 'warning');
+    const idToRemove = branchId || this.activeBranchId;
+    if (idToRemove === 'branch-a' || this.branches.length <= 1) {
+      if (window.showToast) {
+        window.showToast('La Rama A (Base) está protegida y no puede eliminarse.', 'warning', 'top');
+      }
       return false;
     }
-    const idx = this.branches.findIndex(b => b.id === branchId);
-    if (idx === -1) return false;
-    const removedName = this.branches[idx].shortName;
-    this.branches.splice(idx, 1);
 
-    if (this.activeBranchId === branchId) {
-      const fallback = this.branches.find(b => b.status === 'active') || this.branches[0];
-      this.setActiveBranch(fallback.id);
-    } else {
-      this.notify('branch_deleted', branchId);
-    }
+    this.syncActiveBranchState();
+    const idx = this.branches.findIndex(b => b.id === idToRemove);
+    if (idx < 0) return false;
+
+    const removed = this.branches.splice(idx, 1)[0];
+    this.lastRemovedBranchSnapshot = {
+      branch: JSON.parse(JSON.stringify(removed)),
+      index: idx
+    };
+
+    const fallback = this.branches[Math.max(0, idx - 1)] || this.branches[0];
+    this.activeBranchId = fallback.id;
+    this.stages = fallback.stages;
+    this.unlockOrder = fallback.unlockOrder;
+    this.activeStageId = fallback.activeStageId;
+    this.globalLoadRate = fallback.globalLoadRate || 5000;
+
+    this.notify('branch_deleted', { removed, active: fallback });
     if (window.showToast) {
-      window.showToast(`Rama "${removedName}" eliminada permanentemente.`, 'info');
+      window.showToast(`Rama "${removed.shortName}" eliminada. Puedes recuperarla con Deshacer.`, 'info', 'top');
     }
     return true;
   },
 
-  resetSimulation() {
-    const node = this.selectedNodeId
-      ? this.currentNodes.find(n => n.id === this.selectedNodeId && this.isNodeUnlocked(n))
-      : null;
-    const bench = (node && node.benchmark) ? node.benchmark : {
-      type: 'Streaming + HDFS',
-      pipeline: ['Productores', 'Kafka', 'RT / HDFS'],
-      throughput_eps: 2500,
-      latency_p99_ms: 60,
-      sla_target_ms: 180,
-      avg_event_bytes: 512,
-      sla_status: 'passed'
-    };
+  undoRemoveBranch() {
+    if (!this.lastRemovedBranchSnapshot) return false;
+    this.syncActiveBranchState();
+    const { branch, index } = this.lastRemovedBranchSnapshot;
+    const insertAt = Math.min(index, this.branches.length);
+    this.branches.splice(insertAt, 0, branch);
+    this.lastRemovedBranchSnapshot = null;
 
-    const rate = bench.throughput_eps || 2500;
-    const avgBytes = bench.avg_event_bytes || 512;
-    const compFactor = (node && node._optimizedBoost > 1) ? 0.68 : 1;
-    const hdfsMbPerMin = Math.round(((rate * avgBytes * compFactor * 60 * 3) / (1024 * 1024)) * 10) / 10;
+    this.activeBranchId = branch.id;
+    this.stages = branch.stages;
+    this.unlockOrder = branch.unlockOrder;
+    this.activeStageId = branch.activeStageId;
+    this.globalLoadRate = branch.globalLoadRate || 5000;
 
-    this.simulator.benchmark = bench;
-    this.simulator.loadRate = rate;
-    this.simulator.currentLatency = bench.latency_p99_ms || 60;
-    this.simulator.hdfsVolumeMbPerMin = hdfsMbPerMin;
-    this.simulator.status = 'healthy';
-
-    const slider = document.getElementById('input-load-rate');
-    if (slider) {
-      slider.value = rate;
+    this.notify('branch_restored', branch);
+    if (window.showToast) {
+      window.showToast(`Rama "${branch.shortName}" restaurada intacta.`, 'success', 'top');
     }
+    return true;
+  },
 
-    this.notify('simulation_updated', this.simulator);
+  // Comparación lado a lado entre Rama A (Base) y otra hipótesis
+  getBranchComparison(baseBranchId = 'branch-a', otherBranchId = null) {
+    this.syncActiveBranchState();
+    const base = this.branches.find(b => b.id === baseBranchId) || this.branches[0];
+    const targetId = otherBranchId || (this.activeBranchId !== base.id ? this.activeBranchId : (this.branches[1] && this.branches[1].id));
+    const other = this.branches.find(b => b.id === targetId);
+    if (!base || !other || base.id === other.id) return null;
+
+    const evalLoad = 15000; // Comparar estrés en 15k ev/s para revelar impacto técnico real
+    const rows = CodeTemplates.STAGE_ORDER.map(stageId => {
+      const sb = base.stages[stageId];
+      const so = other.stages[stageId];
+      const upB = {
+        ingestFormat: base.stages['01'].params.format,
+        ingestCompression: base.stages['01'].params.compression,
+        topicName: base.stages['02'].params.topicName,
+        partitions: base.stages['02'].params.partitions,
+        fileFormat: base.stages['03'].params.fileFormat,
+        hdfsCompression: base.stages['03'].params.compression,
+        hdfsReplication: base.stages['03'].params.hdfsReplication
+      };
+      const upO = {
+        ingestFormat: other.stages['01'].params.format,
+        ingestCompression: other.stages['01'].params.compression,
+        topicName: other.stages['02'].params.topicName,
+        partitions: other.stages['02'].params.partitions,
+        fileFormat: other.stages['03'].params.fileFormat,
+        hdfsCompression: other.stages['03'].params.compression,
+        hdfsReplication: other.stages['03'].params.hdfsReplication
+      };
+
+      const changedParams = [];
+      (CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || []).forEach(item => {
+        if (sb.params[item.key] !== so.params[item.key]) {
+          const lblB = (item.options.find(o => o.value === sb.params[item.key]) || {}).label || sb.params[item.key];
+          const lblO = (item.options.find(o => o.value === so.params[item.key]) || {}).label || so.params[item.key];
+          changedParams.push({ label: item.label, baseVal: lblB, otherVal: lblO });
+        }
+      });
+
+      const resB = PipelineSimulator.evaluateStage(stageId, sb.params, evalLoad, sb.customAssumptions, upB);
+      const resO = PipelineSimulator.evaluateStage(stageId, so.params, evalLoad, so.customAssumptions, upO);
+      const codeB = CodeTemplates.generateStageCode(stageId, sb.params, sb.customAssumptions, upB).rawCode;
+      const codeO = CodeTemplates.generateStageCode(stageId, so.params, so.customAssumptions, upO).rawCode;
+
+      return {
+        stageId,
+        title: sb.shortTitle,
+        unlocked: sb.unlocked || so.unlocked,
+        changedParams,
+        customDiff: so.customAssumptions.filter(c => !sb.customAssumptions.includes(c)),
+        metricsBase: resB,
+        metricsOther: resO,
+        codeBase: codeB,
+        codeOther: codeO,
+        hasDiff: changedParams.length > 0 || codeB !== codeO
+      };
+    });
+
+    return { base, other, evalLoad, rows };
+  },
+
+  // ============================================================================
+  // EXPORTACIÓN CONSOLIDADA: CÓDIGO REAL (.py / .sh) + GUÍA DEL EQUIPO (≤ 5)
+  // ============================================================================
+  getStageCodeText(stageId) {
+    const st = this.stages[stageId];
+    if (!st) return '';
+    if (st.manualCode !== null) return st.manualCode;
+    return CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, this.getUpstreamContext(stageId)).rawCode;
+  },
+
+  getConsolidatedCodeBundle() {
+    const activeBranch = this.getActiveBranch();
+    const header = [
+      '#!/usr/bin/env python3',
+      '# ============================================================================',
+      `# DATAFORGE — Código Consolidado del Pipeline Big Data (${activeBranch ? activeBranch.name : 'Rama A'})`,
+      `# Etapas verificadas: ${this.getVerifiedCount()}/${this.getTotalStages()}`,
+      '# ============================================================================',
+      ''
+    ].join('\n');
+
+    const blocks = CodeTemplates.STAGE_ORDER.map(id => {
+      const st = this.stages[id];
+      const statusTxt = this.isStageVerified(id) ? 'VERIFICADA' : (st.unlocked ? 'EN REVISIÓN' : 'PENDIENTE');
+      const code = this.getStageCodeText(id);
+      return [
+        `# ----------------------------------------------------------------------------`,
+        `# ARCHIVO: ${st.filename} | ${st.shortTitle} (${statusTxt})`,
+        `# ----------------------------------------------------------------------------`,
+        code,
+        ''
+      ].join('\n');
+    }).join('\n');
+
+    return `${header}\n${blocks}`;
+  },
+
+  getConsolidatedMarkdownGuide() {
+    const sc = this.activeScenario || {};
+    const activeBranch = this.getActiveBranch();
+    const reqs = this.getMandatoryRequirementsStatus();
+    const verifiedCount = this.getVerifiedCount();
+    const isDes = window.isDesignerMode && window.isDesignerMode();
+
+    const reqLines = reqs.map(r => `- [${r.done ? 'x' : ' '}] ${r.shortLabel}: ${r.fullText}`).join('\n');
+
+    const stageSections = CodeTemplates.STAGE_ORDER.map(id => {
+      const st = this.stages[id];
+      const statusTxt = this.isStageVerified(id) ? '✓ Verificada' : (st.unlocked ? '⏳ En edición' : '○ Pendiente');
+      const schema = CodeTemplates.ASSUMPTION_SCHEMAS[id] || [];
+      const assumptionsMd = schema.map(item => {
+        const val = st.params[item.key];
+        const opt = item.options.find(o => o.value === val);
+        return `  - **${item.label}:** ${opt ? opt.label : val}`;
+      }).concat((st.customAssumptions || []).map(c => `  - **Asunción adicional:** ${c}`)).join('\n');
+
+      const metricsLine = st.executionResult
+        ? `- **Verificación (${PipelineSimulator.formatInt(st.executionResult.loadRate)} ev/s):** Latencia ${st.executionResult.latencyMs} ms · HDFS ${st.executionResult.hdfsGbPerHour} GB/h · Estado: ${st.executionResult.status === 'healthy' ? 'Saludable' : (st.executionResult.status === 'degraded' ? 'Degradado' : 'Cuello de botella')}\n`
+        : '';
+
+      const langTag = st.language === 'bash' ? 'bash' : 'python';
+      const code = this.getStageCodeText(id);
+
+      return `### Etapa ${id} — ${st.label} (${statusTxt})
+- **Archivo:** \`${st.filename}\`
+- **Sub-objetivo:** ${st.subgoal}
+${metricsLine}- **Asunciones configuradas:**
+${assumptionsMd}
+
+\`\`\`${langTag}
+${code}
+\`\`\``;
+    }).join('\n\n');
+
+    const title = isDes
+      ? '# Guía Técnica y Código Consolidado — DATAFORGE (Evaluación Big Data)'
+      : '# Código Consolidado y Guía de Implementación — Pipeline de Datos';
+
+    return `${title}
+
+## 1. Resumen del proyecto y rama exportada
+- **Escenario:** ${sc.problem_statement || 'Plataforma distribuida de pipeline de datos (Streaming + HDFS + Tiempo Real + Batch).'}
+- **Rama activa:** ${activeBranch ? activeBranch.name : 'Rama A (Base)'}
+- **Progreso verificado:** ${verifiedCount}/${this.getTotalStages()} etapas
+- **Flujo de arquitectura:**
+  - Ingesta: \`01_producer.py\` → \`02_kafka_setup.sh\`
+  - Ruta Tiempo Real: \`02 Apache Kafka (grupo-tiempo-real)\` → \`04_spark_streaming.py\`
+  - Ruta Histórica + Batch: \`02 Apache Kafka (grupo-hdfs)\` → \`03_hdfs_ingest.py\` → \`05_spark_batch.py\`
+
+## 2. Verificación de requisitos (${reqs.filter(r => r.done).length}/4 completados)
+${reqLines}
+
+## 3. Código y asunciones por etapa
+${stageSections}
+
+## 4. Guía de reparto para el equipo (máximo 5 integrantes)
+1. **Integrante 1 (Etapa 01 — Ingesta):** Implementar \`01_producer.py\` con múltiples productores concurrentes, clave de reparto y pruebas de rendimiento.
+2. **Integrante 2 (Etapa 02 — Streaming):** Desplegar Apache Kafka, ejecutar \`02_kafka_setup.sh\` y validar ambos grupos independientes de consumidores.
+3. **Integrante 3 (Etapa 03 — HDFS):** Configurar NameNode/DataNodes (\`dfs.replication=${this.stages['03']?.params?.hdfsReplication || 3}\`), ejecutar \`03_hdfs_ingest.py\` y comprobar bloques en \`/data/raw/\`.
+4. **Integrante 4 (Etapa 04 — Tiempo Real):** Ejecutar \`04_spark_streaming.py\`, verificar ventanas con watermark y demostrar alertas en vivo bajo picos de carga.
+5. **Integrante 5 (Etapa 05 — Batch e Integración):** Ejecutar \`05_spark_batch.py\` sobre HDFS, validar reportes en \`/data/gold/\` y consolidar la documentación del equipo.
+`;
   }
 };
 

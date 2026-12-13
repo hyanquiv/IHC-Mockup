@@ -1,7 +1,7 @@
 /**
- * DATAFORGE — Master Application Coordinator (v5 Auditoría Estricta Remediada)
- * Popover accesible (Click/Hover/Focus/Escape SC 1.4.13), Focus Trap + Restauración de Foco en Modales,
- * Confirmación literal en Validar Todo / Restablecer / Reiniciar, Toasts en 3 zonas fóveales y Blueprint SVG >= 12px
+ * DATAFORGE — Coordinador Principal (Stepwise Code & Assumptions Workbench)
+ * Carga data/bigdata_architectures.json, coordina tema Claro/Oscuro WCAG AA,
+ * riel lateral colapsable, popover accesible, modales con Focus Trap y exportación de código/guía.
  */
 
 let _pendingConfirmCallback = null;
@@ -20,82 +20,82 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!resp.ok) throw new Error('Error al cargar data/bigdata_architectures.json');
     AppState.dataset = await resp.json();
   } catch (err) {
-    console.warn('Carga remota fallida, usando fallback local:', err);
+    console.warn('Carga de JSON fallida, usando respaldo local:', err);
     AppState.dataset = getFallbackDataset();
   }
-
-  const containerEl = document.getElementById('canvas-container');
-  const viewportEl = document.getElementById('canvas-viewport');
-  const svgEl = document.getElementById('graph-svg-layer');
-  const nodesLayerEl = document.getElementById('graph-nodes-layer');
-  GraphEngine.init(containerEl, viewportEl, svgEl, nodesLayerEl);
-
-  Inspector.init(document.getElementById('inspector-panel'));
 
   AppState.subscribe((event, payload) => {
     if (event === 'scenario_changed') {
       updateScenarioHeaderUI(payload);
-      GraphEngine.customPositions = {};
-      GraphEngine.render();
-      GraphEngine.resetView();
-      Inspector.render();
-      updateDeliverableButtonCTA();
-    } else if (event === 'node_selected') {
-      GraphEngine.updateSelectedNodeVisual();
-      Inspector.render();
-    } else if (event === 'node_updated') {
-      GraphEngine.render();
-      Inspector.render();
-      updateDeliverableButtonCTA();
-    } else if (event === 'branch_created' || event === 'branch_changed' || event === 'branch_pruned' || event === 'branch_deleted') {
+      updateFreeModeButtonUI();
       updateBranchSelectorUI();
-      updateFreeModeButtonUI();
-      GraphEngine.render();
-      Inspector.render();
       updateDeliverableButtonCTA();
+      updateDesignerRequirementsBar();
+    } else if (event === 'mode_changed') {
+      updateFreeModeButtonUI();
+    } else if (event === 'branch_changed' || event === 'branch_created' || event === 'branch_deleted' || event === 'branch_restored') {
+      updateBranchSelectorUI();
     } else if (event === 'theme_changed') {
-      GraphEngine.render();
-      Inspector.render();
-    } else if (event === 'stepwise_updated') {
-      updateFreeModeButtonUI();
-      GraphEngine.render();
-      Inspector.render();
-      updateDeliverableButtonCTA();
-      if (payload && payload.resetView) {
-        setTimeout(() => GraphEngine.resetView(), 40);
-      } else if (payload && payload.autoFocusNodeId) {
-        setTimeout(() => GraphEngine.focusNode(payload.autoFocusNodeId), 40);
-      }
+      syncThemeToggleButton(payload);
     }
   });
 
   AppState.loadScenario('lab-bigdata-pipeline');
-  updateFreeModeButtonUI();
-  updateDeliverableButtonCTA();
-  updateBranchSelectorUI();
-  syncPanelEdgeHandlesUI();
+  StepwiseWorkbench.init();
 
+  syncLeftRailEdgeUI();
   bindTaskPopoverControls();
-  bindSimulatorControls();
-  bindSpecCopyControl();
-  bindDeliverableControls();
   bindBranchControls();
+  bindDeliverableControls();
+  bindDesignerDemoToggle();
   bindKeyboardShortcuts();
 
   if (window.lucide) lucide.createIcons();
 });
 
 // ============================================================================
-// POPOVER DE TAREA EN HEADER (CLICK, HOVER, FOCUS Y CIERRE POR ESCAPE SC 1.4.13)
+// TEMA DUAL: MODO CLARO / MODO OSCURO (WCAG 2.1 AA EN AMBOS MODOS)
+// ============================================================================
+function syncThemeToggleButton(mode) {
+  const isLight = mode === 'light';
+  const btn = document.getElementById('btn-toggle-theme');
+  if (btn) {
+    btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+    btn.title = isLight ? 'Cambiar a Modo Oscuro' : 'Cambiar a Modo Claro';
+    const iconName = isLight ? 'moon' : 'sun';
+    const iconColor = isLight ? 'text-brand-600' : 'text-amber-400';
+    const textLabel = isLight ? 'Oscuro' : 'Claro';
+    btn.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5 ${iconColor}" id="icon-theme-mode"></i><span id="label-theme-mode" class="hidden md:inline">${textLabel}</span>`;
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+function applyThemeUI(mode, notifyState = true) {
+  const isLight = mode === 'light';
+  document.body.classList.toggle('theme-light', isLight);
+  document.body.classList.toggle('theme-dark', !isLight);
+  AppState.theme = isLight ? 'light' : 'dark';
+  syncThemeToggleButton(AppState.theme);
+
+  if (notifyState) {
+    AppState.setTheme(AppState.theme);
+  }
+}
+
+window.toggleTheme = function() {
+  const next = AppState.theme === 'light' ? 'dark' : 'light';
+  applyThemeUI(next, true);
+};
+
+// ============================================================================
+// POPOVER ACCESIBLE DE LA CONSIGNA BASE (CLICK, HOVER, FOCUS, ESCAPE SC 1.4.13)
 // ============================================================================
 function bindTaskPopoverControls() {
   const wrapper = document.getElementById('header-task-wrapper');
   const trigger = document.getElementById('header-task-trigger');
   if (!wrapper || !trigger) return;
 
-  const setExpanded = (state) => {
-    trigger.setAttribute('aria-expanded', state ? 'true' : 'false');
-  };
+  const setExpanded = (state) => trigger.setAttribute('aria-expanded', state ? 'true' : 'false');
 
   trigger.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -108,18 +108,13 @@ function bindTaskPopoverControls() {
     wrapper.classList.remove('is-dismissed');
     setExpanded(true);
   });
-
   wrapper.addEventListener('mouseleave', () => {
-    if (!wrapper.classList.contains('is-open')) {
-      setExpanded(false);
-    }
+    if (!wrapper.classList.contains('is-open')) setExpanded(false);
   });
-
   wrapper.addEventListener('focusin', () => {
     wrapper.classList.remove('is-dismissed');
     setExpanded(true);
   });
-
   wrapper.addEventListener('focusout', (e) => {
     if (!wrapper.contains(e.relatedTarget) && !wrapper.classList.contains('is-open')) {
       setExpanded(false);
@@ -148,39 +143,6 @@ function dismissTaskPopover() {
   return false;
 }
 
-// ============================================================================
-// TEMA DUAL: MODO CLARO / MODO OSCURO (PERSISTENTE EN LOCALSTORAGE)
-// ============================================================================
-function applyThemeUI(mode, notifyState = true) {
-  const isLight = mode === 'light';
-  document.body.classList.toggle('theme-light', isLight);
-  document.body.classList.toggle('theme-dark', !isLight);
-  AppState.theme = isLight ? 'light' : 'dark';
-
-  const btn = document.getElementById('btn-toggle-theme');
-  if (btn) {
-    btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
-    btn.title = isLight ? 'Cambiar a Modo Oscuro' : 'Cambiar a Modo Claro';
-    const iconName = isLight ? 'moon' : 'sun';
-    const iconColor = isLight ? 'text-brand-600' : 'text-amber-400';
-    const textLabel = isLight ? 'Oscuro' : 'Claro';
-    btn.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5 ${iconColor}" id="icon-theme-mode"></i><span id="label-theme-mode" class="hidden md:inline">${textLabel}</span>`;
-  }
-
-  if (notifyState) {
-    AppState.setTheme(AppState.theme);
-  }
-  if (window.lucide) lucide.createIcons();
-}
-
-window.toggleTheme = function() {
-  const next = AppState.theme === 'light' ? 'dark' : 'light';
-  applyThemeUI(next, true);
-};
-
-// ============================================================================
-// CONSIGNA OFICIAL Y CRITERIOS DE EVALUACIÓN EN POPOVER DEL HEADER
-// ============================================================================
 function updateScenarioHeaderUI(scenario) {
   const isDes = window.isDesignerMode && window.isDesignerMode();
   const titleEl = document.getElementById('header-scenario-title');
@@ -192,82 +154,147 @@ function updateScenarioHeaderUI(scenario) {
       ? scenario.title
       : String(scenario.title || '').replace(/^Consigna\s*«[^»]+»\s*[—-]\s*/i, '');
   }
-  if (topicEl) topicEl.innerText = scenario.problem_statement || scenario.topic;
-
+  if (topicEl) {
+    topicEl.innerText = scenario.problem_statement || scenario.topic || '';
+  }
   if (criteriaEl && Array.isArray(scenario.evaluation_criteria)) {
     criteriaEl.innerHTML = scenario.evaluation_criteria.map(crit => `
-      <span class="text-xs font-mono px-2 py-0.5 rounded badge-brand whitespace-normal break-words">${crit}</span>
+      <span class="text-xs font-mono px-2 py-0.5 rounded badge-brand">${crit}</span>
     `).join('');
   }
-  updateFreeModeButtonUI();
 }
+
+// ============================================================================
+// RIEL LATERAL IZQUIERDO COLAPSABLE CON PESTAÑA EN EL BORDE
+// ============================================================================
+function syncLeftRailEdgeUI() {
+  const rail = document.getElementById('left-step-rail');
+  const btn = document.getElementById('btn-edge-left-rail');
+  if (!rail || !btn) return;
+
+  const isExpanded = !rail.classList.contains('panel-collapsed-left');
+  btn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+  const lbl = isExpanded ? 'Contraer mapa de etapas' : 'Abrir mapa de etapas';
+  btn.setAttribute('aria-label', lbl);
+  btn.title = lbl;
+}
+
+window.toggleLeftRail = function() {
+  const rail = document.getElementById('left-step-rail');
+  if (!rail) return;
+  rail.classList.toggle('panel-collapsed-left');
+  syncLeftRailEdgeUI();
+};
+
+// ============================================================================
+// BARRA COLAPSABLE DE EVALUADOR / DISEÑADOR (SOLO designer.html)
+// ============================================================================
+window.toggleDesignerBar = function() {
+  const bar = document.getElementById('designer-toolbar');
+  const btn = document.getElementById('btn-toggle-designer-bar');
+  const icon = document.getElementById('icon-toggle-designer-bar');
+  if (!bar) return;
+
+  const isCollapsed = bar.classList.toggle('is-collapsed');
+  if (btn) btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+  if (icon) icon.style.transform = isCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+};
+
+function updateDesignerRequirementsBar() {
+  const counterEl = document.getElementById('designer-reqs-counter');
+  const pillsEl = document.getElementById('consigna-requirements-pills');
+  if (!counterEl && !pillsEl) return;
+
+  const reqs = AppState.getMandatoryRequirementsStatus();
+  const doneCount = reqs.filter(r => r.done).length;
+
+  if (counterEl) {
+    counterEl.innerText = `Requisitos: ${doneCount}/${reqs.length}`;
+    counterEl.className = doneCount === reqs.length
+      ? 'text-xs font-mono font-bold px-2 py-0.5 rounded badge-success shrink-0'
+      : 'text-xs font-mono font-bold px-2 py-0.5 rounded badge-brand shrink-0';
+  }
+
+  if (pillsEl) {
+    pillsEl.innerHTML = reqs.map(r => {
+      const cls = r.done ? 'badge-success' : (r.partial ? 'badge-warn' : 'surface-subtle theme-text-secondary border theme-border');
+      const icon = r.done ? '✓' : (r.partial ? '◐' : '○');
+      return `<span class="text-xs font-mono px-2 py-0.5 rounded ${cls}" title="${r.fullText}">${icon} ${r.shortLabel}</span>`;
+    }).join('');
+  }
+}
+window.updateDesignerRequirementsBar = updateDesignerRequirementsBar;
 
 function updateFreeModeButtonUI() {
   const btnEl = document.getElementById('btn-toggle-freemode');
   if (!btnEl) return;
-
   if (AppState.isFreeMode) {
-    btnEl.className = 'btn-secondary px-2.5 py-1 text-xs';
     btnEl.innerHTML = `<i data-lucide="unlock" class="w-3.5 h-3.5 text-emerald-500"></i><span id="btn-freemode-label">Modo: Libre</span>`;
   } else {
-    btnEl.className = 'btn-secondary px-2.5 py-1 text-xs';
     btnEl.innerHTML = `<i data-lucide="lock" class="w-3.5 h-3.5 text-sky-500"></i><span id="btn-freemode-label">Modo: Guiado</span>`;
   }
   if (window.lucide) lucide.createIcons();
 }
 
+function bindDesignerDemoToggle() {
+  const btn = document.getElementById('btn-toggle-demo-typing');
+  if (btn) {
+    btn.addEventListener('click', () => StepwiseWorkbench.toggleDemoTyping());
+  }
+}
+
+// ============================================================================
+// SELECTOR DE RAMAS / HIPÓTESIS Y FORMULARIO DE BIFURCACIÓN
+// ============================================================================
+function bindBranchControls() {
+  const selectEl = document.getElementById('select-active-branch-header');
+  if (selectEl) {
+    selectEl.addEventListener('change', (e) => {
+      AppState.setActiveBranch(e.target.value);
+    });
+  }
+
+  const formBranch = document.getElementById('form-create-branch');
+  if (formBranch) {
+    formBranch.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('new-branch-title')?.value;
+      const summary = document.getElementById('new-branch-summary')?.value;
+      const details = document.getElementById('new-branch-details')?.value;
+      if (window.BranchManager) {
+        BranchManager.submitCreateBranch(title, summary, details);
+      }
+    });
+  }
+}
+
+function updateBranchSelectorUI() {
+  const selectEl = document.getElementById('select-active-branch-header');
+  if (!selectEl || !Array.isArray(AppState.branches)) return;
+
+  selectEl.innerHTML = '';
+  AppState.branches.forEach(b => {
+    const opt = document.createElement('option');
+    opt.value = b.id;
+    opt.innerText = b.shortName;
+    if (b.id === AppState.activeBranchId) opt.selected = true;
+    selectEl.appendChild(opt);
+  });
+}
+window.updateBranchSelectorUI = updateBranchSelectorUI;
+
 function updateDeliverableButtonCTA() {
   const btn = document.getElementById('btn-open-deliverable');
   if (!btn) return;
-
-  const totalStages = AppState.getTotalStages();
-  const isComplete = AppState.getValidatedCount() >= totalStages;
-
-  if (isComplete) {
-    btn.className = 'btn-primary px-3 py-1.5 text-xs shadow-md';
-  } else {
-    btn.className = 'btn-secondary px-3 py-1.5 text-xs';
-  }
+  const isComplete = AppState.getVerifiedCount() >= AppState.getTotalStages();
+  btn.className = isComplete
+    ? 'btn-primary px-3 py-1.5 text-xs shadow-sm shrink-0'
+    : 'btn-secondary px-3 py-1.5 text-xs shrink-0';
 }
 window.updateDeliverableButtonCTA = updateDeliverableButtonCTA;
 
 // ============================================================================
-// SIMULADOR RT + HDFS Y COPIADO DE CÓDIGO (TOAST FÓVEAL DERECHO)
-// ============================================================================
-function bindSimulatorControls() {
-  const slider = document.getElementById('input-load-rate');
-  if (slider) {
-    slider.addEventListener('input', (e) => {
-      PipelineSimulator.updateLoadRate(e.target.value);
-    });
-  }
-
-  document.querySelectorAll('.btn-load-preset').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      const rate = e.currentTarget.getAttribute('data-rate');
-      if (slider) slider.value = rate;
-      PipelineSimulator.updateLoadRate(rate);
-    });
-  });
-}
-
-function bindSpecCopyControl() {
-  const btnCopySpec = document.getElementById('btn-copy-spec');
-  if (btnCopySpec) {
-    btnCopySpec.onclick = () => {
-      const code = document.getElementById('ins-code-spec')?.innerText;
-      if (!code) return;
-      navigator.clipboard.writeText(code).then(() => {
-        showToast('Código / configuración copiado al portapapeles.', 'success', 'right');
-      }).catch(() => {
-        showToast('No se pudo copiar la configuración.', 'error', 'right');
-      });
-    };
-  }
-}
-
-// ============================================================================
-// FOCUS TRAP Y RESTAURACIÓN DE FOCO PARA MODALES ACCESIBLES
+// FOCUS TRAP Y MODALES ACCESIBLES (WCAG + ESCAPE + RESTAURACIÓN DE FOCO)
 // ============================================================================
 function getFocusableElements(modalEl) {
   return Array.from(modalEl.querySelectorAll(
@@ -290,47 +317,7 @@ function restoreModalFocus() {
   _lastFocusedBeforeModal = null;
 }
 
-// ============================================================================
-// MODALES DE CONFIRMACIÓN LITERAL (RESTABLECER / REINICIAR / VALIDAR TODO)
-// ============================================================================
-function openConfirmActionModal({
-  title = 'Confirmar acción',
-  description = '¿Deseas continuar con esta acción?',
-  cancelLabel = 'Cancelar',
-  acceptLabel = 'Confirmar',
-  acceptClass = 'btn-danger',
-  badgeClass = 'badge-warn',
-  iconName = 'alert-triangle',
-  onConfirm
-} = {}) {
-  const modal = document.getElementById('modal-confirm-action');
-  const titleEl = document.getElementById('modal-confirm-title');
-  const descEl = document.getElementById('modal-confirm-description');
-  const cancelBtn = document.getElementById('btn-confirm-cancel');
-  const acceptBtn = document.getElementById('btn-confirm-accept');
-  const iconWrap = document.getElementById('modal-confirm-icon-wrap');
-  const iconEl = document.getElementById('modal-confirm-icon');
-
-  if (titleEl) titleEl.innerText = title;
-  if (descEl) descEl.innerText = description;
-  if (cancelBtn) cancelBtn.innerText = cancelLabel;
-  if (acceptBtn) {
-    acceptBtn.innerText = acceptLabel;
-    acceptBtn.className = `${acceptClass} px-4 py-2 text-xs`;
-  }
-  if (iconWrap) iconWrap.className = `w-8 h-8 rounded-lg ${badgeClass} flex items-center justify-center shrink-0`;
-  if (iconEl) iconEl.setAttribute('data-lucide', iconName);
-
-  _pendingConfirmCallback = onConfirm;
-  if (modal) {
-    modal.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons();
-    activateModalFocus(modal);
-  }
-}
-window.openConfirmActionModal = openConfirmActionModal;
-
-window.openAccessibleModal = function(modalId, focusElId) {
+window.openAccessibleModal = function(modalId, focusElId = null) {
   const modal = document.getElementById(modalId);
   if (!modal) return;
   modal.classList.remove('hidden');
@@ -350,127 +337,41 @@ window.closeAccessibleModal = function(modalId) {
   restoreModalFocus();
 };
 
-function bindBranchControls() {
-  const selectors = document.querySelectorAll('.branch-selector-sync, #select-active-branch');
-  const seen = new Set();
-  selectors.forEach((sel) => {
-    if (!sel || seen.has(sel)) return;
-    seen.add(sel);
-    sel.addEventListener('change', (e) => {
-      AppState.setActiveBranch(e.target.value);
-    });
-  });
+function openConfirmActionModal({
+  title = 'Confirmar acción',
+  description = '¿Deseas continuar?',
+  cancelLabel = 'Cancelar',
+  acceptLabel = 'Confirmar',
+  acceptClass = 'btn-danger',
+  badgeClass = 'badge-warn',
+  iconName = 'alert-triangle',
+  onConfirm
+} = {}) {
+  const titleEl = document.getElementById('modal-confirm-title');
+  const descEl = document.getElementById('modal-confirm-description');
+  const cancelBtn = document.getElementById('btn-confirm-cancel');
+  const acceptBtn = document.getElementById('btn-confirm-accept');
+  const iconWrap = document.getElementById('modal-confirm-icon-wrap');
+  const iconEl = document.getElementById('modal-confirm-icon');
 
-  const formBranch = document.getElementById('form-create-branch');
-  if (formBranch) {
-    formBranch.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const title = document.getElementById('new-branch-title')?.value;
-      const summary = document.getElementById('new-branch-summary')?.value;
-      const details = document.getElementById('new-branch-details')?.value;
-      if (window.BranchManager) {
-        BranchManager.createBranch(title, summary, details, 'both');
-      }
-    });
+  if (titleEl) titleEl.innerText = title;
+  if (descEl) descEl.innerText = description;
+  if (cancelBtn) cancelBtn.innerText = cancelLabel;
+  if (acceptBtn) {
+    acceptBtn.innerText = acceptLabel;
+    acceptBtn.className = `${acceptClass} px-4 py-2 text-xs`;
   }
+  if (iconWrap) iconWrap.className = `w-8 h-8 rounded-lg ${badgeClass} flex items-center justify-center shrink-0`;
+  if (iconEl) iconEl.setAttribute('data-lucide', iconName);
+
+  _pendingConfirmCallback = onConfirm;
+  window.openAccessibleModal('modal-confirm-action');
 }
-
-function updateBranchSelectorUI() {
-  const selectors = document.querySelectorAll('.branch-selector-sync, #select-active-branch');
-  const seen = new Set();
-  if (Array.isArray(AppState.branches)) {
-    selectors.forEach((selectBranch) => {
-      if (!selectBranch || seen.has(selectBranch)) return;
-      seen.add(selectBranch);
-      selectBranch.innerHTML = '';
-      AppState.branches.forEach((b) => {
-        const opt = document.createElement('option');
-        opt.value = b.id;
-        opt.innerText = b.status === 'pruned' ? `${b.shortName} [Podada]` : b.shortName;
-        if (b.id === AppState.activeBranchId) opt.selected = true;
-        selectBranch.appendChild(opt);
-      });
-    });
-  }
-
-  const activeCount = (AppState.branches || []).filter(b => b.status === 'active').length;
-  const counterEl = document.getElementById('branch-limit-counter');
-  if (counterEl) {
-    counterEl.innerText = `${activeCount}/${AppState.MAX_ACTIVE_BRANCHES || 5}`;
-    counterEl.className = activeCount >= (AppState.MAX_ACTIVE_BRANCHES || 5)
-      ? 'text-xs font-mono font-bold px-2 py-1 rounded badge-error shrink-0'
-      : 'text-xs font-mono font-bold px-2 py-1 rounded badge-brand shrink-0';
-  }
-
-  const pruneLabel = document.getElementById('label-prune-branch');
-  const pruneBtn = document.getElementById('btn-prune-branch');
-  if (pruneLabel && pruneBtn) {
-    if (AppState.lastPrunedSnapshot && AppState.lastPrunedSnapshot.nodes.length > 0) {
-      pruneLabel.innerText = `Deshacer (${AppState.lastPrunedSnapshot.nodes.length})`;
-      pruneBtn.className = 'btn-secondary py-1 px-2 text-xs shrink-0';
-      pruneBtn.title = 'Deshacer la última poda y restaurar los nodos eliminados';
-    } else {
-      pruneLabel.innerText = 'Podar';
-      pruneBtn.className = 'btn-warning py-1 px-2 text-xs shrink-0';
-      pruneBtn.title = 'Podar la rama divergente hasta la bifurcación anterior sin afectar la rama principal';
-    }
-  }
-}
-window.updateBranchSelectorUI = updateBranchSelectorUI;
-
-window.openConfirmValidateAllModal = function() {
-  openConfirmActionModal({
-    title: 'Validar las 5 etapas automáticamente',
-    description: 'Este acelerador desbloqueará y marcará como validados los 5 componentes del pipeline de una sola vez (omitiendo la pausa entre pasos). Podrás reabrir cualquier validación después.',
-    cancelLabel: 'Seguir paso a paso',
-    acceptLabel: 'Sí, validar las 5 etapas',
-    acceptClass: 'btn-primary',
-    badgeClass: 'badge-brand',
-    iconName: 'check-check',
-    onConfirm: () => AppState.autoValidateAll()
-  });
-};
-
-window.openConfirmResetNodeModal = function() {
-  const node = AppState.currentNodes.find(n => n.id === AppState.selectedNodeId && AppState.isNodeUnlocked(n));
-  if (!node) {
-    showToast('Primero forja y selecciona un componente en el lienzo.', 'info', 'bottom');
-    return;
-  }
-  const name = node.label || node.id;
-  openConfirmActionModal({
-    title: 'Restablecer este nodo',
-    description: `Se revertirá "${name}" a sus configuraciones iniciales, se reiniciará su chat interno y se deshará la corrección de su prompt en el panel izquierdo. Los demás nodos no cambiarán.`,
-    cancelLabel: 'Conservar cambios',
-    acceptLabel: 'Sí, restablecer nodo',
-    acceptClass: 'btn-warning',
-    badgeClass: 'badge-warn',
-    iconName: 'history',
-    onConfirm: () => AppState.resetNodeContext(AppState.selectedNodeId)
-  });
-};
-
-window.openConfirmResetPipelineModal = function() {
-  const isDes = window.isDesignerMode && window.isDesignerMode();
-  openConfirmActionModal({
-    title: isDes ? 'Reiniciar pipeline al inicio (Paso 0)' : 'Reiniciar diseño',
-    description: isDes
-      ? 'Se reiniciará todo el diseño a un lienzo limpio listo para forjar el Nodo 01 (Productores Múltiples), borrando las validaciones, ramas y mensajes actuales.'
-      : 'Se borrarán las etapas, ramas y mensajes actuales para comenzar de nuevo desde la etapa 01.',
-    cancelLabel: 'Cancelar',
-    acceptLabel: 'Sí, reiniciar diseño',
-    acceptClass: 'btn-danger',
-    badgeClass: 'badge-error',
-    iconName: 'trash-2',
-    onConfirm: () => AppState.resetPipelineToStepOne()
-  });
-};
+window.openConfirmActionModal = openConfirmActionModal;
 
 window.closeConfirmActionModal = function() {
-  const modal = document.getElementById('modal-confirm-action');
-  if (modal) modal.classList.add('hidden');
   _pendingConfirmCallback = null;
-  restoreModalFocus();
+  window.closeAccessibleModal('modal-confirm-action');
 };
 
 window.executeConfirmAction = function() {
@@ -479,458 +380,304 @@ window.executeConfirmAction = function() {
   if (typeof cb === 'function') cb();
 };
 
+window.openConfirmValidateAllModal = function() {
+  openConfirmActionModal({
+    title: 'Verificar las 5 etapas automáticamente',
+    description: 'Se desbloquearán y verificarán las 5 etapas del pipeline con sus scripts reales (Python, Kafka y PySpark). Podrás editar cualquier asunción después.',
+    cancelLabel: 'Seguir paso a paso',
+    acceptLabel: 'Sí, verificar las 5 etapas',
+    acceptClass: 'btn-primary',
+    badgeClass: 'badge-brand',
+    iconName: 'check-check',
+    onConfirm: () => AppState.verifyAllStagesNow()
+  });
+};
+
+window.openConfirmResetPipelineModal = function() {
+  openConfirmActionModal({
+    title: 'Reiniciar diseño del pipeline',
+    description: 'Se borrarán las etapas desbloqueadas, verificaciones e hipótesis actuales para empezar de cero desde 0/5.',
+    cancelLabel: 'Conservar avance',
+    acceptLabel: 'Sí, reiniciar diseño',
+    acceptClass: 'btn-danger',
+    badgeClass: 'badge-error',
+    iconName: 'trash-2',
+    onConfirm: () => AppState.resetAllPipeline()
+  });
+};
+
 // ============================================================================
-// ENTREGABLES FINALES: BLUEPRINT SVG/PNG LAMBDA >= 12px + PROMPT MAESTRO
+// EXPORTACIÓN: CÓDIGO CONSOLIDADO (.py/.sh) + GUÍA TÉCNICA DEL EQUIPO (.md)
 // ============================================================================
+function triggerTextDownload(filename, content, mime = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 function bindDeliverableControls() {
-  const btnCopyPrompt = document.getElementById('btn-copy-deliverable-prompt');
-  if (btnCopyPrompt) {
-    btnCopyPrompt.onclick = () => {
-      const isDes = window.isDesignerMode && window.isDesignerMode();
-      const promptText = AppState.getMasterPrompt();
-      navigator.clipboard.writeText(promptText).then(() => {
-        btnCopyPrompt.innerHTML = `<i data-lucide="check" class="w-4 h-4"></i><span>¡Copiado!</span>`;
-        if (window.lucide) lucide.createIcons();
-        showToast(isDes ? 'Prompt Maestro copiado al portapapeles.' : 'Guía técnica copiada al portapapeles.', 'success');
-        setTimeout(() => {
-          btnCopyPrompt.innerHTML = `<i data-lucide="copy" class="w-3.5 h-3.5"></i><span>${isDes ? 'Copiar Prompt' : 'Copiar guía'}</span>`;
-          if (window.lucide) lucide.createIcons();
-        }, 2400);
-      });
+  const btnDownloadBundle = document.getElementById('btn-download-code-bundle');
+  if (btnDownloadBundle) {
+    btnDownloadBundle.onclick = () => {
+      const bundle = AppState.getConsolidatedCodeBundle();
+      triggerTextDownload('dataforge_pipeline_completo.py', bundle, 'text/x-python;charset=utf-8');
+      showToast('Paquete de código consolidado descargado (dataforge_pipeline_completo.py).', 'success', 'top');
     };
   }
 
-  const btnDownloadSvg = document.getElementById('btn-download-blueprint-svg');
-  if (btnDownloadSvg) btnDownloadSvg.onclick = () => downloadBlueprintFile('svg');
+  const btnDownloadMd = document.getElementById('btn-download-markdown-guide');
+  if (btnDownloadMd) {
+    btnDownloadMd.onclick = () => {
+      const md = AppState.getConsolidatedMarkdownGuide();
+      triggerTextDownload('DATAFORGE_Codigo_y_Guia_Equipo.md', md, 'text/markdown;charset=utf-8');
+      showToast('Guía técnica y código descargados (DATAFORGE_Codigo_y_Guia_Equipo.md).', 'success', 'top');
+    };
+  }
 
-  const btnDownloadPng = document.getElementById('btn-download-blueprint-png');
-  if (btnDownloadPng) btnDownloadPng.onclick = () => downloadBlueprintFile('png');
+  const btnCopyGuide = document.getElementById('btn-copy-deliverable-guide');
+  if (btnCopyGuide) {
+    btnCopyGuide.onclick = () => {
+      const md = AppState.getConsolidatedMarkdownGuide();
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(md).then(() => {
+          showToast('Código consolidado y guía copiados al portapapeles.', 'success', 'top');
+        }).catch(() => {});
+      }
+    };
+  }
 }
 
 window.openDeliverableModal = function() {
-  const modal = document.getElementById('modal-deliverable');
-  if (!modal) return;
+  const verified = AppState.getVerifiedCount();
+  const total = AppState.getTotalStages();
+  const activeBranch = AppState.getActiveBranch();
 
-  const isDes = window.isDesignerMode && window.isDesignerMode();
-  const totalStages = AppState.getTotalStages();
-  const validatedCount = AppState.getValidatedCount();
-
-  const titleEl = document.getElementById('deliverable-branch-title');
-  const subtitleEl = document.getElementById('deliverable-branch-subtitle');
-  if (titleEl) {
-    titleEl.innerText = isDes
-      ? 'Entregables del Diseño — Plataforma Big Data (Lambda)'
-      : 'Exportar diseño del pipeline';
+  const subtitle = document.getElementById('deliverable-branch-subtitle');
+  if (subtitle) {
+    subtitle.innerText = `${activeBranch ? activeBranch.shortName : 'Rama A (Base)'} · ${verified}/${total} etapas verificadas`;
   }
-  if (subtitleEl) subtitleEl.innerText = `Kafka + HDFS + Spark RT + Spark Batch • Validados: ${validatedCount}/${totalStages}`;
 
   const warningBanner = document.getElementById('deliverable-warning-banner');
   const warningText = document.getElementById('deliverable-warning-text');
   if (warningBanner && warningText) {
-    if (AppState.unlockedStage < totalStages || validatedCount < totalStages) {
-      warningText.innerText = isDes
-        ? `Aviso antes de exportar: tienes ${AppState.unlockedStage} de ${totalStages} nodos en el lienzo y ${validatedCount} validados. Puedes completar los 5 con un clic o exportar el avance actual.`
-        : `Tienes ${validatedCount} de ${totalStages} etapas validadas. Puedes completar las pendientes o exportar tu avance actual.`;
+    if (verified < total) {
+      warningText.innerText = `Tienes ${verified} de ${total} etapas verificadas. Puedes completar las pendientes o descargar tu avance actual.`;
       warningBanner.classList.remove('hidden');
     } else {
       warningBanner.classList.add('hidden');
     }
   }
 
-  const promptBox = document.getElementById('deliverable-prompt-text');
-  if (promptBox) {
-    promptBox.innerText = AppState.getMasterPrompt();
+  const codeBox = document.getElementById('deliverable-code-text');
+  if (codeBox) {
+    codeBox.innerText = AppState.getConsolidatedCodeBundle();
   }
 
-  renderBlueprintSvg();
+  const guideBox = document.getElementById('deliverable-guide-text');
+  if (guideBox) {
+    guideBox.innerText = AppState.getConsolidatedMarkdownGuide();
+  }
 
-  modal.classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
-  activateModalFocus(modal);
+  const stageBtnsWrap = document.getElementById('deliverable-stage-downloads');
+  if (stageBtnsWrap) {
+    stageBtnsWrap.innerHTML = CodeTemplates.STAGE_ORDER.map(id => {
+      const st = AppState.stages[id];
+      return `
+        <button type="button" data-download-stage="${id}" class="btn-secondary px-2.5 py-1 text-xs font-mono">
+          <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-brand-500"></i>
+          <span>${st.filename}</span>
+        </button>
+      `;
+    }).join('');
+    stageBtnsWrap.querySelectorAll('[data-download-stage]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sId = btn.getAttribute('data-download-stage');
+        const st = AppState.stages[sId];
+        triggerTextDownload(st.filename, AppState.getStageCodeText(sId));
+        showToast(`Archivo ${st.filename} descargado.`, 'success', 'top');
+      });
+    });
+  }
+
+  window.openAccessibleModal('modal-deliverable');
 };
 
 window.closeDeliverableModal = function() {
-  const modal = document.getElementById('modal-deliverable');
-  if (modal) modal.classList.add('hidden');
-  restoreModalFocus();
+  window.closeAccessibleModal('modal-deliverable');
 };
 
+// ============================================================================
+// MODAL ÁRBOL HTA Y ANÁLISIS DE USUARIOS (SOLO designer.html)
+// ============================================================================
 window.openHtaGuideModal = function() {
-  const modal = document.getElementById('modal-hta-guide');
   const body = document.getElementById('modal-hta-body');
-  if (!modal || !body) return;
+  if (!body) return;
 
   const ds = AppState.dataset || {};
   const up = ds.user_profile || {
     group: 'Estudiantes novatos en arquitectura de datos y Cloud (Prioridad 1)',
     demographics: '19 a 25 años · Pregrado Ciencia de la Computación (UNSA, Arequipa)',
-    context: 'Equipos de máximo 5 integrantes en laboratorio o trabajo remoto',
-    cognitive_challenge: 'Alta carga mental al traducir requerimientos de texto plano a una arquitectura espacial distribuida.',
-    design_response: 'Flujo guiado con rutas paralelas libres (Plan 1.2), diagnóstico de cuellos de botella (Tarea 2) y multiramas.'
+    cognitive_challenge: 'Alta carga mental al traducir requerimientos textuales hacia una arquitectura distribuida.',
+    design_response: 'Descomposición Stepwise con asunciones editables vinculadas a código real, carga 1k–15k y multiramas.'
   };
   const oc = ds.official_consigna || {};
-  const reqStatuses = AppState.getMandatoryRequirementsStatus ? AppState.getMandatoryRequirementsStatus() : [];
-  const hta = ds.hta_workflow || { tasks: [] };
+  const reqStatuses = AppState.getMandatoryRequirementsStatus();
 
-  const reqHtml = reqStatuses.map(r => `
-    <div class="p-2.5 rounded-xl left-surface flex items-start justify-between gap-2">
-      <div class="space-y-0.5">
-        <span class="font-bold theme-text-primary block">${r.shortLabel} <span class="font-mono theme-text-secondary">(HTA ${r.hta})</span></span>
-        <p class="theme-text-secondary leading-snug">${r.fullText}</p>
-      </div>
-      <span class="px-2 py-0.5 rounded font-mono font-bold shrink-0 ${r.done ? 'badge-success' : 'badge-warn'}">${r.done ? '✓ Cubierto' : 'Pendiente'}</span>
-    </div>
-  `).join('');
+  const tasksMapped = [
+    {
+      code: 'T1',
+      accent: '#38bdf8',
+      title: 'Tarea 1: Estructurar y verificar el pipeline distribuido (Plan 1.2)',
+      plan: '01 (Ingesta) → 02 (Kafka) → [03 HDFS ∥ 04 Tiempo Real en cualquier orden] → 05 (Spark Batch). Bloquea saltos inválidos (01 → 05).',
+      items: [
+        { code: '1.1', label: 'Consultar consigna y criterios obligatorios', zone: 'Popover Header + Riel Izquierdo' },
+        { code: '1.2', label: 'Crear, revisar asunciones/código y verificar cada etapa', zone: 'Tarjetas Stepwise (Bloques A, B, C)' },
+        { code: '1.3', label: 'Validar dependencias y rechazar salto directo 01 → 05', zone: 'Riel Izquierdo + Migas + Compositor' },
+        { code: '1.4', label: 'Exportar código consolidado (.py/.sh) y guía de equipo (≤ 5)', zone: 'Botón Exportar Código y Guía' }
+      ]
+    },
+    {
+      code: 'T2',
+      accent: '#fb923c',
+      title: 'Tarea 2: Evaluar carga, corregir cuellos de botella y propagar cambios',
+      plan: 'Aislar etapa (2.1) → Probar 1k–15k ev/s (2.2) → Editar asunción o refinar intención (2.3) → Sincronizar/aprobar o Restablecer (2.4).',
+      items: [
+        { code: '2.1', label: 'Inspeccionar asunciones, código y consultar dudas ("Solo Explicar")', zone: 'Bloques A y B' },
+        { code: '2.2', label: 'Simular 1k, 5k, 10k, 15k ev/s y diagnosticar cuello de botella', zone: 'Barra de Carga + Salida (Bloque C)' },
+        { code: '2.3', label: 'Editar asunción → resalte de líneas (450 ms) o Refinar intención (Antes vs. Ideal)', zone: 'Bloques A, B y C reactivos' },
+        { code: '2.4', label: 'Propagación downstream ("Asunción previa modificada") y Restablecer etapa', zone: 'Banner Propagación + Restablecer' }
+      ]
+    },
+    {
+      code: 'T3',
+      accent: '#10b981',
+      title: 'Tarea 3: Exploración no destructiva con Multiramas / Hipótesis (≤ 5)',
+      plan: 'Bifurcar hipótesis (3.1) → Alternar y comparar código/métricas (3.2) → Eliminar/podar (3.3) → Deshacer en 1 clic (3.4).',
+      items: [
+        { code: '3.1', label: 'Bifurcar Hipótesis B sin alterar Rama A (Base)', zone: 'Botón Bifurcar (Tarjeta / Barra)' },
+        { code: '3.2', label: 'Comparar métricas (15k ev/s) y diferencias de código lado a lado', zone: 'Selector Ramas + Comparar ramas' },
+        { code: '3.3–3.4', label: 'Eliminar hipótesis descartada con recuperación inmediata (Deshacer)', zone: 'Eliminar rama + Botón Deshacer' }
+      ]
+    }
+  ];
 
-  const taskAccentColors = ['#38bdf8', '#f97316', '#10b981'];
-  const tasksHtml = (hta.tasks || []).map((t, idx) => `
-    <div class="p-3.5 rounded-xl left-surface space-y-2.5 border-t-4 ${idx === 2 ? 'lg:col-span-2' : ''}" style="border-top-color: ${taskAccentColors[idx] || '#6366f1'};">
-      <div class="space-y-1">
-        <h4 class="text-sm font-bold theme-text-primary">${t.title}</h4>
-        <p class="font-mono text-xs theme-text-secondary leading-snug">${t.plan}</p>
+  body.innerHTML = `
+    <section class="p-4 rounded-xl surface-subtle border theme-border space-y-2 border-l-4 border-l-brand-500">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h3 class="text-sm font-bold theme-text-primary">1. Perfil del Usuario Objetivo — ${up.group}</h3>
+        <span class="px-2 py-0.5 rounded badge-brand font-mono font-bold text-xs">${up.demographics}</span>
       </div>
-      <div class="space-y-1.5">
-        ${(t.subtasks || []).map(st => `
-          <div class="p-2 rounded-lg left-surface-alt flex items-center justify-between gap-2">
-            <span class="theme-text-primary leading-snug"><strong>${st.code}</strong> · ${st.title}</span>
-            <span class="px-2 py-0.5 rounded badge-brand font-mono shrink-0">${st.uiZone}</span>
+      <p class="text-xs theme-text-secondary leading-relaxed"><strong class="theme-text-primary">Desafío cognitivo:</strong> ${up.cognitive_challenge}</p>
+      <p class="text-xs theme-text-primary leading-relaxed"><strong>Enfoque Stepwise (UIST 2024):</strong> Descomposición en sub-objetivos con asunciones editables vinculadas en vivo al código Python/Kafka/PySpark, sin lienzo de cajas ni cables.</p>
+    </section>
+
+    <section class="space-y-2">
+      <h3 class="text-sm font-bold theme-text-primary">2. Requisitos en vivo de «${oc.activity || 'PIPELINE DE DATOS'}»</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+        ${reqStatuses.map(r => `
+          <div class="p-3 rounded-xl surface-subtle border theme-border flex items-start justify-between gap-2 text-xs">
+            <div class="space-y-0.5">
+              <strong class="theme-text-primary block">${r.shortLabel} <span class="font-mono theme-text-secondary">(HTA ${r.hta})</span></strong>
+              <p class="theme-text-secondary">${r.fullText}</p>
+            </div>
+            <span class="px-2 py-0.5 rounded font-mono font-bold shrink-0 ${r.done ? 'badge-success' : 'badge-warn'}">${r.done ? '✓ Cubierto' : 'Pendiente'}</span>
           </div>
         `).join('')}
       </div>
-    </div>
-  `).join('');
-
-  body.innerHTML = `
-    <section class="p-3.5 rounded-xl left-surface space-y-2 border-l-4 border-brand-500">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <h3 class="text-sm font-bold theme-text-primary">1. Análisis de Usuarios Objetivo — ${up.group}</h3>
-        <span class="px-2 py-0.5 rounded badge-brand font-mono font-bold">${up.demographics}</span>
-      </div>
-      <p class="theme-text-secondary leading-relaxed"><strong>Problema cognitivo detectado:</strong> ${up.cognitive_challenge}</p>
-      <p class="theme-text-primary leading-relaxed"><strong>Respuesta de diseño en DataForge:</strong> ${up.design_response}</p>
     </section>
 
-    <section class="space-y-2">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <h3 class="text-sm font-bold theme-text-primary">2. Consigna Real «${oc.activity || 'PIPELINE DE DATOS'}» (${oc.course || 'BigData 2025'})</h3>
-        <span class="font-mono theme-text-secondary">Estado actual de requisitos obligatorios (HTA 1.1.2)</span>
+    <section class="space-y-2.5">
+      <h3 class="text-sm font-bold theme-text-primary">3. Mapeo HTA (T1, T2, T3) en la Interfaz Stepwise</h3>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        ${tasksMapped.map((t, i) => `
+          <div class="p-3.5 rounded-xl surface-subtle border theme-border space-y-2 border-t-4 ${i === 2 ? 'lg:col-span-2' : ''}" style="border-top-color: ${t.accent};">
+            <h4 class="text-sm font-bold theme-text-primary">${t.title}</h4>
+            <p class="font-mono text-xs theme-text-secondary leading-snug">${t.plan}</p>
+            <div class="space-y-1.5">
+              ${t.items.map(st => `
+                <div class="p-2 rounded-lg surface-card border theme-border flex items-center justify-between gap-2 text-xs flex-wrap">
+                  <span class="theme-text-primary"><strong>${st.code}</strong> · ${st.label}</span>
+                  <span class="px-2 py-0.5 rounded badge-brand font-mono shrink-0">${st.zone}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2">${reqHtml}</div>
-    </section>
-
-    <section class="space-y-2">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <h3 class="text-sm font-bold theme-text-primary">3. Flujo del Árbol HTA (Nodo 0 → Tarea 1 y Tarea 2)</h3>
-        <span class="font-mono theme-text-secondary">${hta.root ? hta.root.plan : 'Plan 0: Hacer Tarea 1 y repetir Tarea 2'}</span>
-      </div>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${tasksHtml}</div>
     </section>
   `;
 
-  modal.classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
-  activateModalFocus(modal);
+  window.openAccessibleModal('modal-hta-guide');
 };
 
 window.closeHtaGuideModal = function() {
-  const modal = document.getElementById('modal-hta-guide');
-  if (modal) modal.classList.add('hidden');
-  restoreModalFocus();
+  window.closeAccessibleModal('modal-hta-guide');
 };
 
-// Divide texto en hasta 2 líneas limpias sin truncar rutas HDFS ni palabras a mitad
-function wrapSvgLines(text, maxChars = 34, maxLines = 2) {
-  const words = String(text || '').trim().split(/\s+/);
-  const lines = [];
-  let curr = '';
-  for (const w of words) {
-    if ((curr + ' ' + w).trim().length <= maxChars) {
-      curr = (curr + ' ' + w).trim();
-    } else {
-      if (curr) lines.push(curr);
-      curr = w;
-      if (lines.length === maxLines - 1) break;
-    }
-  }
-  if (curr && lines.length < maxLines) lines.push(curr);
-  if (lines.length === 0) lines.push('');
-  return lines;
-}
-
-// Blueprint SVG dinámico (>= 12px en todos los textos, sin ALL CAPS, <tspan> multilínea y ramas diferenciadas sólida vs discontinua)
-function renderBlueprintSvg() {
-  const container = document.getElementById('deliverable-svg-container');
-  if (!container) return;
-
-  const visibleNodes = AppState.currentNodes.filter(n => AppState.isNodeUnlocked(n));
-  const visibleIds = new Set(visibleNodes.map(n => n.id));
-  const visibleEdges = AppState.currentEdges.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target));
-
-  const bpPositions = {
-    '01': { x: 32,  y: 220 },
-    '02': { x: 326, y: 220 },
-    '04': { x: 646, y: 102 },
-    '03': { x: 646, y: 344 },
-    '05': { x: 966, y: 344 }
-  };
-
-  // Posicionar nodos dinámicos de multiramas sin colisionar con el tronco Lambda
-  const dynamicNodes = visibleNodes.filter(n => !bpPositions[n.id]);
-  let extraRows = 0;
-  dynamicNodes.forEach((dn, idx) => {
-    const col = Math.min(3, Math.max(1, dn.depth || (dn.stepNumber || 2)));
-    const row = Math.floor(idx / 2);
-    extraRows = Math.max(extraRows, row + 1);
-    bpPositions[dn.id] = {
-      x: 32 + col * 310,
-      y: 520 + row * 156
-    };
-  });
-
-  const nodeW = 258;
-  const nodeH = 128;
-  const svgW = 1260;
-  const svgH = extraRows > 0 ? 540 + extraRows * 165 : 540;
-
-  const escapeXml = (str) => String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-  const darkColorFor = (id) => {
-    const isDynamic = id && (id.startsWith('node-dyn-') || id.startsWith('merge-'));
-    const base = isDynamic
-      ? AppState.NODE_COLOR_MAP['fork']
-      : (AppState.NODE_COLOR_MAP[id] || AppState.NODE_COLOR_MAP['fork'] || AppState.NODE_COLOR_MAP['01']);
-    return { symbol: base.symbol, ...base.dark };
-  };
-
-  const isBatchEdge = (e) => (e.source === '02' && e.target === '03') || (e.source === '03' && e.target === '05') || e.type === 'divergence_alternative';
-
-  const edgesSvg = visibleEdges.map(edge => {
-    const s = bpPositions[edge.source];
-    const t = bpPositions[edge.target];
-    if (!s || !t) return '';
-    const sc = darkColorFor(edge.source);
-    const dashAttr = isBatchEdge(edge) ? 'stroke-dasharray="8 5"' : '';
-
-    const x1 = s.x + nodeW;
-    const y1 = s.y + nodeH / 2;
-    const x2 = t.x;
-    const y2 = t.y + nodeH / 2;
-    const dx = Math.max(52, Math.abs(x2 - x1) * 0.48);
-
-    const midX = (x1 + x2) / 2;
-    const midY = (y1 + y2) / 2 - 14;
-    const lbl = edge.label || '';
-    const lblW = Math.max(92, lbl.length * 8 + 18);
-
-    return `
-      <path d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" fill="none" stroke="${sc.border}" stroke-width="3.2" ${dashAttr} />
-      <polygon points="${x2},${y2} ${x2 - 10},${y2 - 5.5} ${x2 - 10},${y2 + 5.5}" fill="${sc.border}" />
-      ${lbl ? `
-        <rect x="${midX - lblW / 2}" y="${midY - 14}" width="${lblW}" height="22" rx="6" fill="#0f172a" stroke="${sc.border}" stroke-width="1.2" />
-        <text x="${midX}" y="${midY + 1}" fill="#f8fafc" font-size="12" font-weight="bold" text-anchor="middle" font-family="monospace">${escapeXml(lbl)}</text>
-      ` : ''}
-    `;
-  }).join('');
-
-  const nodesSvg = visibleNodes.map(node => {
-    const pos = bpPositions[node.id] || { x: 40, y: 210 };
-    const nc = darkColorFor(node.id);
-    const isVal = AppState.isNodeValidated(node.id);
-    const statusText = isVal ? '✓ Validado' : '⏳ Revisión';
-    const firstAssump = (node.assumptions && node.assumptions.length > 0)
-      ? node.assumptions[0]
-      : node.summary;
-    const cleanSubtitle = node.label.replace(/^\d+\s*\|\s*/, '');
-    const assumpLines = wrapSvgLines(firstAssump, 33, 2);
-
-    return `
-      <g>
-        <rect x="${pos.x}" y="${pos.y}" width="${nodeW}" height="${nodeH}" rx="12" fill="#0f172a" stroke="${nc.border}" stroke-width="2.5" />
-        <rect x="${pos.x}" y="${pos.y}" width="8" height="${nodeH}" rx="3" fill="${nc.hex}" />
-        <text x="${pos.x + 18}" y="${pos.y + 26}" fill="${nc.accentText}" font-size="13" font-weight="bold" font-family="sans-serif">
-          ${escapeXml(`${nc.symbol} ${node.shortTitle || node.id}`)}
-        </text>
-        <text x="${pos.x + nodeW - 12}" y="${pos.y + 26}" fill="${isVal ? '#a7f3d0' : '#fde68a'}" font-size="12" font-weight="bold" text-anchor="end" font-family="monospace">
-          ${escapeXml(statusText)}
-        </text>
-        <text x="${pos.x + 18}" y="${pos.y + 48}" fill="#e2e8f0" font-size="12" font-family="sans-serif">
-          ${escapeXml(cleanSubtitle)}
-        </text>
-        <rect x="${pos.x + 14}" y="${pos.y + 60}" width="${nodeW - 26}" height="54" rx="7" fill="#1e293b" />
-        <text x="${pos.x + 22}" y="${pos.y + 82}" fill="#f8fafc" font-size="12" font-family="sans-serif">
-          <tspan x="${pos.x + 22}" dy="0">${escapeXml(assumpLines[0] || '')}</tspan>
-          ${assumpLines[1] ? `<tspan x="${pos.x + 22}" dy="18">${escapeXml(assumpLines[1])}</tspan>` : ''}
-        </text>
-      </g>
-    `;
-  }).join('');
-
-  container.innerHTML = `
-    <svg id="blueprint-svg-canvas" viewBox="0 0 ${svgW} ${svgH}" class="w-full h-auto rounded-xl" xmlns="http://www.w3.org/2000/svg">
-      <rect width="${svgW}" height="${svgH}" rx="14" fill="#0b0f19" />
-      <defs>
-        <pattern id="blueprintGridPattern" width="24" height="24" patternUnits="userSpaceOnUse">
-          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e293b" stroke-width="1" />
-        </pattern>
-      </defs>
-      <rect width="${svgW}" height="${svgH}" rx="14" fill="url(#blueprintGridPattern)" />
-
-      <text x="32" y="34" fill="#f8fafc" font-size="18" font-weight="bold" font-family="sans-serif">
-        Blueprint Arquitectura Lambda — Plataforma Distribuida de Pipeline Big Data
-      </text>
-      <text x="32" y="56" fill="#bae6fd" font-size="13" font-family="sans-serif">
-        Productores Múltiples → Apache Kafka → Tiempo Real (línea sólida) + HDFS y Batch (línea discontinua)
-      </text>
-
-      <!-- Rama Tiempo Real: borde sólido -->
-      <rect x="630" y="72" width="290" height="174" rx="12" fill="rgba(29,78,216,0.08)" stroke="#60a5fa" stroke-width="1.5" />
-      <text x="646" y="92" fill="#bfdbfe" font-size="12" font-weight="bold" font-family="sans-serif">Rama Tiempo Real — línea sólida (cg-realtime)</text>
-
-      <!-- Rama HDFS + Batch: borde discontinuo -->
-      <rect x="630" y="314" width="608" height="174" rx="12" fill="rgba(15,118,110,0.08)" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="8 5" />
-      <text x="646" y="334" fill="#99f6e4" font-size="12" font-weight="bold" font-family="sans-serif">Rama Almacenamiento Distribuido + Batch — línea discontinua (cg-hdfs-sink → HDFS → Spark Batch)</text>
-
-      ${edgesSvg}
-      ${nodesSvg}
-      ${visibleNodes.length === 0 ? `
-        <rect x="280" y="218" width="700" height="72" rx="12" fill="#0f172a" stroke="#6366f1" stroke-width="1.5" />
-        <text x="630" y="250" fill="#f8fafc" font-size="14" font-weight="bold" text-anchor="middle" font-family="sans-serif">
-          Aún no hay componentes en el lienzo (0/5)
-        </text>
-        <text x="630" y="272" fill="#cbd5e1" font-size="12" text-anchor="middle" font-family="sans-serif">
-          ${(window.isDesignerMode && window.isDesignerMode()) ? 'Forja el Paso 01 desde el Chat o pulsa «Validar las 5 Etapas Ahora».' : 'Agrega el Paso 01 desde el chat izquierdo para generar tu diagrama.'}
-        </text>
-      ` : ''}
-
-      <text x="32" y="${svgH - 16}" fill="#cbd5e1" font-size="12" font-family="sans-serif">
-        Generado por DATAFORGE (${visibleNodes.length} componentes • ${AppState.getValidatedCount()}/${AppState.getTotalStages()} validados)
-      </text>
-    </svg>
-  `;
-}
-
-function downloadBlueprintFile(format = 'png') {
-  const svgEl = document.getElementById('blueprint-svg-canvas');
-  if (!svgEl) return;
-
-  const serializer = new XMLSerializer();
-  let svgString = serializer.serializeToString(svgEl);
-  if (!svgString.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
-    svgString = svgString.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
-  }
-
-  const filename = `blueprint-pipeline-lambda.${format}`;
-
-  if (format === 'svg') {
-    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-    const svgUrl = URL.createObjectURL(svgBlob);
-    const link = document.createElement('a');
-    link.href = svgUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(svgUrl);
-    showToast(`Blueprint SVG descargado (${filename}).`, 'success');
-  } else {
-    const canvas = document.createElement('canvas');
-    canvas.width = 2520;
-    canvas.height = 1080;
-    const ctx = canvas.getContext('2d');
-    const img = new Image();
-    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(svgBlob);
-
-    img.onload = () => {
-      ctx.fillStyle = '#0b0f19';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-
-      const pngUrl = canvas.toDataURL('image/png');
-      const link = document.createElement('a');
-      link.href = pngUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      showToast(`Blueprint PNG descargado (${filename}).`, 'success');
-    };
-    img.src = url;
-  }
-}
-
 // ============================================================================
-// TOASTS DIFERENCIADOS EN 3 ZONAS FÓVEALES ('top', 'bottom', 'right')
+// TOASTS FÓVEALES (NO INTRUSIVOS, CON ICONO + CONTRASTE WCAG AA)
 // ============================================================================
+let _activeToastTimer = null;
 function showToast(msg, type = 'info', anchor = 'top') {
-  const containerId = anchor === 'bottom'
-    ? 'toast-container-bottom'
-    : (anchor === 'right' ? 'toast-container-right' : 'toast-container');
-  const container = document.getElementById(containerId) || document.getElementById('toast-container');
+  const cTop = document.getElementById('toast-container');
+  const cBot = document.getElementById('toast-container-bottom');
+  const container = (anchor === 'bottom' ? cBot : cTop) || cTop;
   if (!container) return;
 
-  const isError = type === 'error' || msg.startsWith('✕');
-  const isWarning = type === 'warning';
-  const isSuccess = type === 'success' || msg.startsWith('✓');
+  // Máximo 1 aviso visible globalmente a la vez (previene saturación y habituación — Cap. 1 y 5)
+  if (cTop) cTop.innerHTML = '';
+  if (cBot) cBot.innerHTML = '';
+  clearTimeout(_activeToastTimer);
 
   let badgeClass = 'float-panel';
   let iconName = 'info';
-
-  if (isError) {
+  if (type === 'error') {
     badgeClass = 'badge-error';
     iconName = 'alert-circle';
-  } else if (isWarning) {
+  } else if (type === 'warning') {
     badgeClass = 'badge-warn';
     iconName = 'alert-triangle';
-  } else if (isSuccess) {
+  } else if (type === 'success') {
     badgeClass = 'badge-success';
     iconName = 'check-circle';
   }
 
-  const translateHidden = (anchor === 'bottom' || anchor === 'right') ? 'translate-y-2' : '-translate-y-2';
   const toast = document.createElement('div');
-  toast.setAttribute('role', isError ? 'alert' : 'status');
-  toast.className = `${badgeClass} text-xs px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 pointer-events-auto transition-all duration-300 transform ${translateHidden} opacity-0 max-w-md`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  toast.className = `${badgeClass} text-xs px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2.5 pointer-events-auto transition-opacity duration-200 opacity-0 max-w-md`;
   toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span class="leading-snug font-semibold">${msg}</span>`;
   container.appendChild(toast);
   if (window.lucide) lucide.createIcons();
 
   requestAnimationFrame(() => {
-    toast.classList.remove(translateHidden, 'opacity-0');
-    toast.classList.add('translate-y-0', 'opacity-100');
+    toast.classList.remove('opacity-0');
+    toast.classList.add('opacity-100');
   });
 
-  setTimeout(() => {
-    toast.classList.remove('translate-y-0', 'opacity-100');
-    toast.classList.add(translateHidden, 'opacity-0');
-    setTimeout(() => toast.remove(), 300);
+  _activeToastTimer = setTimeout(() => {
+    toast.classList.remove('opacity-100');
+    toast.classList.add('opacity-0');
+    setTimeout(() => toast.remove(), 220);
   }, 3000);
 }
 window.showToast = showToast;
 
 // ============================================================================
-// ATAJOS DE TECLADO (Esc cierra modales y popover, Tab focus-trap, +, -, 0)
+// ATAJOS DE TECLADO (ESC CIERRA MODALES/POPOVER, TAB FOCUS TRAP, ALT+T)
 // ============================================================================
 function bindKeyboardShortcuts() {
   window.addEventListener('keydown', (e) => {
-    const modalConfirm = document.getElementById('modal-confirm-action');
-    const modalDeliverable = document.getElementById('modal-deliverable');
-    const modalBranch = document.getElementById('modal-branch');
-    const modalHta = document.getElementById('modal-hta-guide');
-    const activeModal = (modalConfirm && !modalConfirm.classList.contains('hidden'))
-      ? modalConfirm
-      : ((modalDeliverable && !modalDeliverable.classList.contains('hidden'))
-        ? modalDeliverable
-        : ((modalBranch && !modalBranch.classList.contains('hidden'))
-          ? modalBranch
-          : ((modalHta && !modalHta.classList.contains('hidden')) ? modalHta : null)));
+    const modalIds = ['modal-confirm-action', 'modal-deliverable', 'modal-branch', 'modal-compare-branches', 'modal-hta-guide'];
+    const activeModal = modalIds
+      .map(id => document.getElementById(id))
+      .find(m => m && !m.classList.contains('hidden')) || null;
 
-    // Focus Trap dentro del modal activo
     if (e.key === 'Tab' && activeModal) {
       const focusables = getFocusableElements(activeModal);
       if (focusables.length > 0) {
@@ -948,374 +695,67 @@ function bindKeyboardShortcuts() {
     }
 
     if (e.key === 'Escape') {
-      if (modalConfirm && !modalConfirm.classList.contains('hidden')) {
-        window.closeConfirmActionModal();
+      if (activeModal) {
+        if (activeModal.id === 'modal-confirm-action') window.closeConfirmActionModal();
+        else window.closeAccessibleModal(activeModal.id);
         return;
       }
-      if (modalDeliverable && !modalDeliverable.classList.contains('hidden')) {
-        window.closeDeliverableModal();
-        return;
-      }
-      if (modalBranch && !modalBranch.classList.contains('hidden')) {
-        window.BranchManager && window.BranchManager.closeBranchModal();
-        return;
-      }
-      if (modalHta && !modalHta.classList.contains('hidden')) {
-        window.closeHtaGuideModal();
-        return;
-      }
-      if (dismissTaskPopover()) {
-        return;
-      }
+      if (dismissTaskPopover()) return;
     }
 
-    // Atajo Alt+T: alternar Tipeo Demo (ON/OFF) incluso estando enfocado en el campo del chat
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 't' || e.key === 'T')) {
       e.preventDefault();
-      if (window.Inspector && typeof Inspector.toggleDemoTyping === 'function') {
-        Inspector.toggleDemoTyping();
-      }
-      return;
-    }
-
-    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
-    if (e.key === '+' || e.key === '=') {
-      e.preventDefault();
-      GraphEngine.zoom(1.15);
-    } else if (e.key === '-') {
-      e.preventDefault();
-      GraphEngine.zoom(0.85);
-    } else if (e.key === '0') {
-      e.preventDefault();
-      GraphEngine.resetView();
+      if (window.StepwiseWorkbench) StepwiseWorkbench.toggleDemoTyping();
     }
   });
 }
 
-// ============================================================================
-// PANELES COLAPSABLES CON PESTAÑAS ANCLADAS AL BORDE Y AUTO-APERTURA INTELIGENTE
-// ============================================================================
-function syncLeftPanelEdgeUI() {
-  const leftPanel = document.getElementById('left-chat-panel');
-  const edgeBtn = document.getElementById('btn-edge-left-panel');
-  if (!leftPanel || !edgeBtn) return;
-
-  const isExpanded = !leftPanel.classList.contains('panel-collapsed-left');
-  edgeBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
-  const label = isExpanded ? 'Contraer chat de requerimientos' : 'Abrir chat de requerimientos';
-  edgeBtn.setAttribute('aria-label', label);
-  edgeBtn.title = label;
-}
-
-function syncRightPanelEdgeUI() {
-  const rightPanel = document.getElementById('inspector-panel');
-  const edgeBtn = document.getElementById('btn-edge-right-panel');
-  if (!rightPanel || !edgeBtn) return;
-
-  const isExpanded = !rightPanel.classList.contains('panel-collapsed-right');
-  edgeBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
-  const label = isExpanded ? 'Contraer inspector de nodo' : 'Abrir inspector de nodo';
-  edgeBtn.setAttribute('aria-label', label);
-  edgeBtn.title = label;
-}
-
-function syncPanelEdgeHandlesUI() {
-  syncLeftPanelEdgeUI();
-  syncRightPanelEdgeUI();
-}
-window.syncPanelEdgeHandlesUI = syncPanelEdgeHandlesUI;
-
-window.expandLeftPanel = function() {
-  const leftPanel = document.getElementById('left-chat-panel');
-  if (!leftPanel) return false;
-
-  const wasCollapsed = leftPanel.classList.contains('panel-collapsed-left');
-  if (wasCollapsed) {
-    leftPanel.classList.remove('panel-collapsed-left');
-    syncLeftPanelEdgeUI();
-    setTimeout(() => {
-      if (window.GraphEngine) GraphEngine.renderMinimap();
-    }, 260);
-  }
-  return wasCollapsed;
-};
-
-window.collapseLeftPanel = function() {
-  const leftPanel = document.getElementById('left-chat-panel');
-  if (!leftPanel) return false;
-
-  const wasExpanded = !leftPanel.classList.contains('panel-collapsed-left');
-  if (wasExpanded) {
-    leftPanel.classList.add('panel-collapsed-left');
-    syncLeftPanelEdgeUI();
-    setTimeout(() => {
-      if (window.GraphEngine) GraphEngine.renderMinimap();
-    }, 260);
-  }
-  return wasExpanded;
-};
-
-window.toggleLeftPanel = function() {
-  const leftPanel = document.getElementById('left-chat-panel');
-  if (!leftPanel) return;
-
-  leftPanel.classList.toggle('panel-collapsed-left');
-  syncLeftPanelEdgeUI();
-
-  setTimeout(() => {
-    if (window.GraphEngine) GraphEngine.renderMinimap();
-  }, 260);
-};
-
-window.expandRightPanel = function() {
-  const rightPanel = document.getElementById('inspector-panel');
-  if (!rightPanel) return false;
-
-  const wasCollapsed = rightPanel.classList.contains('panel-collapsed-right');
-  if (wasCollapsed) {
-    rightPanel.classList.remove('panel-collapsed-right');
-    syncRightPanelEdgeUI();
-    setTimeout(() => {
-      if (window.GraphEngine) GraphEngine.renderMinimap();
-    }, 260);
-  }
-  return wasCollapsed;
-};
-
-window.collapseRightPanel = function() {
-  const rightPanel = document.getElementById('inspector-panel');
-  if (!rightPanel) return false;
-
-  const wasExpanded = !rightPanel.classList.contains('panel-collapsed-right');
-  if (wasExpanded) {
-    rightPanel.classList.add('panel-collapsed-right');
-    syncRightPanelEdgeUI();
-    setTimeout(() => {
-      if (window.GraphEngine) GraphEngine.renderMinimap();
-    }, 260);
-  }
-  return wasExpanded;
-};
-
-window.toggleRightPanel = function() {
-  const rightPanel = document.getElementById('inspector-panel');
-  if (!rightPanel) return;
-
-  rightPanel.classList.toggle('panel-collapsed-right');
-  syncRightPanelEdgeUI();
-
-  setTimeout(() => {
-    if (window.GraphEngine) GraphEngine.renderMinimap();
-  }, 260);
-};
-
-window.openLeftChatForStepOne = function() {
-  window.expandLeftPanel();
-  setTimeout(() => {
-    const input = document.getElementById('input-req-chat');
-    if (input) input.focus();
-  }, 260);
-};
-
-window.toggleDesignerBar = function() {
-  const bar = document.getElementById('designer-toolbar');
-  const btn = document.getElementById('btn-toggle-designer-bar');
-  const icon = document.getElementById('icon-toggle-designer-bar');
-  if (!bar) return;
-
-  const isCollapsed = bar.classList.toggle('is-collapsed');
-  if (btn) btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
-  if (icon) icon.style.transform = isCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
-  setTimeout(() => {
-    if (window.GraphEngine) GraphEngine.renderMinimap();
-  }, 80);
-};
-
-window.toggleCentralRibbon = function() {
-  const ribbon = document.getElementById('central-decision-ribbon');
-  const toggleBtn = document.getElementById('btn-toggle-central-ribbon');
-  const toggleText = document.getElementById('central-ribbon-toggle-text');
-  const chevron = document.getElementById('central-ribbon-chevron');
-  if (!ribbon) return;
-
-  const isCollapsed = ribbon.classList.toggle('is-collapsed');
-  if (toggleText) toggleText.innerText = isCollapsed ? 'Desplegar' : 'Ocultar';
-  if (chevron) chevron.style.transform = isCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
-  if (toggleBtn) {
-    toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
-    toggleBtn.setAttribute('aria-label', isCollapsed ? 'Desplegar controles de nodos y minimapa' : 'Ocultar controles de nodos y minimapa');
-  }
-  if (!isCollapsed) {
-    setTimeout(() => {
-      if (window.GraphEngine) GraphEngine.renderMinimap();
-    }, 60);
-  }
-};
-
-// ============================================================================
-// MICRO-ANIMACIÓN TEMÁTICA DATAFORGE — MARTILLO FORJANDO (0.45s, 1 EJECUCIÓN)
-// ============================================================================
-window.triggerForgeEffect = function(targetElement, variant = 'node') {
-  if (!targetElement) return;
-
-  const opts = typeof variant === 'string' ? { variant } : (variant || {});
-  const kind = opts.variant || 'node';
-  const isPrompt = kind === 'prompt' || kind === 'redefine';
-  const isLight = AppState.theme === 'light';
-
-  const accentColor = opts.borderColor || opts.color || (isLight ? '#4338ca' : '#38bdf8');
-  const sparkStroke = isLight ? '#0f172a' : '#ffffff';
-  const hammerStroke = isLight ? '#0f172a' : '#f8fafc';
-  const hammerHandle = isLight ? '#b45309' : '#fbbf24';
-
-  const hexToRgba = (hex, alpha) => {
-    const clean = String(hex || '').replace('#', '');
-    if (clean.length === 6) {
-      const r = parseInt(clean.slice(0, 2), 16);
-      const g = parseInt(clean.slice(2, 4), 16);
-      const b = parseInt(clean.slice(4, 6), 16);
-      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-    }
-    return `rgba(99, 102, 241, ${alpha})`;
-  };
-
-  targetElement.style.setProperty('--forge-accent', accentColor);
-  targetElement.style.setProperty('--forge-accent-glow', hexToRgba(accentColor, 0.38));
-  targetElement.style.setProperty('--forge-spark-stroke', sparkStroke);
-
-  // Respetar prefers-reduced-motion: reduce (resalte estático breve de borde de 300 ms)
-  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (prefersReduced) {
-    targetElement.classList.remove('forge-reduced-highlight');
-    void targetElement.offsetWidth;
-    targetElement.classList.add('forge-reduced-highlight');
-    setTimeout(() => {
-      targetElement.classList.remove('forge-reduced-highlight');
-    }, 300);
-    return;
-  }
-
-  // Limpiar cualquier overlay previo antes de inyectar una sola ejecución limpia
-  const existingFx = targetElement.querySelector('.dataforge-hammer-fx');
-  if (existingFx) existingFx.remove();
-
-  targetElement.classList.remove('forge-impact-pulse');
-  void targetElement.offsetWidth;
-  targetElement.classList.add('forge-impact-pulse');
-
-  const fx = document.createElement('span');
-  fx.className = `dataforge-hammer-fx ${isPrompt ? 'is-prompt' : 'is-node'}`;
-  fx.setAttribute('aria-hidden', 'true');
-  fx.innerHTML = `
-    <svg class="forge-hammer-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M14.5 9.5L5.5 18.5a1.5 1.5 0 0 0 2.12 2.12l9-9" stroke="${hammerStroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="${hammerHandle}" />
-      <path d="M11.5 6.5l3-3 5.5 5.5-3 3a1.5 1.5 0 0 1-2.12 0l-3.38-3.38a1.5 1.5 0 0 1 0-2.12z" fill="${accentColor}" stroke="${hammerStroke}" stroke-width="1.8" stroke-linejoin="round" />
-    </svg>
-    <span class="forge-spark forge-spark-1"></span>
-    <span class="forge-spark forge-spark-2"></span>
-    <span class="forge-spark forge-spark-3"></span>
-  `;
-
-  targetElement.appendChild(fx);
-
-  setTimeout(() => {
-    if (fx.parentNode) fx.remove();
-    targetElement.classList.remove('forge-impact-pulse');
-  }, 480);
-};
-
-window.toggleFullScreen = function() {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen().then(() => {
-      setTimeout(() => {
-        if (window.GraphEngine) GraphEngine.renderMinimap();
-      }, 200);
-    }).catch(() => {
-      showToast('No se pudo activar pantalla completa en este navegador.', 'warning', 'bottom');
-    });
-  } else {
-    document.exitFullscreen().then(() => {
-      setTimeout(() => {
-        if (window.GraphEngine) GraphEngine.renderMinimap();
-      }, 200);
-    }).catch(() => {});
-  }
-};
-
+// Respaldo mínimo si el navegador bloquea fetch() en file://
 function getFallbackDataset() {
   return {
-    project: 'DataForge — Diseño de Plataforma de Pipeline Big Data',
+    project: 'DATAFORGE — Diseño Guiado de Pipelines Big Data',
     scenarios: [
       {
         id: 'lab-bigdata-pipeline',
-        title: 'Diseño de Plataforma de Pipeline de Datos (Streaming + Batch + HDFS)',
-        problem_statement: 'Diseñar la arquitectura, componentes y configuraciones de una plataforma distribuida de datos con múltiples productores y consumidores, un framework de streaming, almacenamiento en HDFS y resultados de análisis tanto en tiempo real como en batch (trabajo en equipo de hasta 5 estudiantes).',
+        title: 'Plataforma Distribuida de Pipeline de Datos (Streaming + HDFS + RT/Batch)',
+        problem_statement: 'Configure e implemente los algoritmos necesarios para el funcionamiento de una plataforma de pipeline de datos con diferentes productores y consumidores, streaming, almacenamiento en HDFS y resultados en tiempo real y en batch (grupos de máximo 5 personas).',
         evaluation_criteria: [
           'Procesamiento y almacenamiento distribuido',
           'Resultados en tiempo real',
           'Resultados en batch',
-          'Configuraciones e implementación'
+          'Configuraciones e implementación (equipo ≤ 5)'
         ],
-        isStepwise: true,
         nodes: [
           {
-            id: '01', stepNumber: 1, depth: 0, type: 'requirement_spec',
-            label: '01 | Productores Múltiples (Ingesta)', shortTitle: '01 | Productores',
-            rubricBadge: 'Rúbrica: Ingesta concurrente y distribución inicial',
-            summary: 'Múltiples productores concurrentes (sensores + logs) enviando eventos JSON/Avro en paralelo.',
-            assumptions: ['2+ productores independientes en paralelo', 'Formato JSON/Avro con clave de partición'],
-            codeSpec: "producer.send('eventos-plataforma', key=device_id, value=evento)",
-            userPrompt: 'Necesito iniciar la ingesta con un script secuencial simple que envíe eventos.',
-            aiProposal: 'Propuse el Nodo 01 (Productores Múltiples) con envío concurrente y clave de partición.'
+            id: '01', stepNumber: 1, label: '01 | Productores Múltiples (Ingesta)',
+            subgoal: 'Generar flujos simultáneos desde 2 o más fuentes independientes con formato estructurado y clave de reparto.',
+            userPrompt: 'Necesito iniciar la ingesta con un solo programa secuencial que envíe eventos uno por uno.',
+            studentGuide: { what: 'Emite eventos concurrentes desde sensores y aplicaciones hacia Kafka.', analogy: 'Como varias cajas registradoras atendiendo clientes al mismo tiempo.', input: 'Sensores y apps', process: 'Serializa y etiqueta clave', output: 'Flujo hacia Kafka' }
           },
           {
-            id: '02', stepNumber: 2, depth: 1, type: 'architecture_solution',
-            label: '02 | Apache Kafka (Framework de Streaming)', shortTitle: '02 | Apache Kafka',
-            rubricBadge: 'Rúbrica: Framework de streaming y desacople multi-consumidor',
-            summary: 'Broker distribuido con ≥ 3 particiones y 2 grupos de consumidores (cg-realtime y cg-hdfs-sink).',
-            assumptions: ['Tópico con ≥ 3 particiones', '2 consumer_groups: cg-realtime y cg-hdfs-sink'],
-            codeSpec: 'kafka-topics.sh --create --topic eventos-plataforma --partitions 3',
-            userPrompt: 'Quiero conectar los productores usando Kafka con 1 sola partición y 1 consumidor.',
-            aiProposal: 'Añadí el Nodo 02 (Apache Kafka) con ≥ 3 particiones y 2 consumer_groups independientes.'
+            id: '02', stepNumber: 2, label: '02 | Apache Kafka (Framework Streaming)',
+            subgoal: 'Desacoplar productores y consumidores mediante ≥ 3 particiones y dos grupos independientes de lectura.',
+            userPrompt: 'Quiero pasar los datos con una cola simple de una sola partición y un único consumidor compartido.',
+            studentGuide: { what: 'Intermediario de mensajería continua que divide el flujo en paralelo.', analogy: 'Una autopista de varios carriles con dos salidas independientes.', input: 'Eventos de 01', process: 'Particiona y retiene', output: 'HDFS (03) y Tiempo Real (04)' }
           },
           {
-            id: '03', stepNumber: 3, depth: 2, type: 'architecture_solution',
-            label: '03 | Almacenamiento Distribuido (HDFS)', shortTitle: '03 | HDFS',
-            rubricBadge: 'Rúbrica: Procesamiento y almacenamiento distribuido',
-            summary: 'Consumidor de ingesta hacia HDFS con bloques de 128 MB, replicación x3 y Parquet por fecha.',
-            assumptions: ['dfs.replication = 3', 'Bloque 128 MB y Parquet en /data/raw/fecha=YYYY-MM-DD/'],
-            codeSpec: 'hdfs dfs -mkdir -p /data/raw',
-            userPrompt: 'Quiero guardar los datos históricos en archivos CSV sueltos en disco local.',
-            aiProposal: 'Incorporé el Nodo 03 (HDFS) con replicación x3 y Parquet particionado por fecha.'
+            id: '03', stepNumber: 3, label: '03 | Almacenamiento Distribuido (HDFS)',
+            subgoal: 'Persistir el histórico de forma distribuida en HDFS con replicación x3, formato Parquet y carpetas por fecha.',
+            userPrompt: 'Quiero guardar el historial en archivos CSV dentro de una sola carpeta local sin copias.',
+            studentGuide: { what: 'Almacena bloques distribuidos replicados x3 en formato columnar Parquet.', analogy: 'Archivar tomos por fecha con 3 copias en edificios distintos.', input: 'Flujo Kafka (grupo-hdfs)', process: 'Parquet + bloques x3', output: 'Histórico para Batch (05)' }
           },
           {
-            id: '04', stepNumber: 4, depth: 2, type: 'architecture_solution',
-            label: '04 | Análisis en Tiempo Real (Spark Streaming)', shortTitle: '04 | Tiempo Real',
-            rubricBadge: 'Rúbrica: Resultados en tiempo real',
-            summary: 'Consumidor distribuido desde Kafka con ventanas de 5–10 s y watermark para alertas en vivo.',
-            assumptions: ['Ventana deslizante 5–10 s', 'Watermark para datos tardíos y alertas en vivo'],
-            codeSpec: "rt_df.withWatermark('ts', '10 seconds').groupBy(window('ts', '5 seconds')).count()",
-            userPrompt: 'Para tiempo real quiero consultar la base de datos cada segundo.',
-            aiProposal: 'Añadí el Nodo 04 (Spark Structured Streaming) en la rama superior desde Kafka.'
+            id: '04', stepNumber: 4, label: '04 | Análisis en Tiempo Real (Streaming)',
+            subgoal: 'Emitir alertas y métricas en vivo leyendo de Kafka con ventanas de 5–10 s y tolerancia a eventos tardíos.',
+            userPrompt: 'Para mostrar métricas en vivo quiero hacer consultas repetitivas cada segundo sobre los archivos guardados.',
+            studentGuide: { what: 'Calcula métricas y alertas en vivo sobre ventanas cortas con watermark.', analogy: 'Un monitor cardíaco que alerta al instante.', input: 'Flujo Kafka (grupo-tiempo-real)', process: 'Ventanas + watermark', output: 'Alertas en vivo' }
           },
           {
-            id: '05', stepNumber: 5, depth: 3, type: 'benchmark_milestone',
-            label: '05 | Análisis en Batch (Apache Spark Batch)', shortTitle: '05 | Spark Batch',
-            rubricBadge: 'Rúbrica: Resultados en batch y configuraciones',
-            summary: 'Procesamiento distribuido periódico leyendo bloques de HDFS para reportes consolidados.',
-            assumptions: ['Lectura directa hdfs://namenode:9000/data/raw/', 'Particiones balanceadas para reportes'],
-            codeSpec: "spark.read.parquet('hdfs://namenode:9000/data/raw/').groupBy('fecha').count()",
-            userPrompt: 'Para reportes históricos quiero descargar todo y usar Pandas en 1 PC.',
-            aiProposal: 'Completé la plataforma con el Nodo 05 (Spark Batch) leyendo directo desde HDFS.'
+            id: '05', stepNumber: 5, label: '05 | Análisis en Batch (Spark Batch)',
+            subgoal: 'Procesar grandes volúmenes históricos desde HDFS en paralelo para generar reportes periódicos consolidados.',
+            userPrompt: 'Para sacar el reporte histórico quiero descargar todos los datos a una sola computadora y usar una hoja de cálculo.',
+            studentGuide: { what: 'Agrega millones de registros históricos directamente desde bloques HDFS.', analogy: 'Elaborar un balance anual repartiendo cada mes entre analistas.', input: 'Bloques Parquet HDFS (03)', process: 'Agregación distribuida', output: 'Reportes /data/gold/' }
           }
-        ],
-        edges: [
-          { source: '01', target: '02', type: 'derivation', label: 'Eventos JSON' },
-          { source: '02', target: '04', type: 'derivation', label: 'cg-realtime' },
-          { source: '02', target: '03', type: 'derivation', label: 'cg-hdfs-sink' },
-          { source: '03', target: '05', type: 'derivation', label: 'Bloques HDFS' }
         ]
       }
     ]

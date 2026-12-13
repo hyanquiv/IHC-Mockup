@@ -1,99 +1,107 @@
 /**
- * DATAFORGE — BranchManager (Multiramas No Destructivas + Poda Quirúrgica)
- * Integra Zero-Chat Branching (Kazemitabaar et al.) y Mitigación de Sobrecarga Cognitiva (Sweller)
- * manteniendo compatibilidad 100% con el sistema de temas, WCAG y Focus Trap de DataForge v2.
+ * DATAFORGE — Gestor de Multiramas / Hipótesis No Destructivas (Máx. 5 ramas)
+ * Permite bifurcar desde cualquier etapa con cambios reales de asunciones y código,
+ * comparar métricas y código lado a lado frente a Rama A (Base), y eliminar/deshacer.
  */
 
 const BranchManager = {
-  selectedHypothesis: null,
+  selectedPreset: null,
+  currentForkStageId: '02',
 
-  // Hipótesis contextuales por nodo Lambda (Productores, Kafka, HDFS, Tiempo Real, Batch)
-  nodeContextualHypotheses: {
+  // Hipótesis preconfiguradas por etapa con cambios reales en parámetros + código
+  STAGE_HYPOTHESES: {
     '01': [
       {
-        title: 'Protocolo gRPC + Schema Avro en Productores',
-        summary: 'Sustituir JSON plano por serialización binaria Avro con contrato estricto para reducir el ancho de banda en un 55%.',
-        details: 'Avro Schema Registry • Compresión Snappy • 0 eventos malformados en ingesta',
-        branch: 'avro_grpc_ingest'
+        title: 'Avro binario + LZ4 + 8 productores',
+        summary: 'Sustituir JSON por Apache Avro con compresión LZ4 para reducir ancho de banda en picos de 15k ev/s.',
+        patch: { producers: '8', format: 'avro', compression: 'lz4', lingerMs: '10', partitionKey: 'device_id' },
+        customAssumption: 'Contrato de esquema validado con Schema Registry'
       },
       {
-        title: 'Ingesta CDC con Debezium desde PostgreSQL',
-        summary: 'Capturar cambios transaccionales en tiempo real sin modificar las aplicaciones origen.',
-        details: 'Debezium WAL Connector • Latencia < 25 ms • Trazabilidad completa',
-        branch: 'debezium_cdc'
+        title: '4 fuentes JSON + Snappy + linger 25 ms',
+        summary: 'Mantener JSON legible para depuración académica optimizando lotes de envío en red.',
+        patch: { producers: '4', format: 'json', compression: 'snappy', lingerMs: '25', partitionKey: 'user_id' },
+        customAssumption: 'Reintentos idempotentes habilitados (enable_idempotence=True)'
       }
     ],
     '02': [
       {
-        title: 'Escalar Tópico Kafka a 6 Particiones + KRaft',
-        summary: 'Duplicar particiones de eventos-sensores para soportar picos de 15,000 ev/s sin contención.',
-        details: '6 particiones • Sin ZooKeeper (KRaft) • Rebalanceo paralelo en cg-realtime',
-        branch: 'kafka_6_partitions'
+        title: 'Kafka 6 particiones + Replicación x3',
+        summary: 'Escalar paralelismo a 6 carriles y 3 réplicas para soportar 15,000 ev/s sin lag ni pérdida de datos.',
+        patch: { partitions: '6', replication: '3', consumerGroups: '2_independent', retentionHours: '72' },
+        customAssumption: 'min.insync.replicas=2 para escrituras seguras'
       },
       {
-        title: 'Alternativa Redpanda (Motor C++ Sin JVM)',
-        summary: 'Evaluar reemplazo de Kafka JVM por Redpanda para eliminar pausas de Garbage Collector en picos.',
-        details: 'Redpanda C++20 • Latencia p99 < 10 ms • API 100% compatible con Kafka',
-        branch: 'redpanda_alt'
+        title: 'Alta escala: 12 particiones + retención 6 h',
+        summary: 'Maximizar paralelismo horizontal reduciendo ventana de disco para cargas muy intensivas.',
+        patch: { partitions: '12', replication: '2', consumerGroups: '2_independent', retentionHours: '6' },
+        customAssumption: 'Balanceo cooperativo CooperativeStickyAssignor'
       }
     ],
     '03': [
       {
-        title: 'Capa Lakehouse Apache Iceberg sobre HDFS',
-        summary: 'Añadir soporte ACID, Time Travel y evolución de esquemas encima de los bloques HDFS.',
-        details: 'Iceberg Table Format • Snapshots atómicos • Lectura incremental en Spark Batch',
-        branch: 'hdfs_iceberg'
+        title: 'Parquet + Zstandard + compactación 5 min',
+        summary: 'Reducir el almacenamiento replicado x3 en DataNodes y evitar archivos pequeños en el NameNode.',
+        patch: { hdfsReplication: '3', blockSizeMb: '128', fileFormat: 'parquet', compression: 'zstd', partitionBy: 'fecha', compactionTrigger: '5 minutes' },
+        customAssumption: 'Política de compactación nocturna en /data/raw/'
       },
       {
-        title: 'Compresión Zstandard (Zstd) en Parquet',
-        summary: 'Optimizar el factor de compresión en HDFS manteniendo alta velocidad de descompresión en Batch.',
-        details: 'Parquet + Zstd • Ahorro de 35% en discos DataNode con replicación x3',
-        branch: 'hdfs_zstd'
+        title: 'Formato ORC + bloques 256 MB + doble partición',
+        summary: 'Evaluar Apache ORC particionado por fecha y tipo para consultas analíticas selectivas.',
+        patch: { hdfsReplication: '3', blockSizeMb: '256', fileFormat: 'orc', compression: 'snappy', partitionBy: 'fecha_tipo', compactionTrigger: '5 minutes' },
+        customAssumption: 'Índices Bloom filter habilitados por columna tipo'
       }
     ],
     '04': [
       {
-        title: 'Evaluar Apache Flink (Evento por Evento) vs Spark RT',
-        summary: 'Procesar evento a evento con estado en RocksDB para lograr alertas en menos de 15 ms reales.',
-        details: 'Apache Flink 1.19 • RocksDB State Backend • Watermark 2s • Exactly-Once',
-        branch: 'flink_realtime'
+        title: 'Ventana 10 s + Watermark 30 s + 6 tareas',
+        summary: 'Mayor tolerancia a eventos retrasados manteniendo latencia estable bajo carga crítica.',
+        patch: { windowDuration: '10 seconds', watermark: '30 seconds', outputMode: 'update', shufflePartitions: '6', checkpoint: 'enabled' },
+        customAssumption: 'Estado gestionado con RocksDBStateStoreProvider'
       },
       {
-        title: 'Ventanas Deslizantes con Detección de Anomalías Z-Score',
-        summary: 'Calcular desviación estándar móvil cada 5 segundos sobre sensores críticos.',
-        details: 'Sliding Window 30s / Slide 5s • Alertas enviadas a tópico kafka-alerts',
-        branch: 'rt_zscore_alerts'
+        title: 'Alertas rápidas 5 s + modo append + 12 tareas',
+        summary: 'Emitir alertas inmutables una sola vez por ventana cerrada con máximo paralelismo.',
+        patch: { windowDuration: '5 seconds', watermark: '10 seconds', outputMode: 'append', shufflePartitions: '12', checkpoint: 'enabled' },
+        customAssumption: 'Salida secundaria hacia tópico kafka-alertas-criticas'
       }
     ],
     '05': [
       {
-        title: 'Orquestación Batch Programada con Apache Airflow',
-        summary: 'Automatizar el job nocturno de Spark Batch con reintentos, SLA y linaje de datos.',
-        details: 'DAG diario 02:00 UTC • SparkSubmitOperator • Validación de calidad post-batch',
-        branch: 'batch_airflow'
+        title: 'Spark Batch con AQE + Parquet optimizado',
+        summary: 'Activar Adaptive Query Execution para equilibrar particiones sesgadas en reportes históricos.',
+        patch: { aqeEnabled: 'true', partitionPruning: 'date_range', writeMode: 'overwrite', outputFormat: 'parquet' },
+        customAssumption: 'spark.sql.adaptive.skewJoin.enabled=true'
       },
       {
-        title: 'Capa de Serving OLAP en ClickHouse para Reportes',
-        summary: 'Exportar agregaciones de Spark Batch hacia ClickHouse para consultas de BI sub-segundo.',
-        details: 'Spark -> ClickHouse MergeTree • Dashboards históricos < 120 ms',
-        branch: 'batch_clickhouse'
+        title: 'Salida incremental JSON para API de reportes',
+        summary: 'Acumular reportes diarios en formato JSON directamente consumible por un panel web.',
+        patch: { aqeEnabled: 'true', partitionPruning: 'date_range', writeMode: 'append', outputFormat: 'json' },
+        customAssumption: 'Validación automática de nulos antes de publicar /data/gold/'
       }
     ]
   },
 
-  openBranchModal() {
-    const node = AppState.currentNodes.find(n => n.id === AppState.selectedNodeId && AppState.isNodeUnlocked(n))
-      || AppState.currentNodes.find(n => AppState.isNodeUnlocked(n));
-    if (!node) {
+  openBranchModal(stageId = null) {
+    const unlockedIds = AppState.unlockOrder || [];
+    const targetId = (stageId && AppState.isStageUnlocked(stageId))
+      ? stageId
+      : (AppState.activeStageId && AppState.isStageUnlocked(AppState.activeStageId)
+        ? AppState.activeStageId
+        : unlockedIds[unlockedIds.length - 1]);
+
+    if (!targetId) {
       if (window.showToast) {
-        window.showToast('Primero forja al menos el Nodo 01 desde el Chat de Requerimientos antes de bifurcar.', 'info', 'bottom');
+        window.showToast('Primero crea al menos la Etapa 01 antes de bifurcar una hipótesis.', 'info', 'top');
       }
       return;
     }
 
-    const activeCount = AppState.branches.filter(b => b.status === 'active').length;
-    const modal = document.getElementById('modal-branch');
-    if (!modal) return;
+    this.currentForkStageId = targetId;
+    this.selectedPreset = null;
+
+    const stage = AppState.stages[targetId];
+    const activeCount = AppState.branches.length;
 
     const countEl = document.getElementById('modal-branch-limit-badge');
     if (countEl) {
@@ -103,212 +111,206 @@ const BranchManager = {
         : 'text-xs font-mono font-bold px-2 py-0.5 rounded badge-brand';
     }
 
-    const parentLabelEl = document.getElementById('modal-branch-parent-label');
-    if (parentLabelEl) {
-      parentLabelEl.innerText = `${node.shortTitle || node.label}`;
+    const parentEl = document.getElementById('modal-branch-parent-label');
+    if (parentEl && stage) {
+      parentEl.innerText = stage.shortTitle;
     }
 
-    // Cargar sugerencias contextuales del nodo
-    const container = document.getElementById('branch-suggestions-container');
-    if (container) {
-      container.innerHTML = '';
-      const hyps = this.nodeContextualHypotheses[node.id] || this.nodeContextualHypotheses['02'] || [];
+    const suggestionsEl = document.getElementById('branch-suggestions-container');
+    if (suggestionsEl) {
+      suggestionsEl.innerHTML = '';
+      const hyps = this.STAGE_HYPOTHESES[targetId] || this.STAGE_HYPOTHESES['02'];
       hyps.forEach((hyp) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'w-full text-left p-2.5 rounded-xl left-surface hover:opacity-95 transition-all space-y-1 cursor-pointer';
+        btn.className = 'w-full text-left p-2.5 rounded-xl surface-subtle border theme-border hover:border-brand-500 transition-colors space-y-1 cursor-pointer';
         btn.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold theme-text-primary">${hyp.title}</span>
-            <span class="text-xs font-mono px-1.5 py-0.5 rounded badge-brand shrink-0">Usar</span>
+            <span class="text-xs font-mono px-2 py-0.5 rounded badge-brand shrink-0">Elegir</span>
           </div>
           <p class="text-xs theme-text-secondary leading-snug">${hyp.summary}</p>
         `;
         btn.addEventListener('click', () => {
-          document.getElementById('new-branch-title').value = hyp.title;
-          document.getElementById('new-branch-summary').value = hyp.summary;
-          document.getElementById('new-branch-details').value = hyp.details || '';
-          this.selectedHypothesis = hyp;
+          const titleIn = document.getElementById('new-branch-title');
+          const sumIn = document.getElementById('new-branch-summary');
+          const detIn = document.getElementById('new-branch-details');
+          if (titleIn) titleIn.value = hyp.title;
+          if (sumIn) sumIn.value = hyp.summary;
+          if (detIn) detIn.value = hyp.customAssumption || '';
+          this.selectedPreset = hyp;
         });
-        container.appendChild(btn);
+        suggestionsEl.appendChild(btn);
       });
     }
 
-    document.getElementById('new-branch-title').value = '';
-    document.getElementById('new-branch-summary').value = '';
-    document.getElementById('new-branch-details').value = '';
-    this.selectedHypothesis = null;
+    const titleInput = document.getElementById('new-branch-title');
+    const summaryInput = document.getElementById('new-branch-summary');
+    const detailsInput = document.getElementById('new-branch-details');
+    if (titleInput) titleInput.value = '';
+    if (summaryInput) summaryInput.value = '';
+    if (detailsInput) detailsInput.value = '';
 
     if (window.openAccessibleModal) {
       window.openAccessibleModal('modal-branch', 'new-branch-title');
-    } else {
-      modal.classList.remove('hidden');
     }
-    if (window.lucide) lucide.createIcons();
   },
 
   closeBranchModal() {
+    this.selectedPreset = null;
     if (window.closeAccessibleModal) {
       window.closeAccessibleModal('modal-branch');
-    } else {
-      const modal = document.getElementById('modal-branch');
-      if (modal) modal.classList.add('hidden');
     }
-    this.selectedHypothesis = null;
   },
 
-  createBranch(title, summary, details, mode = 'both') {
+  submitCreateBranch(title, summary, customAssumption) {
     const cleanTitle = (title || '').trim();
     const cleanSummary = (summary || '').trim();
     if (!cleanTitle || !cleanSummary) {
-      if (window.showToast) window.showToast('Completa el título y la justificación de la bifurcación.', 'warning');
-      return false;
-    }
-
-    const activeCount = AppState.branches.filter(b => b.status === 'active').length;
-    if (activeCount >= AppState.MAX_ACTIVE_BRANCHES) {
       if (window.showToast) {
-        window.showToast(`Límite de ${AppState.MAX_ACTIVE_BRANCHES} ramas activas alcanzado. Poda o elimina una rama primero.`, 'error');
+        window.showToast('Completa el título y la descripción de la hipótesis.', 'warning', 'top');
       }
       return false;
     }
 
-    const parent = AppState.currentNodes.find(n => n.id === AppState.selectedNodeId && AppState.isNodeUnlocked(n))
-      || AppState.currentNodes.find(n => AppState.isNodeUnlocked(n));
-    if (!parent) return false;
+    const patch = (this.selectedPreset && this.selectedPreset.title === cleanTitle)
+      ? this.selectedPreset.patch
+      : AppState.inferParamPatchFromIntent(this.currentForkStageId, `${cleanTitle} ${cleanSummary}`);
 
-    // 1. Crear una nueva rama en el árbol (preservando la rama anterior intacta)
-    const forked = AppState.modifyStepAndFork({
-      nodeId: parent.id,
-      newAssumption: `Bifurcación: ${cleanTitle}`,
-      newCodeLine: `# Rama alternativa: ${cleanTitle}\n# ${details || cleanSummary}`,
-      reasonLabel: cleanTitle,
-      forceFork: true
+    const created = AppState.forkBranch({
+      stageId: this.currentForkStageId,
+      title: cleanTitle,
+      summary: cleanSummary,
+      paramPatch: patch,
+      customAssumption: (customAssumption || '').trim()
     });
-    if (!forked) return false;
 
-    // 2. Añadir el nodo divergente en el lienzo de la nueva rama (si mode incluye lienzo)
-    let createdNodeId = null;
-    if (mode === 'both' || mode === 'canvas') {
-      const newId = `node-dyn-${Date.now().toString(36).slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
-      createdNodeId = newId;
-      const newNode = {
-        id: newId,
-        stepNumber: Math.min(5, (parent.stepNumber || 1) + 1),
-        depth: (parent.depth !== undefined ? parent.depth : (parent.stepNumber || 1) - 1) + 1,
-        branch: (this.selectedHypothesis && this.selectedHypothesis.branch) || 'custom_fork',
-        type: 'architecture_solution',
-        label: cleanTitle,
-        shortTitle: cleanTitle.slice(0, 22),
-        canvasSummary: cleanSummary.length > 78 ? `${cleanSummary.slice(0, 76)}.` : cleanSummary,
-        htaCode: '2.3.2',
-        rubricBadge: 'HTA 2.3.2 · Alternativa técnica explorada en rama',
-        summary: cleanSummary,
-        subgoal: cleanSummary,
-        assumptions: [
-          cleanSummary,
-          details || 'Bifurcación exploratoria creada desde el nodo padre'
-        ],
-        codeSpec: `# BIFURCACIÓN: ${cleanTitle}\n# Derivado de: ${parent.label}\n${details || '# Configuración alternativa'}`,
-        studentGuide: {
-          what: cleanSummary,
-          analogy: `Es una ruta paralela de diseño que parte desde "${parent.shortTitle || parent.label}" para comparar opciones sin borrar el flujo original.`,
-          input: parent.shortTitle || parent.id,
-          process: cleanTitle,
-          output: 'Evaluación comparativa de diseño',
-          connRule: `Parte desde ${parent.shortTitle || parent.id} y puede podarse hasta esta bifurcación sin afectar el tronco principal.`,
-          glossary: []
-        },
-        status: 'resolved',
-        _forkedFromParent: true
-      };
-
-      AppState.currentNodes.push(newNode);
-      AppState.currentEdges.push({
-        source: parent.id,
-        target: newId,
-        type: 'divergence_alternative',
-        label: 'Bifurcación'
-      });
-      AppState.validatedNodes[newId] = true;
-      AppState.selectedNodeId = newId;
-      AppState.queueNodeForge(newId, 'node');
-      AppState.syncActiveBranchState();
+    if (created) {
+      this.closeBranchModal();
+      return true;
     }
-
-    this.closeBranchModal();
-    if (window.GraphEngine && GraphEngine.nodesLayerEl) {
-      GraphEngine.render();
-      if (createdNodeId) {
-        setTimeout(() => GraphEngine.focusNode(createdNodeId), 40);
-      }
-    }
-    if (window.Inspector) Inspector.render();
-    if (window.updateBranchSelectorUI) window.updateBranchSelectorUI();
-    if (window.showToast) {
-      window.showToast(`Bifurcación "${cleanTitle}" creada sin destruir la rama base.`, 'success');
-    }
-    return true;
+    return false;
   },
 
-  togglePruneActiveBranch() {
-    if (AppState.lastPrunedSnapshot && AppState.lastPrunedSnapshot.nodes.length > 0) {
-      AppState.restoreLastPruned();
-    } else if (AppState.selectedNodeId && AppState.selectedNodeId !== '01') {
-      AppState.pruneBranchAtNode(AppState.selectedNodeId);
-    } else {
-      AppState.pruneBranch(AppState.activeBranchId);
-    }
-    if (window.GraphEngine && GraphEngine.nodesLayerEl) GraphEngine.render();
-    if (window.Inspector) Inspector.render();
-    if (window.updateBranchSelectorUI) window.updateBranchSelectorUI();
-  },
-
-  pruneSelectedNodePath() {
-    AppState.pruneBranchAtNode(AppState.selectedNodeId);
-    if (window.GraphEngine && GraphEngine.nodesLayerEl) GraphEngine.render();
-    if (window.Inspector) Inspector.render();
-    if (window.updateBranchSelectorUI) window.updateBranchSelectorUI();
-  },
-
-  restoreSelectedNodePath() {
-    AppState.restoreLastPruned();
-    if (window.GraphEngine && GraphEngine.nodesLayerEl) GraphEngine.render();
-    if (window.Inspector) Inspector.render();
-    if (window.updateBranchSelectorUI) window.updateBranchSelectorUI();
-  },
-
-  deleteActiveBranch() {
+  confirmDeleteActiveBranch() {
     const active = AppState.getActiveBranch();
     if (!active) return;
-    if (AppState.branches.length <= 1) {
-      if (window.showToast) window.showToast('No puedes eliminar la única rama base del diseño.', 'warning');
+    if (active.id === 'branch-a' || AppState.branches.length <= 1) {
+      if (window.showToast) {
+        window.showToast('La Rama A (Base) no puede eliminarse. Cambia a una hipótesis alternativa para podarla o eliminarla.', 'warning', 'top');
+      }
       return;
     }
+
     if (window.openConfirmActionModal) {
-      const isDes = window.isDesignerMode && window.isDesignerMode();
       window.openConfirmActionModal({
-        title: `¿Eliminar ${active.shortName}?`,
-        description: isDes
-          ? `Se eliminará permanentemente "${active.name}" para liberar memoria del espacio de trabajo (Sweller). La rama base y las demás bifurcaciones permanecerán intactas.`
-          : `Se eliminará "${active.name}". La rama base y las demás alternativas permanecerán intactas.`,
-        cancelLabel: 'Cancelar',
+        title: `Eliminar ${active.shortName}`,
+        description: `Se eliminará la hipótesis "${active.name}" y volverás a Rama A (Base). Podrás recuperarla con el botón Deshacer si cambias de opinión.`,
+        cancelLabel: 'Conservar rama',
         acceptLabel: 'Sí, eliminar rama',
         acceptClass: 'btn-danger',
         badgeClass: 'badge-error',
         iconName: 'trash-2',
-        onConfirm: () => {
-          AppState.deleteBranch(active.id);
-          GraphEngine.render();
-          Inspector.render();
-          if (window.updateBranchSelectorUI) window.updateBranchSelectorUI();
-        }
+        onConfirm: () => AppState.deleteBranch(active.id)
       });
     } else {
       AppState.deleteBranch(active.id);
-      GraphEngine.render();
-      Inspector.render();
-      if (window.updateBranchSelectorUI) window.updateBranchSelectorUI();
+    }
+  },
+
+  // Modal de comparación lado a lado entre Rama A (Base) y la hipótesis activa
+  openCompareModal() {
+    if (AppState.branches.length < 2) {
+      if (window.showToast) {
+        window.showToast('Crea al menos una hipótesis alternativa (Bifurcar) para comparar ramas.', 'info', 'top');
+      }
+      return;
+    }
+
+    const comp = AppState.getBranchComparison('branch-a');
+    const body = document.getElementById('modal-compare-body');
+    const subtitle = document.getElementById('modal-compare-subtitle');
+    if (!comp || !body) return;
+
+    if (subtitle) {
+      subtitle.innerText = `${comp.base.shortName} vs. ${comp.other.shortName} · Evaluado bajo estrés (${PipelineSimulator.formatInt(comp.evalLoad)} ev/s)`;
+    }
+
+    const esc = (s) => String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    const statusBadge = (st) => {
+      if (st === 'healthy') return '<span class="px-2 py-0.5 rounded badge-success font-mono font-bold text-xs">✓ Saludable</span>';
+      if (st === 'degraded') return '<span class="px-2 py-0.5 rounded badge-warn font-mono font-bold text-xs">▲ Degradado</span>';
+      return '<span class="px-2 py-0.5 rounded badge-error font-mono font-bold text-xs">✕ Cuello de botella</span>';
+    };
+
+    const diffRows = comp.rows.filter(r => r.unlocked || r.hasDiff);
+    const html = diffRows.map(r => {
+      const paramsHtml = r.changedParams.length > 0
+        ? `<ul class="space-y-1 text-xs">
+            ${r.changedParams.map(cp => `
+              <li class="flex flex-wrap items-center gap-1.5">
+                <span class="font-semibold theme-text-primary">${esc(cp.label)}:</span>
+                <span class="px-1.5 py-0.5 rounded surface-subtle theme-text-secondary line-through">${esc(cp.baseVal)}</span>
+                <span class="theme-text-muted">→</span>
+                <span class="px-1.5 py-0.5 rounded badge-brand font-semibold">${esc(cp.otherVal)}</span>
+              </li>
+            `).join('')}
+          </ul>`
+        : '<p class="text-xs theme-text-secondary">Sin cambios de parámetros en esta etapa.</p>';
+
+      return `
+        <article class="p-4 rounded-xl surface-card border theme-border space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-bold theme-text-primary">${esc(r.title)}</h3>
+            <span class="text-xs font-mono px-2 py-0.5 rounded ${r.hasDiff ? 'badge-brand' : 'surface-subtle theme-text-secondary'}">
+              ${r.hasDiff ? 'Con diferencias' : 'Idéntica'}
+            </span>
+          </div>
+
+          ${paramsHtml}
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-lg surface-subtle border theme-border space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="theme-text-primary">${esc(comp.base.shortName)}</strong>
+                ${statusBadge(r.metricsBase.status)}
+              </div>
+              <div class="grid grid-cols-2 gap-2 font-mono">
+                <div><span class="theme-text-secondary block">Latencia RT</span><strong class="theme-text-primary">${r.metricsBase.latencyMs} ms</strong></div>
+                <div><span class="theme-text-secondary block">HDFS (x${r.metricsBase.hdfsReplication})</span><strong class="theme-text-primary">${r.metricsBase.hdfsGbPerHour} GB/h</strong></div>
+              </div>
+              ${r.hasDiff ? `<pre class="code-viewer-mini p-2.5 rounded-lg overflow-x-auto text-xs font-mono">${esc(r.codeBase)}</pre>` : ''}
+            </div>
+
+            <div class="p-3 rounded-lg surface-subtle border border-brand-500/60 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="theme-text-primary">${esc(comp.other.shortName)}</strong>
+                ${statusBadge(r.metricsOther.status)}
+              </div>
+              <div class="grid grid-cols-2 gap-2 font-mono">
+                <div><span class="theme-text-secondary block">Latencia RT</span><strong class="theme-text-primary">${r.metricsOther.latencyMs} ms</strong></div>
+                <div><span class="theme-text-secondary block">HDFS (x${r.metricsOther.hdfsReplication})</span><strong class="theme-text-primary">${r.metricsOther.hdfsGbPerHour} GB/h</strong></div>
+              </div>
+              ${r.hasDiff ? `<pre class="code-viewer-mini p-2.5 rounded-lg overflow-x-auto text-xs font-mono">${esc(r.codeOther)}</pre>` : ''}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    body.innerHTML = html || '<p class="text-xs theme-text-secondary">Aún no hay etapas desbloqueadas para comparar.</p>';
+    if (window.openAccessibleModal) {
+      window.openAccessibleModal('modal-compare-branches');
+    }
+  },
+
+  closeCompareModal() {
+    if (window.closeAccessibleModal) {
+      window.closeAccessibleModal('modal-compare-branches');
     }
   }
 };
