@@ -105,15 +105,6 @@
         0/5
       </span>
 
-      <label for="select-active-branch-header" class="sr-only">Rama o hipótesis activa</label>
-      <select
-        id="select-active-branch-header"
-        class="theme-input rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[160px] cursor-pointer hidden sm:block"
-        title="Cambiar entre ramas / hipótesis"
-      >
-        <option value="branch-a">Rama A (Base)</option>
-      </select>
-
       <button
         id="btn-toggle-artifact-header"
         type="button"
@@ -195,6 +186,10 @@
         <span id="label-demo-typing">Tipeo demo: ON</span>
       </button>
 
+      <button id="btn-designer-reset" type="button" onclick="openConfirmResetPipelineModal()" class="btn-secondary px-2 py-1 text-xs" title="Reiniciar conversación y mapa a 0/5" aria-label="Reiniciar conversación y mapa">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+      </button>
+
       <a id="link-user-view" href="index.html" class="btn-brand px-2.5 py-1 text-xs" title="Abrir la vista limpia de estudiante (index.html)">
         <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
         <span>Abrir vista Usuario</span>
@@ -208,17 +203,17 @@
   <div class="flex-1 flex overflow-hidden relative">
 
     <main id="chat-workspace" class="flex-1 flex flex-col min-w-0 overflow-hidden" aria-label="Conversación Stepwise del pipeline">
-      <div class="px-5 py-2 surface-1 border-b theme-border flex items-center justify-between gap-2 flex-wrap shrink-0">
-        <div id="chat-step-strip"></div>
-        <div id="chat-branch-strip"></div>
-      </div>
+      <!-- Tira segmentada contextual de hipótesis (oculta mientras solo exista la rama base) -->
+      <div id="workspace-branch-bar" class="hidden workspace-branch-bar px-5 sm:px-8 py-2.5 border-b theme-border shrink-0 z-20" role="region" aria-label="Ramas e hipótesis alternativas"></div>
 
       <div id="chat-thread-scroll" class="flex-1 overflow-y-auto px-5 sm:px-8 py-6">
-        <div id="chat-thread" class="max-w-[820px] w-full mx-auto space-y-6 pb-4" role="log" aria-live="polite" aria-label="Hilo conversacional Stepwise"></div>
+        <div id="chat-thread" class="max-w-[820px] w-full mx-auto space-y-6 pb-6" role="region" aria-label="Secciones verticales de fase y conversación Stepwise"></div>
       </div>
 
       <footer id="chat-composer-footer" class="px-5 sm:px-8 py-3.5 shrink-0 z-20">
         <div class="max-w-[820px] w-full mx-auto space-y-2.5">
+          <div id="ephemeral-guard-banner" class="hidden" role="status" aria-live="polite"></div>
+          <div id="ephemeral-undo-banner" class="hidden" role="status" aria-live="polite"></div>
           <div id="chat-composer-suggestions"></div>
 
           <form id="form-chat-composer" class="space-y-1.5" novalidate>
@@ -235,7 +230,6 @@
                 <span class="hidden sm:inline">Enviar</span>
               </button>
             </div>
-            <p id="error-chat-composer" class="hidden text-xs badge-error px-2.5 py-1.5 rounded-lg font-medium" role="alert"></p>
           </form>
         </div>
       </footer>
@@ -286,6 +280,7 @@
         <div class="flex-1 overflow-y-auto p-4 space-y-4">
           <div id="artifact-complete-banner" class="hidden"></div>
           <div id="artifact-svg-host" class="rounded-2xl overflow-hidden shadow-sm"></div>
+          <div id="artifact-branch-delta" class="hidden"></div>
           <div id="artifact-live-metrics" class="space-y-2.5"></div>
         </div>
       </div>

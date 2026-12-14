@@ -392,6 +392,138 @@ body {
   border: 1px dashed var(--locked-border);
 }
 
+/* ==========================================================================
+   TIRA SEGMENTADA DE HIPÓTESIS (VARIOLITE CHI '17) + AVISOS EFÍMEROS
+   ========================================================================== */
+.workspace-branch-bar {
+  background-color: var(--surface-1);
+}
+
+.branch-seg-tab {
+  background-color: var(--btn-sec-bg);
+  color: var(--btn-sec-text);
+  border: 1.5px solid var(--btn-sec-border);
+  border-radius: 0.5rem;
+}
+.branch-seg-tab:hover {
+  background-color: var(--btn-sec-hover);
+}
+.branch-seg-tab.is-active {
+  background-color: #4338ca;
+  color: #ffffff;
+  border-color: #6366f1;
+}
+
+.ephemeral-banner {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.ephemeral-fading-out {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* ==========================================================================
+   SECCIONES VERTICALES DE FASE + LÍNEA GUÍA IZQUIERDA (GESTALT CONTINUITY)
+   ========================================================================== */
+.phase-rail-col,
+.phase-rail-spacer {
+  width: 34px;
+}
+
+.phase-rail-marker {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 2px solid var(--border-strong);
+  background-color: var(--surface-1);
+  color: var(--text-secondary);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.phase-rail-marker.state-verified {
+  background-color: var(--badge-success-bg);
+  color: var(--badge-success-text);
+  border-color: var(--badge-success-border);
+}
+.phase-rail-marker.state-stale {
+  background-color: var(--badge-warn-bg);
+  color: var(--badge-warn-text);
+  border-color: var(--badge-warn-border);
+}
+.phase-rail-marker.state-available {
+  background-color: var(--badge-brand-bg);
+  color: var(--badge-brand-text);
+  border-color: var(--badge-brand-border);
+  border-style: dashed;
+}
+.phase-rail-marker.state-pending {
+  background-color: var(--locked-bg);
+  color: var(--locked-text);
+  border-color: var(--locked-border);
+  border-style: dashed;
+}
+
+.phase-rail-line {
+  width: 2px;
+  min-height: 20px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background-color: var(--border-color);
+}
+.phase-rail-line.state-verified {
+  background-color: var(--badge-success-border);
+}
+.phase-rail-line.state-active {
+  background-color: #6366f1;
+}
+.phase-rail-line.state-stale {
+  background-color: var(--badge-warn-border);
+}
+
+.phase-parallel-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 800;
+  background-color: var(--surface-2);
+  color: var(--text-secondary);
+  border: 1.5px solid var(--border-color);
+}
+.phase-parallel-dot.is-ready {
+  background-color: var(--badge-brand-bg);
+  color: var(--badge-brand-text);
+  border-color: var(--badge-brand-border);
+}
+
+.phase-pending-card {
+  background-color: var(--surface-1);
+  border: 1.5px dashed var(--border-color);
+  color: var(--text-primary);
+}
+.phase-pending-card:hover {
+  border-color: var(--border-strong);
+  background-color: var(--surface-2);
+}
+.phase-pending-card.is-available {
+  border-style: solid;
+}
+.phase-pending-card.is-available:hover {
+  background-color: var(--surface-1);
+}
+
+.ai-stepwise-card.is-collapsed-phase {
+  opacity: 0.96;
+}
+.ai-stepwise-card.is-collapsed-phase:hover {
+  border-color: var(--border-strong);
+}
+
 /* Tarjeta enfocada */
 .ai-stepwise-card.is-focused-card {
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3), 0 10px 24px -14px rgba(0, 0, 0, 0.35);
@@ -577,8 +709,11 @@ body {
   .animate-attention-once,
   .input-error-active,
   .code-line-flash,
-  .artifact-node-pulse {
+  .artifact-node-pulse,
+  .ephemeral-banner,
+  .ephemeral-fading-out {
     animation: none !important;
+    transition: none !important;
   }
   .code-line-flash {
     background-color: var(--code-flash-bg);

@@ -83,17 +83,29 @@ const BranchManager = {
   },
 
   openBranchModal(stageId = null) {
+    if (AppState.branches.length >= AppState.MAX_ACTIVE_BRANCHES) {
+      AppState.showEphemeralNotice({
+        message: `Alcanzaste el límite de ${AppState.MAX_ACTIVE_BRANCHES} ramas activas; elimina una alternativa para explorar otra.`,
+        type: 'warning',
+        durationMs: 4000
+      });
+      return;
+    }
+
     const unlockedIds = AppState.unlockOrder || [];
+    const verifiedIds = unlockedIds.filter(id => AppState.isStageVerified(id));
     const targetId = (stageId && AppState.isStageUnlocked(stageId))
       ? stageId
       : (AppState.activeStageId && AppState.isStageUnlocked(AppState.activeStageId)
         ? AppState.activeStageId
-        : unlockedIds[unlockedIds.length - 1]);
+        : (verifiedIds[verifiedIds.length - 1] || unlockedIds[unlockedIds.length - 1]));
 
     if (!targetId) {
-      if (window.showToast) {
-        window.showToast('Primero crea al menos la Etapa 01 antes de bifurcar una hipótesis.', 'info', 'top');
-      }
+      AppState.showEphemeralNotice({
+        message: 'Completa y verifica al menos la Etapa 01 antes de bifurcar una hipótesis alternativa.',
+        type: 'info',
+        durationMs: 4000
+      });
       return;
     }
 
@@ -192,30 +204,20 @@ const BranchManager = {
     return false;
   },
 
-  confirmDeleteActiveBranch() {
-    const active = AppState.getActiveBranch();
-    if (!active) return;
-    if (active.id === 'branch-a' || AppState.branches.length <= 1) {
-      if (window.showToast) {
-        window.showToast('La Rama A (Base) no puede eliminarse. Cambia a una hipótesis alternativa para podarla o eliminarla.', 'warning', 'top');
-      }
+  confirmDeleteActiveBranch(branchId = null) {
+    const target = branchId ? AppState.branches.find(b => b.id === branchId) : AppState.getActiveBranch();
+    if (!target) return;
+    if (target.id === 'branch-a' || AppState.branches.length <= 1) {
+      AppState.showEphemeralNotice({
+        message: 'La Rama A · Base se conserva como referencia; selecciona una hipótesis alternativa para eliminarla.',
+        type: 'info',
+        durationMs: 4000
+      });
       return;
     }
 
-    if (window.openConfirmActionModal) {
-      window.openConfirmActionModal({
-        title: `Eliminar ${active.shortName}`,
-        description: `Se eliminará la hipótesis "${active.name}" y volverás a Rama A (Base). Podrás recuperarla con el botón Deshacer si cambias de opinión.`,
-        cancelLabel: 'Conservar rama',
-        acceptLabel: 'Sí, eliminar rama',
-        acceptClass: 'btn-danger',
-        badgeClass: 'badge-error',
-        iconName: 'trash-2',
-        onConfirm: () => AppState.deleteBranch(active.id)
-      });
-    } else {
-      AppState.deleteBranch(active.id);
-    }
+    // Eliminación fluida no destructiva: activa inmediatamente la notificación efímera de Deshacer (5 s)
+    AppState.deleteBranch(target.id);
   },
 
   // Modal de comparación lado a lado entre Rama A (Base) y la hipótesis activa

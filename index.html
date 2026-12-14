@@ -86,20 +86,11 @@
       </div>
     </div>
 
-    <!-- Derecha: Progreso + Ramas + Artefacto + Tema + Exportar -->
+    <!-- Derecha: Progreso + Artefacto + Tema + Exportar -->
     <div class="flex items-center gap-2 shrink-0">
       <span id="header-progress-pill" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg badge-brand shrink-0">
         0/5
       </span>
-
-      <label for="select-active-branch-header" class="sr-only">Rama o hipótesis activa</label>
-      <select
-        id="select-active-branch-header"
-        class="theme-input rounded-lg px-2.5 py-1 text-xs font-semibold max-w-[165px] cursor-pointer hidden sm:block"
-        title="Cambiar entre Rama Base e hipótesis"
-      >
-        <option value="branch-a">Rama A (Base)</option>
-      </select>
 
       <button
         id="btn-toggle-artifact-header"
@@ -111,7 +102,7 @@
         title="Mostrar u ocultar el panel lateral del Mapa del Pipeline"
       >
         <i data-lucide="layout-panel-right" class="w-3.5 h-3.5 text-brand-500"></i>
-        <span class="hidden md:inline">Mapa</span>
+        <span class="hidden md:inline">Artefacto</span>
         <span id="header-artifact-badge" class="font-mono text-xs px-1.5 py-0.5 rounded badge-brand">0/5</span>
       </button>
 
@@ -146,18 +137,15 @@
   <!-- ============================================================== -->
   <div class="flex-1 flex overflow-hidden relative">
 
-    <!-- REGIÓN A: HILO CONVERSACIONAL DE IA + COMPOSITOR INFERIOR ANCLADO -->
+    <!-- REGIÓN A: FLUJO VERTICAL DE FASES + COMPOSITOR INFERIOR ANCLADO -->
     <main id="chat-workspace" class="flex-1 flex flex-col min-w-0 overflow-hidden" aria-label="Conversación interactiva del pipeline de datos">
 
-      <!-- Franja compacta de etapas y ramas -->
-      <div class="px-5 py-2 surface-1 border-b theme-border flex items-center justify-between gap-2 flex-wrap shrink-0">
-        <div id="chat-step-strip"></div>
-        <div id="chat-branch-strip"></div>
-      </div>
+      <!-- Tira segmentada contextual de hipótesis (oculta mientras solo exista la rama base) -->
+      <div id="workspace-branch-bar" class="hidden workspace-branch-bar px-5 sm:px-8 py-2.5 border-b theme-border shrink-0 z-20" role="region" aria-label="Ramas e hipótesis alternativas"></div>
 
-      <!-- Hilo cronológico desplazable -->
+      <!-- Hilo vertical desplazable con las 5 secciones de fase -->
       <div id="chat-thread-scroll" class="flex-1 overflow-y-auto px-5 sm:px-8 py-6">
-        <div id="chat-thread" class="max-w-[820px] w-full mx-auto space-y-6 pb-4" role="log" aria-live="polite" aria-label="Hilo de mensajes y respuestas del asistente">
+        <div id="chat-thread" class="max-w-[820px] w-full mx-auto space-y-6 pb-6" role="region" aria-label="Recorrido por fases y conversación con el asistente">
           <!-- Renderizado dinámicamente por stepwise-workbench.js -->
         </div>
       </div>
@@ -165,6 +153,12 @@
       <!-- Compositor anclado en la parte inferior -->
       <footer id="chat-composer-footer" class="px-5 sm:px-8 py-3.5 shrink-0 z-20">
         <div class="max-w-[820px] w-full mx-auto space-y-2.5">
+          <!-- Aviso efímero de orientación / límite (auto-desaparece en 4 s o al actuar) -->
+          <div id="ephemeral-guard-banner" class="hidden" role="status" aria-live="polite"></div>
+
+          <!-- Notificación efímera de Deshacer al eliminar rama (5 s) -->
+          <div id="ephemeral-undo-banner" class="hidden" role="status" aria-live="polite"></div>
+
           <div id="chat-composer-suggestions"></div>
 
           <form id="form-chat-composer" class="space-y-1.5" novalidate>
@@ -181,7 +175,6 @@
                 <span class="hidden sm:inline">Enviar</span>
               </button>
             </div>
-            <p id="error-chat-composer" class="hidden text-xs badge-error px-2.5 py-1.5 rounded-lg font-medium" role="alert"></p>
           </form>
         </div>
       </footer>
@@ -239,6 +232,9 @@
 
           <!-- Lámina vectorial arquitectónica dinámica -->
           <div id="artifact-svg-host" class="rounded-2xl overflow-hidden shadow-sm"></div>
+
+          <!-- Resumen comparativo de rama activa vs. base (solo cuando hay ramas alternativas) -->
+          <div id="artifact-branch-delta" class="hidden"></div>
 
           <!-- Métricas en vivo y leyenda -->
           <div id="artifact-live-metrics" class="space-y-2.5"></div>

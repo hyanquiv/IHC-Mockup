@@ -353,6 +353,7 @@ const ArtifactRenderer = {
     const host = document.getElementById('artifact-svg-host');
     const statusPill = document.getElementById('artifact-status-pill');
     const branchPill = document.getElementById('artifact-branch-pill');
+    const branchDeltaHost = document.getElementById('artifact-branch-delta');
     const completeBanner = document.getElementById('artifact-complete-banner');
     const metricsHost = document.getElementById('artifact-live-metrics');
     const headerBadge = document.getElementById('header-artifact-badge');
@@ -361,6 +362,7 @@ const ArtifactRenderer = {
     const total = AppState.getTotalStages();
     const isComplete = verified >= total;
     const activeBranch = AppState.getActiveBranch();
+    const isAltBranch = Boolean(activeBranch && activeBranch.id !== 'branch-a' && AppState.branches.length >= 2);
 
     if (statusPill) {
       statusPill.innerText = isComplete ? '✓ Completado (5/5)' : `${verified}/${total} verificadas`;
@@ -373,6 +375,39 @@ const ArtifactRenderer = {
     }
     if (branchPill && activeBranch) {
       branchPill.innerText = activeBranch.shortName;
+      branchPill.className = isAltBranch
+        ? 'text-xs font-mono font-bold px-2 py-0.5 mt-0.5 rounded-md badge-brand inline-block truncate'
+        : 'text-xs font-mono theme-text-secondary block truncate';
+    }
+
+    if (branchDeltaHost) {
+      const impact = isAltBranch ? AppState.getBranchImpactSummary(activeBranch.id) : null;
+      if (isAltBranch && impact) {
+        const latCls = impact.latencyChanged
+          ? (impact.latencyImproved ? 'badge-success' : 'badge-error')
+          : 'surface-2 theme-text-secondary';
+        const hdfsCls = impact.hdfsChanged
+          ? (impact.hdfsImproved ? 'badge-success' : 'badge-warn')
+          : 'surface-2 theme-text-secondary';
+        branchDeltaHost.classList.remove('hidden');
+        branchDeltaHost.innerHTML = `
+          <div class="p-3 rounded-xl surface-1 border border-brand-500/60 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <strong class="theme-text-primary font-bold">Comparativa vs. Rama A · Base (${PipelineSimulator.formatInt(impact.evalLoad)} ev/s)</strong>
+              <button type="button" data-action="switch-branch" data-branch-id="branch-a" class="btn-secondary px-2 py-0.5 text-xs">
+                Ver Rama Base
+              </button>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap font-mono">
+              <span class="px-2 py-0.5 rounded-md font-bold ${latCls}">Latencia RT: ${impact.baseLatencyMs} ms → ${impact.otherLatencyMs} ms</span>
+              <span class="px-2 py-0.5 rounded-md font-bold ${hdfsCls}">HDFS: ${impact.baseHdfsGb} → ${impact.otherHdfsGb} GB/h</span>
+            </div>
+          </div>
+        `;
+      } else {
+        branchDeltaHost.classList.add('hidden');
+        branchDeltaHost.innerHTML = '';
+      }
     }
 
     if (host) {
@@ -394,12 +429,13 @@ const ArtifactRenderer = {
     let latestHdfsGb = 0;
     let anyBottleneck = false;
     let anyStale = false;
+    const liveUpstream = AppState.getUpstreamContext();
 
     unlockedStages.forEach(s => {
       if (s.staleUpstream) anyStale = true;
-      const ev = s.executionResult || PipelineSimulator.evaluateStage(s.id, s.params, AppState.globalLoadRate, s.customAssumptions, AppState.getUpstreamContext(s.id));
+      const ev = PipelineSimulator.evaluateStage(s.id, s.params, AppState.globalLoadRate, s.customAssumptions, liveUpstream);
       if (ev.latencyMs > maxLatency) maxLatency = ev.latencyMs;
-      if (ev.hdfsGbPerHour > latestHdfsGb) latestHdfsGb = ev.hdfsGbPerHour;
+      if (s.id === '03' || latestHdfsGb === 0) latestHdfsGb = ev.hdfsGbPerHour;
       if (ev.status === 'bottleneck') anyBottleneck = true;
     });
 

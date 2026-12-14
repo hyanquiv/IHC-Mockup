@@ -19,6 +19,8 @@ const AppState = {
   preferredParallelStageId: '03',
   activeStageId: null,
   refiningStageId: null,
+  askingStageId: null,
+  ephemeralNotice: null,
   flashSeq: 0,
 
   DEPENDENCY_DOWNSTREAM: {
@@ -65,7 +67,8 @@ const AppState = {
   // Estado por rama activa
   stages: {},
   unlockOrder: [],
-  chatTurns: [], // [{ id, type: 'stage'|'explain'|'guard'|'complete', stageId?, userText?, aiText?, ... }]
+  chatTurns: [], // [{ id, type: 'stage'|'complete', stageId?, userText? }]
+  generalQuestions: [], // Preguntas conceptuales antes de iniciar Etapa 01
   globalLoadRate: 5000,
   lastActionHtaPlan: 'Plan 1.1 · Descomponer problema inicial',
 
@@ -168,6 +171,7 @@ const AppState = {
       htaVerifications: JSON.parse(JSON.stringify(dsNode.htaVerifications || [])),
       params: CodeTemplates.getDefaultParams(stageId),
       customAssumptions: [],
+      nestedQuestions: [],
       manualCode: null,
       codeEditMode: false,
       unlocked: false,
@@ -192,9 +196,12 @@ const AppState = {
     this.preferredParallelStageId = '03';
     this.activeStageId = null;
     this.refiningStageId = null;
+    this.askingStageId = null;
+    this.ephemeralNotice = null;
     this.globalLoadRate = 5000;
     this.unlockOrder = [];
     this.chatTurns = [];
+    this.generalQuestions = [];
     this.lastActionHtaPlan = 'Plan 1.1 · Extraer requisitos e iniciar Etapa 01';
     this.lastRemovedBranchSnapshot = null;
     this._branchSeq = 1;
@@ -207,8 +214,8 @@ const AppState = {
     this.branches = [
       {
         id: 'branch-a',
-        name: 'Rama A (Base)',
-        shortName: 'Rama A (Base)',
+        name: 'Rama A · Base',
+        shortName: 'Rama A · Base',
         parentBranchId: null,
         forkedFromStageId: null,
         forkSummary: 'Arquitectura Lambda base (Kafka + HDFS + Tiempo Real + Batch)',
@@ -216,6 +223,7 @@ const AppState = {
         stages: this.stages,
         unlockOrder: this.unlockOrder,
         chatTurns: this.chatTurns,
+        generalQuestions: this.generalQuestions,
         activeStageId: this.activeStageId,
         globalLoadRate: this.globalLoadRate
       }
@@ -286,6 +294,9 @@ const AppState = {
     if (this.refiningStageId) {
       return `Plan 2.3.2 · Refinando intención de Etapa ${this.refiningStageId}`;
     }
+    if (this.askingStageId) {
+      return `Plan 2.1.3 · Consulta anidada en Etapa ${this.askingStageId}`;
+    }
     if (verified >= 5) {
       return 'Plan 1.4 · Pipeline 5/5 consolidado (listo para exportar)';
     }
@@ -326,37 +337,111 @@ const AppState = {
     if (this.isStageUnlocked(targetStageId)) return null;
 
     if (targetStageId === '02') {
-      if (!s['01'].unlocked) return 'Primero formula y verifica la Etapa 01 (Ingesta de eventos) antes de configurar el streaming en Apache Kafka (Etapa 02).';
-      if (!s['01'].verified) return 'Verifica y ejecuta primero el código de la Etapa 01 (Productores) para habilitar la Etapa 02 (Apache Kafka).';
+      if (!s['01'].unlocked) return 'Para configurar Apache Kafka (02), comienza primero por la Etapa 01 (Ingesta de eventos).';
+      if (!s['01'].verified) return 'Verifica primero el código de la Etapa 01 (Ingesta) para desbloquear Apache Kafka (02).';
     }
     if (targetStageId === '03' || targetStageId === '04') {
-      const name = targetStageId === '03' ? 'Almacenamiento Distribuido (HDFS)' : 'Procesamiento en Tiempo Real';
-      if (!s['01'].verified) return `No puedes crear la Etapa ${targetStageId} (${name}) sin completar antes la Etapa 01 (Ingesta) y la Etapa 02 (Kafka).`;
-      if (!s['02'].verified) return `Verifica primero la Etapa 02 (Apache Kafka) para desacoplar el flujo y desbloquear las rutas paralelas 03 (HDFS) y 04 (Tiempo Real).`;
+      const name = targetStageId === '03' ? 'HDFS' : 'Tiempo Real';
+      if (!s['01'].verified) return `Para abrir la Etapa ${targetStageId} (${name}), completa primero Ingesta (01) y Apache Kafka (02).`;
+      if (!s['02'].verified) return `Verifica primero Apache Kafka (02) para habilitar en paralelo HDFS (03) y Tiempo Real (04).`;
     }
     if (targetStageId === '05') {
       if (!s['02'].verified) {
-        return 'No es válido saltar directo desde Productores (01) hacia Análisis Batch (05). Primero desacopla el flujo en Kafka (02), almacena el histórico en HDFS (03) y verifica Tiempo Real (04).';
+        return 'Para abrir Análisis Batch (05), completa primero Apache Kafka (02), HDFS (03) y Tiempo Real (04).';
       }
       if (!s['03'].verified && !s['04'].verified) {
-        return 'La Etapa 05 (Spark Batch) requiere completar antes HDFS (03) y Tiempo Real (04). Puedes trabajar 03 y 04 en el orden que prefieras.';
+        return 'Para habilitar Análisis Batch (05), completa primero HDFS (03) y Tiempo Real (04) en cualquier orden.';
       }
       if (!s['03'].verified) {
-        return 'Spark Batch (05) lee directamente bloques Parquet desde HDFS. Crea y verifica primero la Etapa 03 (HDFS).';
+        return 'Spark Batch (05) lee datos desde HDFS; completa y verifica primero la Etapa 03 (HDFS).';
       }
       if (!s['04'].verified) {
-        return 'Completa y verifica la Etapa 04 (Tiempo Real) antes de habilitar la Etapa 05 (Spark Batch).';
+        return 'Completa y verifica la Etapa 04 (Tiempo Real) para habilitar Análisis Batch (05).';
       }
     }
-    return `Aún hay dependencias previas por verificar antes de abrir la Etapa ${targetStageId}.`;
+    return `Completa las etapas previas antes de abrir la Etapa ${targetStageId}.`;
   },
 
   // ============================================================================
-  // ENRUTADOR CONVERSACIONAL DEL COMPOSITOR INFERIOR
+  // AVISOS EFÍMEROS DE ORIENTACIÓN / LÍMITE (NUNCA SE QUEDAN FIJOS EN EL CHAT)
   // ============================================================================
+  showEphemeralNotice({ message, stageId = null, actionLabel = null, actionStageId = null, type = 'warning', durationMs = 4000 } = {}) {
+    const cleanMsg = this.cleanTextForUser(message || '');
+    if (!cleanMsg) return;
+    this.ephemeralNotice = {
+      id: `notice-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      message: cleanMsg,
+      stageId,
+      actionLabel,
+      actionStageId,
+      type,
+      durationMs
+    };
+    this.notify('ephemeral_notice_changed', this.ephemeralNotice);
+  },
+
+  dismissEphemeralNotice() {
+    if (!this.ephemeralNotice) return;
+    this.ephemeralNotice = null;
+    this.notify('ephemeral_notice_changed', null);
+  },
+
+  // ============================================================================
+  // ENRUTADOR CONVERSACIONAL DEL COMPOSITOR INFERIOR + ANIDADO POR FASE
+  // ============================================================================
+  resolveQuestionTargetStage(questionText = '', explicitStageId = null) {
+    if (explicitStageId && this.stages[explicitStageId] && this.stages[explicitStageId].unlocked) {
+      return explicitStageId;
+    }
+
+    const q = String(questionText || '');
+    const stageMatchers = [
+      { id: '01', re: /\b(etapa\s*0?1|fase\s*0?1|paso\s*0?1|avro|productor(?:es)?|ingesta|linger|device_id)\b/i },
+      { id: '02', re: /\b(etapa\s*0?2|fase\s*0?2|paso\s*0?2|kafka|partici[oó]n(?:es)?|t[oó]pico|topico|consumidor(?:es)?|broker)\b/i },
+      { id: '03', re: /\b(etapa\s*0?3|fase\s*0?3|paso\s*0?3|hdfs|parquet|orc|namenode|datanode|compactaci[oó]n|bloques?)\b/i },
+      { id: '04', re: /\b(etapa\s*0?4|fase\s*0?4|paso\s*0?4|tiempo\s*real|watermark|ventana|alerta|checkpoint|structured\s*streaming)\b/i },
+      { id: '05', re: /\b(etapa\s*0?5|fase\s*0?5|paso\s*0?5|batch|aqe|hist[oó]ric[oa]|reporte|\/data\/gold)\b/i }
+    ];
+
+    for (const m of stageMatchers) {
+      if (m.re.test(q) && this.stages[m.id] && this.stages[m.id].unlocked) {
+        return m.id;
+      }
+    }
+
+    if (this.askingStageId && this.stages[this.askingStageId] && this.stages[this.askingStageId].unlocked) {
+      return this.askingStageId;
+    }
+    if (this.activeStageId && this.stages[this.activeStageId] && this.stages[this.activeStageId].unlocked) {
+      return this.activeStageId;
+    }
+    const lastUnlocked = this.unlockOrder[this.unlockOrder.length - 1];
+    return (lastUnlocked && this.stages[lastUnlocked] && this.stages[lastUnlocked].unlocked) ? lastUnlocked : null;
+  },
+
+  startAskStage(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return;
+    this.refiningStageId = null;
+    this.askingStageId = stageId;
+    this.activeStageId = stageId;
+    st.collapsed = false;
+    this.dismissEphemeralNotice();
+    this.lastActionHtaPlan = `Plan 2.1.3 · Preguntando dentro de la Sección Etapa ${stageId}`;
+    this.notify('asking_mode_changed', { stageId });
+  },
+
+  cancelAskStage() {
+    if (!this.askingStageId) return;
+    this.askingStageId = null;
+    this.notify('asking_mode_changed', { stageId: null });
+  },
+
   handleUserChatSubmit(rawText, forcedStageId = null) {
     const text = (rawText || '').trim();
     if (!text) return { ok: false };
+
+    this.dismissEphemeralNotice();
 
     // 1. Si el compositor está en modo "Refinando Etapa XX"
     if (this.refiningStageId) {
@@ -365,9 +450,16 @@ const AppState = {
       return { ok: true, mode: 'refine', stageId: targetId };
     }
 
+    // 2. Si el compositor está enfocado en preguntar sobre una fase específica
+    if (this.askingStageId && !forcedStageId) {
+      const targetId = this.askingStageId;
+      this.postStageExplanationTurn(targetId, text);
+      return { ok: true, mode: 'explain', stageId: targetId };
+    }
+
     const low = text.toLowerCase();
 
-    // 2. Si es una pregunta conceptual (Solo Explicar conversacional sin alterar estado)
+    // 3. Si es una pregunta conceptual (se anida directamente dentro de su fase correspondiente)
     const isQuestion = !forcedStageId && (
       text.includes('?') ||
       low.startsWith('qué ') || low.startsWith('que ') ||
@@ -376,12 +468,12 @@ const AppState = {
       low.startsWith('explica') || low.startsWith('explícame')
     );
     if (isQuestion) {
-      const refStage = this.activeStageId || this.unlockOrder[this.unlockOrder.length - 1] || '01';
+      const refStage = this.resolveQuestionTargetStage(text);
       this.postStageExplanationTurn(refStage, text);
       return { ok: true, mode: 'explain', stageId: refStage };
     }
 
-    // 3. Detectar intento explícito de saltar dependencias (ej. pedir Batch / 05 estando en 01 o 02)
+    // 4. Detectar intento explícito de saltar dependencias (ej. pedir Batch / 05 estando en 01 o 02)
     const available = this.getNextAvailableStageIds();
     let requestedStageId = forcedStageId;
     if (!requestedStageId) {
@@ -405,10 +497,20 @@ const AppState = {
       }
     }
 
-    // Si intenta abrir una etapa bloqueada, responder pedagógicamente dentro del hilo del chat
+    // Si intenta abrir una etapa bloqueada, mostrar aviso EFÍMERO auto-desaparecible (nunca queda fijo en el chat)
     if (requestedStageId && !available.includes(requestedStageId) && !this.isStageUnlocked(requestedStageId)) {
       const reason = this.getBlockedDependencyMessage(requestedStageId);
-      this.postDependencyGuardTurn(requestedStageId, reason, text);
+      const nextId = available[0] || this.getPendingVerificationStageIds()[0] || null;
+      const nextSt = nextId ? this.stages[nextId] : null;
+      this.lastActionHtaPlan = 'Plan 1.3 · Coherencia de flujo (aviso efímero)';
+      this.showEphemeralNotice({
+        message: reason,
+        stageId: requestedStageId,
+        actionLabel: nextSt ? (this.isStageUnlocked(nextId) ? `Ir a Etapa ${nextId}` : `Seguir con Etapa ${nextId}`) : null,
+        actionStageId: nextId,
+        type: 'warning',
+        durationMs: 4000
+      });
       return { ok: false, blocked: true, stageId: requestedStageId, reason };
     }
 
@@ -417,14 +519,20 @@ const AppState = {
     if (available.length === 0 && pendingVal.length > 0) {
       const waitId = pendingVal[0];
       const waitSt = this.stages[waitId];
-      const msg = `Antes de crear una nueva etapa, pulsa «Verificar y Ejecutar» en la Etapa ${waitId} (${waitSt.railTitle}) para comprobar su código y métricas.`;
-      this.postDependencyGuardTurn(waitId, msg, text);
+      this.showEphemeralNotice({
+        message: `Verifica primero el código de la Etapa ${waitId} (${waitSt.railTitle}) para habilitar el siguiente paso.`,
+        stageId: waitId,
+        actionLabel: `Verificar Etapa ${waitId}`,
+        actionStageId: waitId,
+        type: 'info',
+        durationMs: 4000
+      });
       return { ok: false, waiting: true, stageId: waitId };
     }
 
-    // Si las 5 etapas ya están desbloqueadas, tratar el texto como duda/consulta sobre la etapa activa
+    // Si las 5 etapas ya están desbloqueadas, anidar consulta dentro de la fase correspondiente
     if (available.length === 0) {
-      const refStage = this.activeStageId || '05';
+      const refStage = this.resolveQuestionTargetStage(text) || '05';
       this.postStageExplanationTurn(refStage, text);
       return { ok: true, mode: 'explain', stageId: refStage };
     }
@@ -437,31 +545,23 @@ const AppState = {
     return this.unlockStageWithPrompt(targetId, text);
   },
 
-  postDependencyGuardTurn(targetStageId, reason, userText = null) {
-    this.lastActionHtaPlan = 'Plan 1.3 · Coherencia de flujo (salto inválido bloqueado)';
-    this.chatTurns.push({
-      id: `guard-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-      type: 'guard',
-      stageId: targetStageId,
-      userText: userText || `Intentar abrir Etapa ${targetStageId}`,
-      aiText: reason
-    });
-    this.syncActiveBranchState();
-    this.notify('chat_turn_added', { type: 'guard', stageId: targetStageId });
-  },
-
-  postStageExplanationTurn(stageId, customQuestion = null) {
-    const st = this.stages[stageId] || this.stages['01'];
+  postStageExplanationTurn(stageId = null, customQuestion = null) {
+    const resolvedId = this.resolveQuestionTargetStage(customQuestion, stageId);
+    const st = resolvedId ? this.stages[resolvedId] : this.stages['01'];
     const guide = st ? (st.studentGuide || {}) : {};
-    const q = (customQuestion || '').trim() || `Explícame cómo funciona la Etapa ${stageId} (${st.railTitle}) sin cambiar mi código.`;
+    const q = (customQuestion || '').trim() || `Explícame cómo funciona la Etapa ${st.id} (${st.railTitle}) sin cambiar mi código.`;
     const low = q.toLowerCase();
 
     let answer = '';
-    if (low.includes('partici') || low.includes('kafka')) {
+    if (low.includes('avro')) {
+      answer = 'Apache Avro serializa cada evento en formato binario compacto con esquema explícito: reduce ~43% el tamaño de red respecto a JSON y evita errores de campos faltantes aguas abajo.';
+    } else if (low.includes('linger') || low.includes('productor') || low.includes('ingesta')) {
+      answer = 'Usar múltiples productores concurrentes con clave de partición (device_id) y micro-lotes (linger.ms) mantiene el orden por origen y multiplica el rendimiento sin saturar la red.';
+    } else if (low.includes('partici') || low.includes('kafka')) {
       answer = 'Cada partición actúa como un carril paralelo en Kafka. Con 3 a 6 particiones varios consumidores procesan eventos a la vez sin lag; con 1 sola partición todo se encola en fila.';
     } else if (low.includes('grupo') || low.includes('consumidor')) {
       answer = 'Separar dos grupos independientes (grupo-tiempo-real y grupo-hdfs) permite que ambas rutas lean el 100% de los eventos a su propio ritmo sin competir ni perder mensajes.';
-    } else if (low.includes('watermark') || low.includes('tard')) {
+    } else if (low.includes('watermark') || low.includes('tard') || low.includes('ventana')) {
       answer = 'El watermark establece cuánto tiempo esperar mensajes que llegan tarde por red (ej. 10 s). Sin watermark, Spark acumula estado en RAM sin límite hasta saturarse.';
     } else if (low.includes('parquet') || low.includes('hdfs') || low.includes('replic') || low.includes('csv')) {
       answer = 'HDFS divide el histórico en bloques de 128 MB con 3 copias (dfs.replication=3). Guardar en formato columnar Parquet particionado por fecha reduce volumen y acelera Spark Batch.';
@@ -471,20 +571,35 @@ const AppState = {
       answer = this.cleanTextForUser(guide.what || st.summary);
     }
 
-    this.lastActionHtaPlan = `Plan 2.1.3 · Consulta conceptual sin alterar Etapa ${stageId}`;
-    this.chatTurns.push({
-      id: `exp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-      type: 'explain',
-      stageId: st.id,
-      stageTitle: st.shortTitle,
+    const qaItem = {
+      id: `qa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      stageId: resolvedId || null,
+      stageTitle: st ? st.shortTitle : 'Pipeline',
       userText: q,
       aiText: answer,
       analogy: guide.analogy || '',
       connRule: this.cleanTextForUser(guide.connRule || ''),
-      glossary: guide.glossary || []
-    });
-    this.syncActiveBranchState();
-    this.notify('chat_turn_added', { type: 'explain', stageId: st.id });
+      glossary: (guide.glossary || []).slice(0, 2)
+    };
+
+    this.askingStageId = null;
+    this.dismissEphemeralNotice();
+
+    if (resolvedId && this.stages[resolvedId] && this.stages[resolvedId].unlocked) {
+      const targetStage = this.stages[resolvedId];
+      if (!Array.isArray(targetStage.nestedQuestions)) targetStage.nestedQuestions = [];
+      targetStage.nestedQuestions.push(qaItem);
+      targetStage.collapsed = false;
+      this.activeStageId = resolvedId;
+      this.lastActionHtaPlan = `Plan 2.1.3 · Consulta anidada en Sección Etapa ${resolvedId} (sin alterar código)`;
+      this.syncActiveBranchState();
+      this.notify('stage_qa_added', { stageId: resolvedId, qaId: qaItem.id });
+    } else {
+      this.generalQuestions.push(qaItem);
+      this.lastActionHtaPlan = 'Plan 1.1 · Consulta conceptual inicial sobre la arquitectura';
+      this.syncActiveBranchState();
+      this.notify('general_qa_added', { qaId: qaItem.id });
+    }
   },
 
   attemptOpenStage(stageId) {
@@ -494,6 +609,7 @@ const AppState = {
     if (this.isStageUnlocked(stageId)) {
       st.collapsed = false;
       this.activeStageId = stageId;
+      this.dismissEphemeralNotice();
       this.syncActiveBranchState();
       this.notify('stage_focused', { stageId });
       return { ok: true };
@@ -504,12 +620,23 @@ const AppState = {
       if (stageId === '03' || stageId === '04') {
         this.preferredParallelStageId = stageId;
       }
+      this.dismissEphemeralNotice();
       this.notify('composer_updated', { preferredStageId: stageId });
       return { ok: true, focusComposer: true };
     }
 
     const reason = this.getBlockedDependencyMessage(stageId);
-    this.postDependencyGuardTurn(stageId, reason, `¿Puedo pasar directamente a la Etapa ${stageId} (${st.railTitle})?`);
+    const nextId = available[0] || this.getPendingVerificationStageIds()[0] || null;
+    const nextSt = nextId ? this.stages[nextId] : null;
+    this.lastActionHtaPlan = 'Plan 1.3 · Coherencia de flujo (orientación efímera)';
+    this.showEphemeralNotice({
+      message: reason,
+      stageId,
+      actionLabel: nextSt ? (this.isStageUnlocked(nextId) ? `Ir a Etapa ${nextId}` : `Seguir con Etapa ${nextId}`) : null,
+      actionStageId: nextId,
+      type: 'warning',
+      durationMs: 4000
+    });
     return { ok: false, reason };
   },
 
@@ -525,9 +652,24 @@ const AppState = {
 
     if (!targetId || !available.includes(targetId)) {
       const reason = this.getBlockedDependencyMessage(stageId || '05');
-      this.postDependencyGuardTurn(stageId || '05', reason, rawPrompt);
+      this.showEphemeralNotice({
+        message: reason,
+        stageId: stageId || '05',
+        type: 'warning',
+        durationMs: 4000
+      });
       return { ok: false, reason };
     }
+
+    this.dismissEphemeralNotice();
+
+    // Auto-contraer fases ya verificadas (y sin cambios pendientes) para dar protagonismo visual a la fase activa
+    CodeTemplates.STAGE_ORDER.forEach(id => {
+      const prev = this.stages[id];
+      if (prev && id !== targetId && prev.unlocked && prev.verified && !prev.staleUpstream) {
+        prev.collapsed = true;
+      }
+    });
 
     const st = this.stages[targetId];
     const cleanPrompt = (rawPrompt || '').trim() || st.defaultPrompt;
@@ -551,7 +693,6 @@ const AppState = {
       this.unlockOrder.push(targetId);
     }
 
-    // Añadir turno cronológico de Etapa en el hilo del chat
     if (!this.chatTurns.some(t => t.type === 'stage' && t.stageId === targetId)) {
       this.chatTurns.push({
         id: `turn-stage-${targetId}-${Date.now().toString(36)}`,
@@ -563,6 +704,7 @@ const AppState = {
 
     this.activeStageId = targetId;
     this.refiningStageId = null;
+    this.askingStageId = null;
     this.lastActionHtaPlan = `Plan 1.2 · Etapa ${targetId} (${st.railTitle}) generada — revisar asunciones y código`;
     this.syncActiveBranchState();
 
@@ -576,8 +718,11 @@ const AppState = {
   startRefineStage(stageId) {
     const st = this.stages[stageId];
     if (!st || !st.unlocked) return;
+    this.askingStageId = null;
     this.refiningStageId = stageId;
     this.activeStageId = stageId;
+    st.collapsed = false;
+    this.dismissEphemeralNotice();
     this.lastActionHtaPlan = `Plan 2.3.2 · Refinando intención de Etapa ${stageId} desde el chat`;
     this.notify('refine_mode_changed', { stageId });
   },
@@ -910,6 +1055,7 @@ const AppState = {
     const st = this.stages[stageId];
     if (!st || !st.unlocked) return null;
 
+    this.dismissEphemeralNotice();
     const upstream = this.getUpstreamContext();
     const result = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
     st.executionResult = result;
@@ -1015,6 +1161,9 @@ const AppState = {
     const st = this.stages[stageId];
     if (!st || !st.unlocked) return;
     st.collapsed = !st.collapsed;
+    if (!st.collapsed) {
+      this.activeStageId = stageId;
+    }
     this.syncActiveBranchState();
     this.notify('stage_ui_toggled', { stageId });
   },
@@ -1064,6 +1213,8 @@ const AppState = {
 
   verifyAllStagesNow() {
     this.refiningStageId = null;
+    this.askingStageId = null;
+    this.dismissEphemeralNotice();
     CodeTemplates.STAGE_ORDER.forEach(id => {
       const st = this.stages[id];
       st.unlocked = true;
@@ -1087,7 +1238,7 @@ const AppState = {
   },
 
   // ============================================================================
-  // MULTIRAMAS / HIPÓTESIS (MÁX. 5 RAMAS + COMPARACIÓN + ELIMINAR/DESHACER)
+  // MULTIRAMAS / HIPÓTESIS (MÁX. 5 RAMAS + ADOPTAR PRINCIPAL + ELIMINAR/DESHACER)
   // ============================================================================
   syncActiveBranchState() {
     const active = this.getActiveBranch();
@@ -1095,6 +1246,7 @@ const AppState = {
     active.stages = this.stages;
     active.unlockOrder = this.unlockOrder;
     active.chatTurns = this.chatTurns;
+    active.generalQuestions = this.generalQuestions;
     active.activeStageId = this.activeStageId;
     active.globalLoadRate = this.globalLoadRate;
   },
@@ -1108,12 +1260,15 @@ const AppState = {
     const target = this.branches.find(b => b.id === branchId);
     if (!target) return false;
 
+    this.dismissEphemeralNotice();
     this.activeBranchId = target.id;
     this.stages = target.stages;
     this.unlockOrder = target.unlockOrder;
     this.chatTurns = target.chatTurns || [];
+    this.generalQuestions = target.generalQuestions || [];
     this.activeStageId = target.activeStageId;
     this.refiningStageId = null;
+    this.askingStageId = null;
     this.globalLoadRate = target.globalLoadRate || 5000;
     this.lastActionHtaPlan = `Plan 3.2 · Visualizando ${target.shortName}`;
 
@@ -1124,14 +1279,20 @@ const AppState = {
   forkBranch({ stageId, title, summary, paramPatch = null, customAssumption = '' }) {
     this.syncActiveBranchState();
     if (this.branches.length >= this.MAX_ACTIVE_BRANCHES) {
-      if (window.showToast) window.showToast(`Límite de ${this.MAX_ACTIVE_BRANCHES} ramas alcanzado. Elimina una rama primero.`, 'warning');
+      this.showEphemeralNotice({
+        message: `Alcanzaste el límite de ${this.MAX_ACTIVE_BRANCHES} ramas activas; elimina una alternativa para explorar otra.`,
+        type: 'warning',
+        durationMs: 4000
+      });
       return null;
     }
 
+    this.dismissEphemeralNotice();
     const parent = this.getActiveBranch();
     const clonedStages = JSON.parse(JSON.stringify(this.stages));
     const clonedOrder = [...this.unlockOrder];
     const clonedTurns = JSON.parse(JSON.stringify(this.chatTurns));
+    const clonedGeneral = JSON.parse(JSON.stringify(this.generalQuestions || []));
     const targetId = stageId && clonedStages[stageId] && clonedStages[stageId].unlocked
       ? stageId
       : (this.activeStageId || clonedOrder[clonedOrder.length - 1] || '01');
@@ -1172,8 +1333,10 @@ const AppState = {
 
     const newBranch = {
       id: branchId,
+      letter,
+      title: cleanTitle,
       name: `Hipótesis ${letter} — ${cleanTitle}`,
-      shortName: `Hipótesis ${letter} (${cleanTitle.slice(0, 18)})`,
+      shortName: `Hipótesis ${letter} · Etapa ${targetId}`,
       parentBranchId: parent ? parent.id : 'branch-a',
       forkedFromStageId: targetId,
       forkSummary: cleanSummary,
@@ -1181,6 +1344,7 @@ const AppState = {
       stages: clonedStages,
       unlockOrder: clonedOrder,
       chatTurns: clonedTurns,
+      generalQuestions: clonedGeneral,
       activeStageId: targetId,
       globalLoadRate: this.globalLoadRate
     };
@@ -1190,8 +1354,10 @@ const AppState = {
     this.stages = newBranch.stages;
     this.unlockOrder = newBranch.unlockOrder;
     this.chatTurns = newBranch.chatTurns;
+    this.generalQuestions = newBranch.generalQuestions;
     this.activeStageId = targetId;
     this.refiningStageId = null;
+    this.askingStageId = null;
 
     const upstream = this.getUpstreamContext();
     const gen = CodeTemplates.generateStageCode(targetId, targetStage.params, targetStage.customAssumptions, upstream, changedKeys.length ? changedKeys : ['meta']);
@@ -1200,16 +1366,58 @@ const AppState = {
     targetStage.lastFlashToken = this.flashSeq;
     targetStage.executionResult = PipelineSimulator.evaluateStage(targetId, targetStage.params, targetStage.loadRate, targetStage.customAssumptions, upstream);
 
-    this.lastActionHtaPlan = `Plan 3.1 · Bifurcada ${newBranch.shortName} (Rama A Base intacta)`;
+    this.lastActionHtaPlan = `Plan 3.1 · Bifurcada ${newBranch.shortName} (Rama A · Base intacta)`;
     this.notify('branch_created', newBranch);
-    if (window.showToast) window.showToast(`Creada ${newBranch.shortName}. Rama A (Base) permanece intacta.`, 'success');
+    if (window.showToast) window.showToast(`Creada ${newBranch.shortName}. Rama A · Base permanece intacta.`, 'success');
     return newBranch;
+  },
+
+  adoptBranchAsPrimary(branchId = null) {
+    this.syncActiveBranchState();
+    const idToAdopt = branchId || this.activeBranchId;
+    if (!idToAdopt || idToAdopt === 'branch-a') return false;
+
+    const base = this.branches.find(b => b.id === 'branch-a');
+    const targetIdx = this.branches.findIndex(b => b.id === idToAdopt);
+    if (!base || targetIdx < 0) return false;
+
+    const winning = this.branches[targetIdx];
+    base.stages = JSON.parse(JSON.stringify(winning.stages));
+    base.unlockOrder = [...winning.unlockOrder];
+    base.chatTurns = JSON.parse(JSON.stringify(winning.chatTurns || []));
+    base.generalQuestions = JSON.parse(JSON.stringify(winning.generalQuestions || []));
+    base.activeStageId = winning.activeStageId;
+    base.globalLoadRate = winning.globalLoadRate || 5000;
+    base.forkSummary = `Adoptada desde ${winning.name}`;
+
+    this.branches.splice(targetIdx, 1);
+    this.lastRemovedBranchSnapshot = null;
+
+    this.activeBranchId = base.id;
+    this.stages = base.stages;
+    this.unlockOrder = base.unlockOrder;
+    this.chatTurns = base.chatTurns;
+    this.generalQuestions = base.generalQuestions;
+    this.activeStageId = base.activeStageId;
+    this.refiningStageId = null;
+    this.askingStageId = null;
+    this.globalLoadRate = base.globalLoadRate;
+    this.dismissEphemeralNotice();
+
+    this.lastActionHtaPlan = `Plan 3.2 → 3.3 · ${winning.shortName} adoptada como Rama A · Base`;
+    this.notify('branch_adopted', { adopted: winning, active: base });
+    if (window.showToast) window.showToast(`${winning.shortName} adoptada como Rama A · Base.`, 'success');
+    return true;
   },
 
   deleteBranch(branchId) {
     const idToRemove = branchId || this.activeBranchId;
     if (idToRemove === 'branch-a' || this.branches.length <= 1) {
-      if (window.showToast) window.showToast('La Rama A (Base) está protegida y no puede eliminarse.', 'warning');
+      this.showEphemeralNotice({
+        message: 'La Rama A · Base se conserva como referencia; selecciona una hipótesis alternativa para eliminarla.',
+        type: 'info',
+        durationMs: 4000
+      });
       return false;
     }
 
@@ -1228,13 +1436,14 @@ const AppState = {
     this.stages = fallback.stages;
     this.unlockOrder = fallback.unlockOrder;
     this.chatTurns = fallback.chatTurns || [];
+    this.generalQuestions = fallback.generalQuestions || [];
     this.activeStageId = fallback.activeStageId;
     this.refiningStageId = null;
+    this.askingStageId = null;
     this.globalLoadRate = fallback.globalLoadRate || 5000;
-    this.lastActionHtaPlan = 'Plan 3.3 · Hipótesis podada (Deshacer disponible)';
+    this.lastActionHtaPlan = 'Plan 3.3 · Hipótesis eliminada (Deshacer 5 s disponible)';
 
-    this.notify('branch_deleted', { removed, active: fallback });
-    if (window.showToast) window.showToast(`Rama "${removed.shortName}" eliminada. Puedes restaurarla con Deshacer.`, 'info');
+    this.notify('branch_deleted', { removed, active: fallback, undoDurationMs: 5000 });
     return true;
   },
 
@@ -1250,14 +1459,76 @@ const AppState = {
     this.stages = branch.stages;
     this.unlockOrder = branch.unlockOrder;
     this.chatTurns = branch.chatTurns || [];
+    this.generalQuestions = branch.generalQuestions || [];
     this.activeStageId = branch.activeStageId;
     this.refiningStageId = null;
+    this.askingStageId = null;
     this.globalLoadRate = branch.globalLoadRate || 5000;
     this.lastActionHtaPlan = `Plan 3.4 · Recuperada ${branch.shortName} mediante Deshacer`;
 
     this.notify('branch_restored', branch);
     if (window.showToast) window.showToast(`Rama "${branch.shortName}" restaurada intacta.`, 'success');
     return true;
+  },
+
+  getBranchImpactSummary(otherBranchId = null) {
+    this.syncActiveBranchState();
+    const base = this.branches.find(b => b.id === 'branch-a') || this.branches[0];
+    const targetId = otherBranchId || this.activeBranchId;
+    const other = this.branches.find(b => b.id === targetId);
+    if (!base || !other || base.id === other.id) return null;
+
+    const evalForBranch = (branch, loadRate) => {
+      const up = {
+        ingestFormat: branch.stages['01'].params.format,
+        ingestCompression: branch.stages['01'].params.compression,
+        topicName: branch.stages['02'].params.topicName,
+        partitions: branch.stages['02'].params.partitions,
+        fileFormat: branch.stages['03'].params.fileFormat,
+        hdfsCompression: branch.stages['03'].params.compression,
+        hdfsReplication: branch.stages['03'].params.hdfsReplication
+      };
+      let maxLat = 0;
+      let maxHdfs = 0;
+      let bottlenecks = 0;
+      const unlockedIds = CodeTemplates.STAGE_ORDER.filter(id => branch.stages[id] && branch.stages[id].unlocked);
+      unlockedIds.forEach(id => {
+        const st = branch.stages[id];
+        const ev = PipelineSimulator.evaluateStage(id, st.params, loadRate, st.customAssumptions, up);
+        if (ev.latencyMs > maxLat) maxLat = ev.latencyMs;
+        if (ev.hdfsGbPerHour > maxHdfs) maxHdfs = ev.hdfsGbPerHour;
+        if (ev.status === 'bottleneck') bottlenecks += 1;
+      });
+      return { maxLat, maxHdfs, bottlenecks };
+    };
+
+    let evalLoad = this.globalLoadRate || 5000;
+    let mBase = evalForBranch(base, evalLoad);
+    let mOther = evalForBranch(other, evalLoad);
+
+    // Si en carga normal las métricas coinciden, evaluar también bajo estrés 15k para exponer impacto real
+    if (mBase.maxLat === mOther.maxLat && mBase.maxHdfs === mOther.maxHdfs && evalLoad < 15000) {
+      evalLoad = 15000;
+      mBase = evalForBranch(base, evalLoad);
+      mOther = evalForBranch(other, evalLoad);
+    }
+
+    return {
+      baseName: base.shortName,
+      otherName: other.shortName,
+      forkedFromStageId: other.forkedFromStageId,
+      evalLoad,
+      baseLatencyMs: mBase.maxLat,
+      otherLatencyMs: mOther.maxLat,
+      baseHdfsGb: mBase.maxHdfs,
+      otherHdfsGb: mOther.maxHdfs,
+      baseBottlenecks: mBase.bottlenecks,
+      otherBottlenecks: mOther.bottlenecks,
+      latencyChanged: mBase.maxLat !== mOther.maxLat,
+      hdfsChanged: mBase.maxHdfs !== mOther.maxHdfs,
+      latencyImproved: mOther.maxLat < mBase.maxLat,
+      hdfsImproved: mOther.maxHdfs < mBase.maxHdfs
+    };
   },
 
   getBranchComparison(baseBranchId = 'branch-a', otherBranchId = null) {

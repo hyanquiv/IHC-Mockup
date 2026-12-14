@@ -29,15 +29,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (event === 'scenario_changed') {
       updateScenarioHeaderUI(payload);
       updateFreeModeButtonUI();
-      updateBranchSelectorUI();
       updateDeliverableButtonCTA();
       updateDesignerRequirementsBar();
       collapseArtifactPanel();
     } else if (event === 'mode_changed') {
       updateFreeModeButtonUI();
       if (payload && payload.isFreeMode) openArtifactPanel();
-    } else if (event === 'branch_changed' || event === 'branch_created' || event === 'branch_deleted' || event === 'branch_restored') {
-      updateBranchSelectorUI();
     } else if (event === 'theme_changed') {
       syncThemeToggleButton(payload);
     }
@@ -256,12 +253,9 @@ function bindDesignerDemoToggle() {
 }
 
 // ============================================================================
-// SELECTOR DE RAMAS Y EXPORTAR CTA
+// FORMULARIO DE RAMAS Y EXPORTAR CTA
 // ============================================================================
 function bindBranchControls() {
-  const sel = document.getElementById('select-active-branch-header');
-  if (sel) sel.addEventListener('change', (e) => AppState.setActiveBranch(e.target.value));
-
   const form = document.getElementById('form-create-branch');
   if (form) {
     form.addEventListener('submit', (e) => {
@@ -274,20 +268,6 @@ function bindBranchControls() {
     });
   }
 }
-
-function updateBranchSelectorUI() {
-  const sel = document.getElementById('select-active-branch-header');
-  if (!sel || !Array.isArray(AppState.branches)) return;
-  sel.innerHTML = '';
-  AppState.branches.forEach(b => {
-    const opt = document.createElement('option');
-    opt.value = b.id;
-    opt.innerText = b.shortName;
-    if (b.id === AppState.activeBranchId) opt.selected = true;
-    sel.appendChild(opt);
-  });
-}
-window.updateBranchSelectorUI = updateBranchSelectorUI;
 
 function updateDeliverableButtonCTA() {
   const btn = document.getElementById('btn-open-deliverable');
@@ -558,8 +538,8 @@ window.openHtaGuideModal = function() {
       title: 'Tarea 3: Exploración no destructiva con Multiramas (Plan 3.1 – Plan 3.4)',
       plan: 'Plan 3: Bifurcar (≤ 5 ramas) → Comparar código/métricas → Podar rama descartada → Deshacer.',
       items: [
-        { code: 'Plan 3.1–3.2', label: 'Bifurcar Hipótesis B y comparar mapa + código contra Rama A Base', zone: 'Bifurcar + Comparar + Artefacto' },
-        { code: 'Plan 3.3–3.4', label: 'Podar hipótesis manteniendo Rama A intacta con botón Deshacer', zone: 'Barra Contextual del Chat' }
+        { code: 'Plan 3.1–3.2', label: 'Bifurcar etapa (Fork It) + tira segmentada de hipótesis (Variolite) con deltas en vivo', zone: 'Tarjeta Etapa + Tira Hipótesis' },
+        { code: 'Plan 3.3–3.4', label: 'Adoptar como principal o Eliminar rama con notificación efímera Deshacer (5 s)', zone: 'Tira Hipótesis + Aviso Efímero' }
       ]
     }
   ];
@@ -677,6 +657,14 @@ function bindKeyboardShortcuts() {
       }
       if (AppState.refiningStageId) {
         AppState.cancelRefineStage();
+        return;
+      }
+      if (AppState.askingStageId) {
+        AppState.cancelAskStage();
+        return;
+      }
+      if (AppState.ephemeralNotice) {
+        AppState.dismissEphemeralNotice();
         return;
       }
       if (dismissTaskPopover()) return;
