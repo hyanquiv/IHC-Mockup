@@ -765,43 +765,133 @@ const AppState = {
     this.notify('refine_mode_changed', { stageId: null });
   },
 
+  buildIdealPromptForRefinement(stageId, expectationText, appliedPatch = {}) {
+    const st = this.stages[stageId];
+    const cleanExp = this.cleanTextForUser(expectationText || '').trim();
+    const p = { ...(st ? st.params : {}), ...(appliedPatch || {}) };
+
+    if (stageId === '01') {
+      const fmt = p.format === 'avro' ? 'Apache Avro con esquema validado' : 'JSON estructurado';
+      const comp = p.compression && p.compression !== 'none' ? ` y compresión ${p.compression.toUpperCase()}` : '';
+      const key = p.partitionKey && p.partitionKey !== 'none' ? ` con clave de reparto ${p.partitionKey}` : '';
+      const linger = p.lingerMs && p.lingerMs !== '0' ? ` y micro-lotes linger.ms=${p.lingerMs}` : '';
+      return `Configurar ${p.producers || 4} productores concurrentes emitiendo eventos en ${fmt}${comp}${key}${linger} para absorber picos sin saturar la ingesta (${cleanExp}).`;
+    }
+    if (stageId === '02') {
+      const grp = p.consumerGroups === '2_independent' ? '2 grupos independientes (Tiempo Real y HDFS)' : 'consumo coordinado';
+      return `Crear el tópico Apache Kafka con ${p.partitions || 6} particiones distribuidas, factor de replicación x${p.replication || 3}, retención de ${p.retentionHours || 24} h y ${grp} (${cleanExp}).`;
+    }
+    if (stageId === '03') {
+      const fmt = (p.fileFormat || 'parquet').toUpperCase();
+      return `Persistir el histórico en HDFS usando formato columnar ${fmt} con compresión ${p.compression || 'zstd'}, replicación x${p.hdfsReplication || 3}, bloques de ${p.blockSizeMb || 128} MB, particionado por fecha y compactación cada ${p.compactionTrigger || '5 minutes'} (${cleanExp}).`;
+    }
+    if (stageId === '04') {
+      const wm = p.watermark === 'none' ? 'control de estado' : `watermark de ${p.watermark}`;
+      const ckpt = p.checkpoint === 'enabled' ? ' y checkpoint distribuido en HDFS' : '';
+      return `Procesar el flujo en Spark Structured Streaming con ventanas de ${p.windowDuration || '5 seconds'}, ${wm}, ${p.shufflePartitions || 6} tareas de paralelismo (shuffle.partitions), modo ${p.outputMode || 'update'}${ckpt} (${cleanExp}).`;
+    }
+    if (stageId === '05') {
+      const aqe = p.aqeEnabled === 'true' ? 'AQE activado (spark.sql.adaptive.enabled=true)' : 'ejecución distribuida';
+      const prune = p.partitionPruning === 'date_range' ? 'podado por rango de fecha' : 'lectura de histórico';
+      return `Ejecutar análisis histórico en Spark Batch leyendo bloques HDFS con ${aqe}, ${prune} y salida consolidada en ${(p.outputFormat || 'parquet').toUpperCase()} (${cleanExp}).`;
+    }
+    return `Para ${st ? st.shortTitle : `Etapa ${stageId}`}, especificar claramente: ${cleanExp}.`;
+  },
+
   applyIntentRefinement(stageId, expectationText, idealPromptText = null, presetPatch = null) {
     const st = this.stages[stageId];
-    const cleanExp = (expectationText || '').trim();
+    const cleanExp = this.cleanTextForUser((expectationText || '').trim());
     if (!st || !st.unlocked || !cleanExp) return false;
 
-    const beforeText = st.originalIntentPrompt || st.intentPrompt;
-    const afterText = (idealPromptText || '').trim()
-      || `Para la ${st.shortTitle}, implementar específicamente: ${cleanExp}.`;
+    const beforeText = this.cleanTextForUser(st.originalIntentPrompt || st.intentPrompt);
+    const patch = presetPatch ? { ...presetPatch } : this.inferParamPatchFromIntent(stageId, cleanExp);
+
+    // Aplicar parámetros sin emitir render destructivo previo (para preservar el contenedor del prompt durante el golpe de yunque)
+    let impactedDownstream = [];
+    let expandedAdvanced = false;
+    const changedKeys = [];
+    const summaries = [];
+
+    if (patch && Object.keys(patch).length > 0) {
+      Object.entries(patch).forEach(([k, v]) => {
+        if (st.params[k] !== String(v)) {
+          st.params[k] = String(v);
+          changedKeys.push(k);
+          const schemaItem = (CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || []).find(item => item.key === k);
+          const optLabel = schemaItem
+            ? ((schemaItem.options.find(o => o.value === String(v)) || {}).label || v)
+            : v;
+          summaries.push(`${schemaItem ? schemaItem.label : k}: ${optLabel}`);
+        }
+      });
+    } else if (!st.customAssumptions.includes(cleanExp)) {
+      st.customAssumptions.push(cleanExp);
+      changedKeys.push('custom', `custom:${st.customAssumptions.length - 1}`);
+      summaries.push(`Parámetro añadido: "${cleanExp.slice(0, 44)}"`);
+    }
+
+    expandedAdvanced = this.hasAdvancedKey(stageId, changedKeys);
+    if (expandedAdvanced) {
+      st.showAdvancedAssumptions = true;
+    }
+
+    st.manualCode = null;
+    st.codeEditMode = false;
+    st.autoSyncNotice = null;
+    st.collapsed = false;
+
+    const upstream = this.getUpstreamContext();
+    const generated = CodeTemplates.generateStageCode(
+      stageId,
+      st.params,
+      st.customAssumptions,
+      upstream,
+      changedKeys.length > 0 ? changedKeys : Object.keys(st.params)
+    );
+    this.flashSeq += 1;
+    st.lastAffectedLines = generated.affectedLines;
+    st.lastFlashToken = this.flashSeq;
+    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
+
+    if (changedKeys.length > 0) {
+      const propResult = this.propagateUpstreamChange(stageId, changedKeys, summaries.join('; '));
+      impactedDownstream = propResult.touchedIds || [];
+    }
+
+    const afterText = this.cleanTextForUser(
+      (idealPromptText || '').trim() || this.buildIdealPromptForRefinement(stageId, cleanExp, patch)
+    );
 
     st.intentPrompt = afterText;
     st.refinedComparison = {
       before: beforeText,
       after: afterText,
       expectation: cleanExp,
-      tip: `Incluir "${cleanExp.slice(0, 68)}" desde el inicio evita configuraciones ambiguas y genera código óptimo.`
+      tip: `Incluir "${cleanExp.slice(0, 72)}" desde el primer requerimiento evita ambigüedades y genera código listo para escalar.`,
+      seq: (st.refinedComparison && st.refinedComparison.seq ? st.refinedComparison.seq : 0) + 1
     };
-    this.refiningStageId = null;
-    this.lastActionHtaPlan = `Plan 2.3.2 · Etapa ${stageId} refinada (Antes vs. Descripción ideal)`;
 
-    // Actualizar texto de turno si existe
+    this.refiningStageId = null;
+    this.activeStageId = stageId;
+    this.lastActionHtaPlan = `Plan 2.3.2 · Etapa ${stageId} refinada (Prompt inicial vs. Cómo debió formularse)`;
+
     const turn = this.chatTurns.find(t => t.type === 'stage' && t.stageId === stageId);
     if (turn) {
       turn.refinedNote = cleanExp;
     }
 
-    const patch = presetPatch ? { ...presetPatch } : this.inferParamPatchFromIntent(stageId, cleanExp);
-    if (patch && Object.keys(patch).length > 0) {
-      this.applyStageAssumptionPatch(stageId, patch);
-    } else {
-      this.addCustomAssumption(stageId, cleanExp);
-    }
-
     if (window.showToast) {
-      window.showToast(`Etapa ${stageId} refinada. Revisa la comparativa Antes vs. Ideal.`, 'success');
+      window.showToast(`Etapa ${stageId} forjada. Revisa cómo debió formularse el prompt ideal.`, 'success');
     }
     this.syncActiveBranchState();
-    this.notify('intent_refined', { stageId });
+    this.notify('intent_refined', {
+      stageId,
+      beforeText,
+      afterText,
+      affectedLines: st.lastAffectedLines,
+      impactedDownstream,
+      expandedAdvanced
+    });
     return true;
   },
 

@@ -42,7 +42,6 @@ const StepwiseWorkbench = {
         event === 'stage_unlocked' ||
         event === 'stage_verified' ||
         event === 'stage_reset' ||
-        event === 'intent_refined' ||
         event === 'branch_changed' ||
         event === 'branch_created' ||
         event === 'branch_adopted' ||
@@ -78,13 +77,10 @@ const StepwiseWorkbench = {
 
         if (event === 'stage_unlocked' && payload && payload.stageId) {
           this.scrollToElement(`phase-section-${payload.stageId}`);
-        } else if (event === 'intent_refined' && payload && payload.stageId) {
-          this.scrollToElement(`phase-section-${payload.stageId}`);
-          const st = AppState.stages[payload.stageId];
-          if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
-            this.flashCodeLines(payload.stageId, st.lastAffectedLines);
-          }
         } else if ((event === 'stage_verified' || event === 'stage_reset') && payload && payload.stageId) {
+          if (event === 'stage_reset') {
+            clearTimeout(this._flashTimers[`forge-rewrite-${payload.stageId}`]);
+          }
           const st = AppState.stages[payload.stageId];
           if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
             this.flashCodeLines(payload.stageId, st.lastAffectedLines);
@@ -96,6 +92,8 @@ const StepwiseWorkbench = {
             this.flashCodeLines(payload.forkedFromStageId, st.lastAffectedLines);
           }
         }
+      } else if (event === 'intent_refined' && payload && payload.stageId) {
+        this.handleIntentRefinedVisualSequence(payload);
       } else if (event === 'stage_qa_added' && payload) {
         this.renderHeaderSync();
         this.renderChatThread();
@@ -645,13 +643,164 @@ const StepwiseWorkbench = {
 
   buildUnlockedPhaseContentHtml(stageId) {
     const st = AppState.stages[stageId];
-    const promptTurn = (AppState.chatTurns || []).find(t => t.type === 'stage' && t.stageId === stageId);
-    const userPromptText = (promptTurn && promptTurn.userText) || st.originalIntentPrompt;
 
     return `
-      ${!st.collapsed ? this.buildUserBubbleHtml(userPromptText) : ''}
+      ${!st.collapsed ? this.buildStagePromptBlockHtml(stageId) : ''}
       ${this.buildStageCardHtml(stageId)}
     `;
+  },
+
+  buildStagePromptBlockHtml(stageId) {
+    const st = AppState.stages[stageId];
+    const promptTurn = (AppState.chatTurns || []).find(t => t.type === 'stage' && t.stageId === stageId);
+    const originalText = (st && st.originalIntentPrompt) || (promptTurn && promptTurn.userText) || '';
+
+    return `
+      <div id="stage-prompt-block-${stageId}" data-stage-prompt-block="${stageId}" class="stage-prompt-block">
+        <div data-prompt-inner="${stageId}">
+          ${st && st.refinedComparison
+            ? this.buildForgedPromptInnerHtml(stageId, st.refinedComparison)
+            : this.buildUserBubbleHtml(originalText)}
+        </div>
+      </div>
+    `;
+  },
+
+  buildForgedPromptInnerHtml(stageId, comparison, initialIdealText = null) {
+    const pal = AppState.getStagePalette(stageId);
+    const idealDisplay = initialIdealText !== null ? initialIdealText : comparison.after;
+
+    return `
+      <div
+        class="forged-prompt-card rounded-2xl p-3.5 shadow-sm space-y-2.5"
+        style="border-left: 4px solid ${pal.accent};"
+        data-comparison-card="${stageId}"
+        data-forged-prompt="${stageId}"
+      >
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-extrabold theme-text-primary inline-flex items-center gap-1.5">
+            <i data-lucide="hammer" class="w-3.5 h-3.5 text-emerald-500"></i>
+            <span>Reescritura del requerimiento · Etapa ${stageId}</span>
+          </span>
+          <span class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-success">Prompt forjado</span>
+        </div>
+
+        <div class="space-y-2">
+          <div class="forged-prompt-before p-2.5 rounded-xl space-y-1">
+            <span class="text-xs font-bold theme-text-secondary block">Prompt inicial</span>
+            <p class="text-xs theme-text-secondary line-through leading-relaxed">"${this.esc(comparison.before)}"</p>
+          </div>
+
+          <div class="forged-prompt-after p-3 rounded-xl space-y-1">
+            <span class="text-xs font-bold theme-text-primary flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
+              <span>Cómo debió formularse (Prompt ideal)</span>
+            </span>
+            <p id="forged-ideal-text-${stageId}" class="text-xs theme-text-primary font-medium leading-relaxed" data-ideal-full="${this.esc(comparison.after)}">"${this.esc(idealDisplay)}"</p>
+          </div>
+        </div>
+
+        ${comparison.tip ? `<p class="text-xs theme-text-secondary leading-snug"><strong class="theme-text-primary">Por qué mejora:</strong> ${this.esc(comparison.tip)}</p>` : ''}
+      </div>
+    `;
+  },
+
+  handleIntentRefinedVisualSequence({ stageId, affectedLines, impactedDownstream, expandedAdvanced }) {
+    const st = AppState.stages[stageId];
+    if (!st) return;
+
+    const pal = AppState.getStagePalette(stageId);
+
+    // 1. Asegurar que la sección esté desplegada en el DOM para localizar el bloque del prompt inicial
+    let promptBlock = document.getElementById(`stage-prompt-block-${stageId}`);
+    if (!promptBlock) {
+      this.rerenderSinglePhaseSection(stageId);
+      promptBlock = document.getElementById(`stage-prompt-block-${stageId}`);
+    }
+
+    // 2. Sincronizar de inmediato compositor, cabecera, asunciones, código reactivo (+ flash 450 ms) y Artefacto SVG
+    this.resetGuidedTypingCursor(true);
+    this.renderHeaderSync();
+    this.renderComposerContextBar();
+    this.syncChatInputState();
+    this.renderWorkspaceBranchBar();
+
+    const card = document.getElementById(`stage-card-${stageId}`);
+    if (card) {
+      const assumpSec = card.querySelector(`[aria-labelledby="assump-head-${stageId}"]`);
+      if (assumpSec) assumpSec.innerHTML = this.buildAssumptionsSectionInnerHtml(st);
+      const codeBox = document.getElementById(`code-box-${stageId}`);
+      if (codeBox) {
+        codeBox.innerHTML = this.buildCodeLinesHtml(stageId);
+        this.flashCodeLines(stageId, affectedLines);
+      }
+      this.patchCardExecutionOutput(stageId);
+    }
+
+    if (Array.isArray(impactedDownstream) && impactedDownstream.length > 0) {
+      impactedDownstream.forEach(depId => this.rerenderSinglePhaseSection(depId));
+    }
+
+    if (window.ArtifactRenderer) ArtifactRenderer.render(stageId);
+    if (window.lucide) lucide.createIcons();
+
+    if (!promptBlock) return;
+
+    // 3. Desplazar suavemente hacia el prompt inicial de esa etapa
+    this.scrollToElement(`stage-prompt-block-${stageId}`);
+
+    // 4. Superponer animación de Yunque + Martillo (480 ms, limpieza automática ~520 ms)
+    if (window.triggerAnvilForgeEffect) {
+      window.triggerAnvilForgeEffect(promptBlock, pal.accent);
+    }
+
+    // 5. Justo tras el impacto (~240 ms), transformar el bloque del prompt y revelar suavemente el Prompt ideal (~320 ms)
+    const prefersReduced = Boolean(
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+    const impactDelayMs = prefersReduced ? 0 : 240;
+
+    clearTimeout(this._flashTimers[`forge-rewrite-${stageId}`]);
+    this._flashTimers[`forge-rewrite-${stageId}`] = setTimeout(() => {
+      const liveBlock = document.getElementById(`stage-prompt-block-${stageId}`);
+      const liveStage = AppState.stages[stageId];
+      if (!liveBlock || !liveStage || !liveStage.refinedComparison) return;
+
+      const inner = liveBlock.querySelector(`[data-prompt-inner="${stageId}"]`);
+      if (!inner) return;
+
+      const fullIdeal = liveStage.refinedComparison.after;
+      inner.innerHTML = this.buildForgedPromptInnerHtml(
+        stageId,
+        liveStage.refinedComparison,
+        prefersReduced ? fullIdeal : ''
+      );
+      if (window.lucide) lucide.createIcons();
+
+      if (!prefersReduced) {
+        const textEl = document.getElementById(`forged-ideal-text-${stageId}`);
+        this.animateIdealPromptReveal(textEl, fullIdeal, 320);
+      }
+    }, impactDelayMs);
+  },
+
+  animateIdealPromptReveal(textEl, fullText, durationMs = 320) {
+    if (!textEl) return;
+    const str = String(fullText || '');
+    const start = performance.now();
+
+    const step = (now) => {
+      if (!textEl.isConnected) return;
+      const progress = Math.min(1, (now - start) / durationMs);
+      const chars = Math.max(1, Math.ceil(str.length * progress));
+      textEl.textContent = `"${str.slice(0, chars)}"`;
+      if (progress < 1) {
+        requestAnimationFrame(step);
+      } else {
+        textEl.textContent = `"${str}"`;
+      }
+    };
+    requestAnimationFrame(step);
   },
 
   buildUserBubbleHtml(text, label = 'Tú') {
@@ -839,29 +988,6 @@ const StepwiseWorkbench = {
       `;
     }
 
-    const comparisonHtml = st.refinedComparison ? `
-      <div class="p-3.5 rounded-xl surface-2 border border-emerald-500/50 space-y-2 animate-attention-once" data-comparison-card="${stageId}">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-xs font-bold theme-text-primary inline-flex items-center gap-1.5">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500"></i>
-            <span>Comparativa: Antes vs. Descripción ideal</span>
-          </span>
-          <span class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-success">Prompt refinado</span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <div class="p-2.5 rounded-lg surface-1 space-y-1">
-            <span class="font-bold theme-text-secondary block">Antes (inicial):</span>
-            <p class="theme-text-secondary line-through leading-relaxed">"${this.esc(st.refinedComparison.before)}"</p>
-          </div>
-          <div class="p-2.5 rounded-lg surface-1 border border-emerald-500/50 space-y-1">
-            <span class="font-bold theme-text-primary block">Descripción ideal:</span>
-            <p class="theme-text-primary font-medium leading-relaxed">"${this.esc(st.refinedComparison.after)}"</p>
-          </div>
-        </div>
-        <p class="text-xs theme-text-secondary leading-snug"><strong class="theme-text-primary">Por qué mejora:</strong> ${this.esc(st.refinedComparison.tip)}</p>
-      </div>
-    ` : '';
-
     return `
       <article
         id="stage-card-${stageId}"
@@ -906,8 +1032,6 @@ const StepwiseWorkbench = {
               <span class="px-2.5 py-0.5 rounded-md badge-brand font-mono">${this.esc(st.rubricBadge)}</span>
             </div>
           ` : ''}
-
-          ${comparisonHtml}
         </header>
 
         ${staleBannerHtml}

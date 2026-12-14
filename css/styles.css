@@ -91,6 +91,14 @@ body.theme-dark {
   --locked-bg: #111827;
   --locked-text: #cbd5e1;
   --locked-border: #374151;
+
+  /* Micro-animación Yunque + Martillo (contraste alto Dark) */
+  --anvil-fill: #e2e8f0;
+  --anvil-stroke: #0f172a;
+  --hammer-head: #f1f5f9;
+  --hammer-handle: #f59e0b;
+  --forge-crest-bg: rgba(15, 23, 38, 0.95);
+  --forge-crest-border: #818cf8;
 }
 
 body.theme-light {
@@ -179,6 +187,14 @@ body.theme-light {
   --locked-bg: #e2e8f0;
   --locked-text: #334155;
   --locked-border: #94a3b8;
+
+  /* Micro-animación Yunque + Martillo (contraste alto Light) */
+  --anvil-fill: #1e293b;
+  --anvil-stroke: #ffffff;
+  --hammer-head: #334155;
+  --hammer-handle: #b45309;
+  --forge-crest-bg: rgba(255, 255, 255, 0.96);
+  --forge-crest-border: #4f46e5;
 }
 
 body {
@@ -722,13 +738,117 @@ body {
   animation: errorShakeOnce 0.32s ease-in-out 1;
 }
 
+/* ==========================================================================
+   MICRO-ANIMACIÓN YUNQUE + MARTILLO (480 MS, 1 EJECUCIÓN) + PROMPT FORJADO
+   ========================================================================== */
+.stage-prompt-block {
+  position: relative;
+}
+
+.anvil-forge-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 30;
+  overflow: visible;
+}
+
+.anvil-forge-crest {
+  width: 96px;
+  height: 76px;
+  border-radius: 16px;
+  background-color: var(--forge-crest-bg);
+  border: 1.5px solid var(--forge-crest-border);
+  box-shadow: 0 16px 34px -10px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: forgeCrestLifecycle 0.48s ease-out 1 forwards;
+}
+
+@keyframes forgeCrestLifecycle {
+  0% { opacity: 0; transform: scale(0.88); }
+  14% { opacity: 1; transform: scale(1); }
+  84% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.95); }
+}
+
+.forge-hammer-group {
+  transform-box: view-box;
+  transform-origin: 72px 44px;
+  animation: forgeHammerStrike 0.48s cubic-bezier(0.22, 0.85, 0.36, 1) 1 forwards;
+}
+
+@keyframes forgeHammerStrike {
+  0% { transform: rotate(-38deg); }
+  46% { transform: rotate(10deg); }
+  68% { transform: rotate(-16deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.forge-anvil-group {
+  transform-box: view-box;
+  transform-origin: 48px 62px;
+  animation: forgeAnvilImpact 0.48s ease-out 1 forwards;
+}
+
+@keyframes forgeAnvilImpact {
+  0%, 42% { transform: scale(1, 1); }
+  50% { transform: scale(1.06, 0.92); }
+  70% { transform: scale(0.99, 1.02); }
+  100% { transform: scale(1, 1); }
+}
+
+.forge-spark {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: forgeSparkBurst 0.48s ease-out 1 forwards;
+}
+
+@keyframes forgeSparkBurst {
+  0%, 42% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  54% { opacity: 1; transform: translate(calc(var(--sx) * 0.55), calc(var(--sy) * 0.55)) scale(1.1); }
+  100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(0.2); }
+}
+
+.forge-reduced-highlight {
+  box-shadow: 0 0 0 2.5px var(--forge-crest-border) !important;
+  border-color: var(--forge-crest-border) !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.forged-prompt-card {
+  background-color: var(--surface-1);
+  border: 1.5px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.forged-prompt-before {
+  background-color: var(--surface-2);
+  color: var(--text-secondary);
+}
+
+.forged-prompt-after {
+  background-color: var(--surface-1);
+  color: var(--text-primary);
+  border: 1px solid var(--badge-success-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-attention-once,
   .input-error-active,
   .code-line-flash,
   .artifact-node-pulse,
   .ephemeral-banner,
-  .ephemeral-fading-out {
+  .ephemeral-fading-out,
+  .anvil-forge-crest,
+  .forge-hammer-group,
+  .forge-anvil-group,
+  .forge-spark {
     animation: none !important;
     transition: none !important;
   }

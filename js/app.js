@@ -633,6 +633,68 @@ function showToast(msg, type = 'info') {
 window.showToast = showToast;
 
 // ============================================================================
+// MICRO-ANIMACIÓN TEMÁTICA: YUNQUE + MARTILLO SOBRE EL PROMPT INICIAL (480 MS)
+// ============================================================================
+window.triggerAnvilForgeEffect = function(promptContainerEl, accentColor = '#6366f1') {
+  if (!promptContainerEl || !(promptContainerEl instanceof Element)) return;
+
+  // Limpiar cualquier instancia previa sobre el mismo contenedor
+  promptContainerEl.querySelectorAll('[data-anvil-forge-overlay="true"]').forEach(el => el.remove());
+
+  const prefersReduced = Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+
+  if (prefersReduced) {
+    const targetCard = promptContainerEl.querySelector('.user-bubble, .forged-prompt-card') || promptContainerEl;
+    targetCard.classList.add('forge-reduced-highlight');
+    setTimeout(() => targetCard.classList.remove('forge-reduced-highlight'), 300);
+    return;
+  }
+
+  const safeColor = String(accentColor || '#6366f1').replace(/[^#a-zA-Z0-9(),.\s%-]/g, '') || '#6366f1';
+
+  const overlay = document.createElement('div');
+  overlay.className = 'anvil-forge-overlay';
+  overlay.setAttribute('data-anvil-forge-overlay', 'true');
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.innerHTML = `
+    <div class="anvil-forge-crest" style="border-color: ${safeColor};">
+      <svg width="86" height="68" viewBox="0 0 96 76" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Chispas en el color de acento de la etapa al momento del impacto -->
+        <g class="forge-sparks">
+          <circle class="forge-spark" cx="44" cy="39" r="2.8" fill="${safeColor}" style="--sx: -19px; --sy: -15px;"/>
+          <circle class="forge-spark" cx="48" cy="37" r="2.3" fill="${safeColor}" style="--sx: -6px; --sy: -22px;"/>
+          <circle class="forge-spark" cx="52" cy="38" r="2.8" fill="${safeColor}" style="--sx: 15px; --sy: -17px;"/>
+          <path class="forge-spark" d="M40 42 L35 37" stroke="${safeColor}" stroke-width="2.2" stroke-linecap="round" style="--sx: -14px; --sy: -8px;"/>
+        </g>
+
+        <!-- Martillo articulado (-38deg -> 10deg -> -16deg -> 0deg) -->
+        <g class="forge-hammer-group">
+          <rect x="44" y="25" width="32" height="5.5" rx="2.7" transform="rotate(24 44 25)" fill="var(--hammer-handle)" stroke="var(--anvil-stroke)" stroke-width="1"/>
+          <path d="M35 16 L51 23 L46 34 L30 27 Z" fill="var(--hammer-head)" stroke="var(--anvil-stroke)" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M51 23 L55 26 L51 33 L46 34 Z" fill="${safeColor}" stroke="var(--anvil-stroke)" stroke-width="1.2" stroke-linejoin="round"/>
+        </g>
+
+        <!-- Yunque sólido en la base -->
+        <g class="forge-anvil-group">
+          <path d="M16 44 C10 44 10 49 18 52 L28 53 L28 58 L20 64 L72 64 L64 58 L64 52 L75 50 L79 44 Z" fill="var(--anvil-fill)" stroke="var(--anvil-stroke)" stroke-width="1.8" stroke-linejoin="round"/>
+          <line x1="25" y1="47.5" x2="71" y2="47.5" stroke="${safeColor}" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+        </g>
+      </svg>
+    </div>
+  `;
+
+  promptContainerEl.appendChild(overlay);
+
+  setTimeout(() => {
+    if (overlay && overlay.parentNode) {
+      overlay.remove();
+    }
+  }, 520);
+};
+
+// ============================================================================
 // ATAJOS DE TECLADO (ESC, FOCUS TRAP TAB, ALT+T)
 // ============================================================================
 function bindKeyboardShortcuts() {
