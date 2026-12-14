@@ -11,10 +11,51 @@ const StepwiseWorkbench = {
   demoTypingCursor: 0,
   demoTypingTargetStageId: null,
   _flashTimers: {},
+  _seqTimers: [],
+  _seqToken: 0,
+  _buildingStage: null,
+  _refiningAnimStageId: null,
+  _pendingArtifactStages: new Set(),
   _noticeFadeTimer: null,
   _noticeClearTimer: null,
   _undoFadeTimer: null,
   _undoClearTimer: null,
+
+  prefersReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  },
+
+  isStagePendingArtifactReveal(stageId) {
+    return this._pendingArtifactStages.has(stageId);
+  },
+
+  scheduleSeq(delayMs, fn) {
+    const token = this._seqToken;
+    const id = setTimeout(() => {
+      this._seqTimers = this._seqTimers.filter(t => t !== id);
+      if (token !== this._seqToken) return;
+      fn();
+    }, delayMs);
+    this._seqTimers.push(id);
+    return id;
+  },
+
+  cancelAllSequences({ flushPending = true } = {}) {
+    this._seqToken += 1;
+    this._seqTimers.forEach(id => clearTimeout(id));
+    this._seqTimers = [];
+    Object.keys(this._flashTimers).forEach(k => {
+      if (k.startsWith('forge-rewrite-') || k.startsWith('assump-flash-')) {
+        clearTimeout(this._flashTimers[k]);
+        delete this._flashTimers[k];
+      }
+    });
+    if (flushPending) {
+      this._buildingStage = null;
+      this._refiningAnimStageId = null;
+      this._pendingArtifactStages.clear();
+    }
+  },
 
   init() {
     this.bindGlobalDelegation();
@@ -37,9 +78,14 @@ const StepwiseWorkbench = {
 
   subscribeToState() {
     AppState.subscribe((event, payload) => {
+      if (event === 'stage_unlocked' && payload && payload.stageId) {
+        if (window.BranchManager && BranchManager.closeForkPopover) BranchManager.closeForkPopover();
+        this.startSequentialStageBuild(payload);
+        return;
+      }
+
       if (
         event === 'scenario_changed' ||
-        event === 'stage_unlocked' ||
         event === 'stage_verified' ||
         event === 'stage_reset' ||
         event === 'branch_changed' ||
@@ -51,9 +97,12 @@ const StepwiseWorkbench = {
         event === 'all_verified' ||
         event === 'theme_changed'
       ) {
+        this.cancelAllSequences();
+        if (event !== 'theme_changed' && window.BranchManager && BranchManager.closeForkPopover) {
+          BranchManager.closeForkPopover();
+        }
         if (
           event === 'scenario_changed' ||
-          event === 'stage_unlocked' ||
           event === 'stage_verified' ||
           event === 'branch_changed' ||
           event === 'branch_created' ||
@@ -64,7 +113,7 @@ const StepwiseWorkbench = {
         if (event === 'scenario_changed' || event === 'branch_created' || event === 'branch_adopted' || event === 'branch_restored') {
           this.hideBranchUndoBanner();
         }
-        if ((event === 'stage_unlocked' || event === 'stage_verified' || event === 'branch_created' || event === 'all_verified') && payload && payload.autoOpenArtifact && window.openArtifactPanel) {
+        if ((event === 'stage_verified' || event === 'branch_created' || event === 'all_verified') && payload && payload.autoOpenArtifact && window.openArtifactPanel) {
           window.openArtifactPanel();
         }
 
@@ -75,15 +124,18 @@ const StepwiseWorkbench = {
           this.showBranchUndoBanner(payload.removed, payload.undoDurationMs || 5000);
         }
 
-        if (event === 'stage_unlocked' && payload && payload.stageId) {
-          this.scrollToElement(`phase-section-${payload.stageId}`);
-        } else if ((event === 'stage_verified' || event === 'stage_reset') && payload && payload.stageId) {
-          if (event === 'stage_reset') {
-            clearTimeout(this._flashTimers[`forge-rewrite-${payload.stageId}`]);
-          }
+        if ((event === 'stage_verified' || event === 'stage_reset') && payload && payload.stageId) {
           const st = AppState.stages[payload.stageId];
           if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
             this.flashCodeLines(payload.stageId, st.lastAffectedLines);
+          }
+          if (event === 'stage_verified') {
+            const sugg = document.getElementById('chat-composer-suggestions');
+            if (sugg && !this.prefersReducedMotion()) {
+              sugg.classList.remove('seq-block-enter');
+              void sugg.offsetWidth;
+              sugg.classList.add('seq-block-enter');
+            }
           }
         } else if (event === 'branch_created' && payload && payload.forkedFromStageId) {
           this.scrollToElement(`phase-section-${payload.forkedFromStageId}`);
@@ -95,6 +147,7 @@ const StepwiseWorkbench = {
       } else if (event === 'intent_refined' && payload && payload.stageId) {
         this.handleIntentRefinedVisualSequence(payload);
       } else if (event === 'stage_qa_added' && payload) {
+        this.cancelAllSequences();
         this.renderHeaderSync();
         this.renderChatThread();
         this.renderComposerContextBar();
@@ -113,6 +166,7 @@ const StepwiseWorkbench = {
         this.renderWorkspaceBranchBar();
         if (window.ArtifactRenderer) ArtifactRenderer.render(payload.stageId);
       } else if (event === 'global_load_changed' && payload) {
+        this.cancelAllSequences();
         CodeTemplates.STAGE_ORDER.forEach(id => {
           if (AppState.isStageUnlocked(id)) {
             this.rerenderSinglePhaseSection(id);
@@ -122,6 +176,7 @@ const StepwiseWorkbench = {
         this.renderWorkspaceBranchBar();
         if (window.ArtifactRenderer) ArtifactRenderer.render(payload.bottleneckStages && payload.bottleneckStages[0] ? payload.bottleneckStages[0] : null);
       } else if (event === 'dependents_synced' && payload) {
+        this.cancelAllSequences();
         this.renderAll(payload.stageIds && payload.stageIds[0] ? payload.stageIds[0] : null);
         (payload.stageIds || []).forEach(id => {
           const st = AppState.stages[id];
@@ -164,6 +219,111 @@ const StepwiseWorkbench = {
         const input = document.getElementById('chat-input');
         if (input) input.focus();
       }
+    });
+  },
+
+  // ============================================================================
+  // COREOGRAFÍA SECUENCIAL AL ENVIAR PROMPT DE UNA ETAPA (t = 0 ms → 1,050 ms)
+  // ============================================================================
+  startSequentialStageBuild({ stageId, autoOpenArtifact = false }) {
+    this.cancelAllSequences();
+    this.resetGuidedTypingCursor(true);
+    this.hideBranchUndoBanner();
+
+    if (this.prefersReducedMotion()) {
+      if (autoOpenArtifact && window.openArtifactPanel) window.openArtifactPanel();
+      this.renderAll(stageId);
+      this.scrollToElement(`phase-section-${stageId}`);
+      return;
+    }
+
+    // t = 0 ms: burbuja del usuario + indicador compacto de síntesis (< 100 ms)
+    this._buildingStage = { stageId, step: 0 };
+    this._pendingArtifactStages.add(stageId);
+
+    this.renderHeaderSync();
+    this.renderWorkspaceBranchBar();
+    this.renderChatThread();
+    this.renderEphemeralNotice(AppState.ephemeralNotice);
+    this.renderComposerContextBar();
+    this.syncChatInputState();
+    this.syncDemoTypingUI();
+    if (window.ArtifactRenderer) ArtifactRenderer.render(null);
+    if (window.lucide) lucide.createIcons();
+    this.scrollToElement(`phase-section-${stageId}`);
+
+    // t = 220 ms — Paso 1: Cabecera y Síntesis de la Fase
+    this.scheduleSeq(220, () => {
+      if (!this._buildingStage || this._buildingStage.stageId !== stageId) return;
+      this._buildingStage.step = 1;
+
+      const card = document.getElementById(`stage-card-${stageId}`);
+      if (card) {
+        card.classList.remove('seq-block-hidden');
+        card.classList.add('seq-block-enter');
+        const step1 = card.querySelector('[data-seq-step="1"]');
+        if (step1) {
+          step1.classList.remove('seq-block-hidden');
+          step1.classList.add('seq-block-enter');
+        }
+      }
+      const thinkText = document.getElementById(`ai-thinking-text-${stageId}`);
+      if (thinkText) thinkText.textContent = 'Definiendo asunciones editables...';
+    });
+
+    // t = 500 ms — Paso 2: Asunciones Editables
+    this.scheduleSeq(500, () => {
+      if (!this._buildingStage || this._buildingStage.stageId !== stageId) return;
+      this._buildingStage.step = 2;
+
+      const card = document.getElementById(`stage-card-${stageId}`);
+      const step2 = card ? card.querySelector('[data-seq-step="2"]') : null;
+      if (step2) {
+        step2.classList.remove('seq-block-hidden');
+        step2.classList.add('seq-block-enter');
+      }
+      const thinkText = document.getElementById(`ai-thinking-text-${stageId}`);
+      if (thinkText) thinkText.textContent = 'Generando código real reactivo...';
+    });
+
+    // t = 780 ms — Paso 3: Código Real Reactivo + Botón Verificar y Ejecutar
+    this.scheduleSeq(780, () => {
+      if (!this._buildingStage || this._buildingStage.stageId !== stageId) return;
+      this._buildingStage.step = 3;
+
+      const indicator = document.getElementById(`ai-thinking-indicator-${stageId}`);
+      if (indicator) indicator.remove();
+
+      const card = document.getElementById(`stage-card-${stageId}`);
+      const step3 = card ? card.querySelector('[data-seq-step="3"]') : null;
+      if (step3) {
+        step3.classList.remove('seq-block-hidden');
+        step3.classList.add('seq-block-enter');
+      }
+    });
+
+    // t = 1,050 ms — Paso 4: Sincronización del Artefacto + Siguiente Sugerencia
+    this.scheduleSeq(1050, () => {
+      this._buildingStage = null;
+      this._pendingArtifactStages.delete(stageId);
+
+      if (autoOpenArtifact && window.openArtifactPanel) {
+        window.openArtifactPanel();
+      }
+      if (window.ArtifactRenderer) {
+        ArtifactRenderer.render(stageId);
+      }
+
+      this.renderHeaderSync();
+      this.renderComposerContextBar();
+      const sugg = document.getElementById('chat-composer-suggestions');
+      if (sugg) {
+        sugg.classList.remove('seq-block-enter');
+        void sugg.offsetWidth;
+        sugg.classList.add('seq-block-enter');
+      }
+      this.syncChatInputState();
+      if (window.lucide) lucide.createIcons();
     });
   },
 
@@ -466,7 +626,7 @@ const StepwiseWorkbench = {
             Construyamos tu pipeline distribuido fase por fase
           </h2>
           <p class="text-xs theme-text-secondary leading-relaxed">
-            Cada fase se despliega abajo con sus <strong>asunciones editables</strong>, <strong>código real reactivo</strong> y <strong>preguntas anidadas en contexto</strong>, mientras el mapa del pipeline se actualiza en el panel derecho.
+            Envía tu primer requerimiento abajo para iniciar por la <strong>Etapa 01 (Ingesta)</strong>. Cada fase aparecerá de forma progresiva con sus <strong>asunciones editables</strong>, <strong>código real reactivo</strong> y <strong>mapa del pipeline</strong> sincronizado a la derecha.
           </p>
 
           ${s01 ? `
@@ -490,35 +650,45 @@ const StepwiseWorkbench = {
   },
 
   buildVerticalPhasesFlowHtml() {
+    // Arranque limpio (0/5): no pre-renderizar tarjetas ni esqueletos de etapas futuras (02–05)
+    const unlockedIds = (AppState.unlockOrder || []).filter(id => AppState.isStageUnlocked(id));
+    CodeTemplates.STAGE_ORDER.forEach(id => {
+      if (AppState.isStageUnlocked(id) && !unlockedIds.includes(id)) {
+        unlockedIds.push(id);
+      }
+    });
+    if (unlockedIds.length === 0) return '';
+
     const available = AppState.getNextAvailableStageIds();
     const items = [];
+    let parallelDividerInserted = false;
 
-    CodeTemplates.STAGE_ORDER.forEach((stageId, idx) => {
-      if (stageId === '03') {
-        const s02Done = AppState.isStageVerified('02');
+    unlockedIds.forEach((stageId, idx) => {
+      if ((stageId === '03' || stageId === '04') && !parallelDividerInserted) {
+        parallelDividerInserted = true;
         items.push(`
           <div class="phase-parallel-divider flex items-center gap-3" aria-label="Bifurcación en paralelo tras Etapa 02">
             <div class="phase-rail-spacer flex items-center justify-center shrink-0">
-              <span class="phase-parallel-dot ${s02Done ? 'is-ready' : ''}" aria-hidden="true">∥</span>
+              <span class="phase-parallel-dot is-ready" aria-hidden="true">∥</span>
             </div>
             <div class="flex-1 flex items-center gap-2 text-xs">
-              <span class="px-2.5 py-0.5 rounded-full font-mono font-bold ${s02Done ? 'badge-brand' : 'surface-2 theme-text-secondary border theme-border'}">
+              <span class="px-2.5 py-0.5 rounded-full font-mono font-bold badge-brand">
                 Rutas en paralelo · 03 HDFS ∥ 04 Tiempo Real
               </span>
               <span class="theme-text-secondary hidden sm:inline">
-                ${s02Done ? 'Puedes completar 03 y 04 en el orden que prefieras.' : 'Se habilitan en paralelo al verificar Etapa 02.'}
+                Ambas rutas consumen desde Kafka en cualquier orden.
               </span>
             </div>
           </div>
         `);
       }
 
-      const isLast = idx === CodeTemplates.STAGE_ORDER.length - 1;
+      const isLast = idx === unlockedIds.length - 1;
       items.push(this.buildPhaseSectionHtml(stageId, available, isLast));
     });
 
     return `
-      <div id="phase-vertical-flow" class="phase-vertical-flow space-y-6" role="list" aria-label="Secuencia vertical de 5 fases del pipeline">
+      <div id="phase-vertical-flow" class="phase-vertical-flow space-y-6" role="list" aria-label="Secuencia vertical de fases generadas del pipeline">
         ${items.join('')}
       </div>
     `;
@@ -643,9 +813,22 @@ const StepwiseWorkbench = {
 
   buildUnlockedPhaseContentHtml(stageId) {
     const st = AppState.stages[stageId];
+    const isBuilding = Boolean(this._buildingStage && this._buildingStage.stageId === stageId && this._buildingStage.step < 3);
+
+    const thinkingHtml = isBuilding ? `
+      <div id="ai-thinking-indicator-${stageId}" data-ai-thinking="${stageId}" role="status" aria-live="polite" class="ai-thinking-pill px-3.5 py-2.5 rounded-xl inline-flex items-center gap-2.5 text-xs seq-block-enter">
+        <span class="inline-flex items-center gap-1" aria-hidden="true">
+          <span class="ai-thinking-dot"></span>
+          <span class="ai-thinking-dot"></span>
+          <span class="ai-thinking-dot"></span>
+        </span>
+        <span id="ai-thinking-text-${stageId}" class="font-semibold theme-text-primary">Analizando requerimiento y estructurando etapa...</span>
+      </div>
+    ` : '';
 
     return `
       ${!st.collapsed ? this.buildStagePromptBlockHtml(stageId) : ''}
+      ${thinkingHtml}
       ${this.buildStageCardHtml(stageId)}
     `;
   },
@@ -705,83 +888,156 @@ const StepwiseWorkbench = {
     `;
   },
 
-  handleIntentRefinedVisualSequence({ stageId, affectedLines, impactedDownstream, expandedAdvanced }) {
+  handleIntentRefinedVisualSequence({ stageId, beforeText, changedKeys = [], affectedLines = [], impactedDownstream = [], expandedAdvanced = false }) {
     const st = AppState.stages[stageId];
     if (!st) return;
 
+    this.cancelAllSequences();
     const pal = AppState.getStagePalette(stageId);
+    const prefersReduced = this.prefersReducedMotion();
 
-    // 1. Asegurar que la sección esté desplegada en el DOM para localizar el bloque del prompt inicial
-    let promptBlock = document.getElementById(`stage-prompt-block-${stageId}`);
-    if (!promptBlock) {
-      this.rerenderSinglePhaseSection(stageId);
-      promptBlock = document.getElementById(`stage-prompt-block-${stageId}`);
-    }
-
-    // 2. Sincronizar de inmediato compositor, cabecera, asunciones, código reactivo (+ flash 450 ms) y Artefacto SVG
+    // t = 0 ms: Confirmación visual inmediata (< 100 ms) en compositor/tarjeta
+    this._refiningAnimStageId = stageId;
     this.resetGuidedTypingCursor(true);
     this.renderHeaderSync();
     this.renderComposerContextBar();
     this.syncChatInputState();
-    this.renderWorkspaceBranchBar();
 
-    const card = document.getElementById(`stage-card-${stageId}`);
-    if (card) {
+    // Asegurar que la sección esté desplegada para localizar el prompt inicial
+    let promptBlock = document.getElementById(`stage-prompt-block-${stageId}`);
+    if (!promptBlock) {
+      this.rerenderSinglePhaseSection(stageId);
+      promptBlock = document.getElementById(`stage-prompt-block-${stageId}`);
+      // Si se acaba de expandir y no es reduced-motion, mostrar brevemente el prompt original antes del golpe
+      if (promptBlock && !prefersReduced && beforeText) {
+        const innerPre = promptBlock.querySelector(`[data-prompt-inner="${stageId}"]`);
+        if (innerPre) innerPre.innerHTML = this.buildUserBubbleHtml(beforeText);
+      }
+    }
+
+    const applyAssumptionsStep = (flashRows) => {
+      const card = document.getElementById(`stage-card-${stageId}`);
+      if (!card) return;
       const assumpSec = card.querySelector(`[aria-labelledby="assump-head-${stageId}"]`);
-      if (assumpSec) assumpSec.innerHTML = this.buildAssumptionsSectionInnerHtml(st);
+      if (assumpSec) {
+        assumpSec.innerHTML = this.buildAssumptionsSectionInnerHtml(st);
+        if (window.lucide) lucide.createIcons();
+        if (flashRows && !prefersReduced) {
+          const keysToFlash = Array.isArray(changedKeys) && changedKeys.length > 0 ? changedKeys : [];
+          keysToFlash.forEach(k => {
+            const row = k === 'custom' || String(k).startsWith('custom:')
+              ? card.querySelector(`[data-custom-assumptions="${stageId}"]`)
+              : card.querySelector(`[data-assumption-row="${stageId}-${k}"]`);
+            if (row) {
+              row.classList.remove('assumption-updated-flash');
+              void row.offsetWidth;
+              row.classList.add('assumption-updated-flash');
+            }
+          });
+          clearTimeout(this._flashTimers[`assump-flash-${stageId}`]);
+          this._flashTimers[`assump-flash-${stageId}`] = setTimeout(() => {
+            card.querySelectorAll('.assumption-updated-flash').forEach(el => el.classList.remove('assumption-updated-flash'));
+          }, 480);
+        }
+      }
+    };
+
+    const applyCodeStep = (withFlash) => {
       const codeBox = document.getElementById(`code-box-${stageId}`);
       if (codeBox) {
         codeBox.innerHTML = this.buildCodeLinesHtml(stageId);
-        this.flashCodeLines(stageId, affectedLines);
+        if (withFlash && !prefersReduced) {
+          this.flashCodeLines(stageId, affectedLines);
+        }
+      }
+      const syncPill = document.getElementById(`code-sync-status-${stageId}`);
+      if (syncPill) {
+        syncPill.innerText = affectedLines && affectedLines.length > 0
+          ? `Líneas actualizadas (${affectedLines.join(', ')})`
+          : 'Actualizado';
+        syncPill.className = 'text-xs font-mono px-2 py-0.5 rounded badge-brand';
+        clearTimeout(this._flashTimers[`pill-${stageId}`]);
+        this._flashTimers[`pill-${stageId}`] = setTimeout(() => {
+          if (syncPill) {
+            syncPill.innerText = 'Sincronizado';
+            syncPill.className = 'text-xs font-mono px-2 py-0.5 rounded badge-success';
+          }
+        }, 1600);
       }
       this.patchCardExecutionOutput(stageId);
+      if (Array.isArray(impactedDownstream) && impactedDownstream.length > 0) {
+        impactedDownstream.forEach(depId => this.rerenderSinglePhaseSection(depId));
+      }
+      if (window.lucide) lucide.createIcons();
+    };
+
+    const applyArtifactFinishStep = () => {
+      this._refiningAnimStageId = null;
+      this.renderWorkspaceBranchBar();
+      if (window.ArtifactRenderer) ArtifactRenderer.render(stageId);
+      this.renderComposerContextBar();
+      this.syncChatInputState();
+      this.renderHeaderSync();
+      if (window.lucide) lucide.createIcons();
+    };
+
+    // Modo prefers-reduced-motion: aplicar toda la cadena en 0 ms con resalte estático
+    if (prefersReduced) {
+      if (promptBlock) {
+        this.scrollToElement(`stage-prompt-block-${stageId}`);
+        if (window.triggerAnvilForgeEffect) {
+          window.triggerAnvilForgeEffect(promptBlock, pal.accent);
+        }
+        const inner = promptBlock.querySelector(`[data-prompt-inner="${stageId}"]`);
+        if (inner && st.refinedComparison) {
+          inner.innerHTML = this.buildForgedPromptInnerHtml(stageId, st.refinedComparison, st.refinedComparison.after);
+        }
+      }
+      applyAssumptionsStep(false);
+      applyCodeStep(false);
+      applyArtifactFinishStep();
+      return;
     }
 
-    if (Array.isArray(impactedDownstream) && impactedDownstream.length > 0) {
-      impactedDownstream.forEach(depId => this.rerenderSinglePhaseSection(depId));
-    }
+    // t = 160 ms: Desplazamiento suave al prompt original + golpe del yunque y martillo (480 ms)
+    this.scheduleSeq(160, () => {
+      const liveBlock = document.getElementById(`stage-prompt-block-${stageId}`);
+      if (!liveBlock) return;
+      this.scrollToElement(`stage-prompt-block-${stageId}`);
+      if (window.triggerAnvilForgeEffect) {
+        window.triggerAnvilForgeEffect(liveBlock, pal.accent);
+      }
+    });
 
-    if (window.ArtifactRenderer) ArtifactRenderer.render(stageId);
-    if (window.lucide) lucide.createIcons();
-
-    if (!promptBlock) return;
-
-    // 3. Desplazar suavemente hacia el prompt inicial de esa etapa
-    this.scrollToElement(`stage-prompt-block-${stageId}`);
-
-    // 4. Superponer animación de Yunque + Martillo (480 ms, limpieza automática ~520 ms)
-    if (window.triggerAnvilForgeEffect) {
-      window.triggerAnvilForgeEffect(promptBlock, pal.accent);
-    }
-
-    // 5. Justo tras el impacto (~240 ms), transformar el bloque del prompt y revelar suavemente el Prompt ideal (~320 ms)
-    const prefersReduced = Boolean(
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-    const impactDelayMs = prefersReduced ? 0 : 240;
-
-    clearTimeout(this._flashTimers[`forge-rewrite-${stageId}`]);
-    this._flashTimers[`forge-rewrite-${stageId}`] = setTimeout(() => {
+    // t = 420 ms: Aparición progresiva de "Cómo debió formularse (Prompt ideal)" bajo Prompt inicial
+    this.scheduleSeq(420, () => {
       const liveBlock = document.getElementById(`stage-prompt-block-${stageId}`);
       const liveStage = AppState.stages[stageId];
       if (!liveBlock || !liveStage || !liveStage.refinedComparison) return;
-
       const inner = liveBlock.querySelector(`[data-prompt-inner="${stageId}"]`);
       if (!inner) return;
 
       const fullIdeal = liveStage.refinedComparison.after;
-      inner.innerHTML = this.buildForgedPromptInnerHtml(
-        stageId,
-        liveStage.refinedComparison,
-        prefersReduced ? fullIdeal : ''
-      );
+      inner.innerHTML = this.buildForgedPromptInnerHtml(stageId, liveStage.refinedComparison, '');
       if (window.lucide) lucide.createIcons();
+      const textEl = document.getElementById(`forged-ideal-text-${stageId}`);
+      this.animateIdealPromptReveal(textEl, fullIdeal, 300);
+    });
 
-      if (!prefersReduced) {
-        const textEl = document.getElementById(`forged-ideal-text-${stageId}`);
-        this.animateIdealPromptReveal(textEl, fullIdeal, 320);
-      }
-    }, impactDelayMs);
+    // t = 720 ms: Actualización y resalte de asunciones modificadas
+    this.scheduleSeq(720, () => {
+      applyAssumptionsStep(true);
+    });
+
+    // t = 960 ms: Flash verde (450 ms) en líneas exactas de código afectadas + dependientes
+    this.scheduleSeq(960, () => {
+      applyCodeStep(true);
+    });
+
+    // t = 1,180 ms: Actualización sincronizada en el mapa lateral derecho
+    this.scheduleSeq(1180, () => {
+      applyArtifactFinishStep();
+    });
   },
 
   animateIdealPromptReveal(textEl, fullText, durationMs = 320) {
@@ -988,15 +1244,23 @@ const StepwiseWorkbench = {
       `;
     }
 
+    const seqStep = (this._buildingStage && this._buildingStage.stageId === stageId)
+      ? this._buildingStage.step
+      : 4;
+    const hideCard = seqStep < 1 ? 'seq-block-hidden' : '';
+    const hideStep1 = seqStep < 1 ? 'seq-block-hidden' : '';
+    const hideStep2 = seqStep < 2 ? 'seq-block-hidden' : '';
+    const hideStep3 = seqStep < 3 ? 'seq-block-hidden' : '';
+
     return `
       <article
         id="stage-card-${stageId}"
         data-stage-id="${stageId}"
-        class="ai-stepwise-card rounded-2xl surface-1 border theme-border shadow-sm overflow-hidden ${AppState.activeStageId === stageId ? 'is-focused-card' : ''}"
+        class="ai-stepwise-card rounded-2xl surface-1 border theme-border shadow-sm overflow-hidden ${AppState.activeStageId === stageId ? 'is-focused-card' : ''} ${hideCard}"
         style="border-left: 5px solid ${pal.accent};"
       >
         <!-- SUB-REGIÓN 1: CABECERA Y SÍNTESIS -->
-        <header class="px-5 py-4 space-y-3">
+        <header data-seq-step="1" class="px-5 py-4 space-y-3 ${hideStep1}">
           <div class="flex items-start justify-between gap-3 flex-wrap">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="text-xs font-mono font-bold px-2 py-1 rounded-lg shrink-0" style="background-color: ${pal.badgeBg}; color: ${pal.badgeText}; border: 1px solid ${pal.border};">
@@ -1037,12 +1301,12 @@ const StepwiseWorkbench = {
         ${staleBannerHtml}
 
         <!-- SUB-REGIÓN 2: ASUNCIONES EDITABLES + CARGA + RESTABLECER -->
-        <section class="px-5 py-4 surface-2 border-t theme-border space-y-3" aria-labelledby="assump-head-${stageId}">
+        <section data-seq-step="2" class="px-5 py-4 surface-2 border-t theme-border space-y-3 ${hideStep2}" aria-labelledby="assump-head-${stageId}">
           ${this.buildAssumptionsSectionInnerHtml(st)}
         </section>
 
         <!-- SUB-REGIÓN 3: CÓDIGO REAL REACTIVO + VERIFICACIÓN -->
-        <section class="px-5 py-4 border-t theme-border space-y-3" aria-labelledby="code-head-${stageId}">
+        <section data-seq-step="3" class="px-5 py-4 border-t theme-border space-y-3 ${hideStep3}" aria-labelledby="code-head-${stageId}">
           ${this.buildCodeSectionInnerHtml(st)}
         </section>
 
@@ -1430,7 +1694,11 @@ const StepwiseWorkbench = {
   rerenderSinglePhaseSection(stageId) {
     const existing = document.getElementById(`phase-section-${stageId}`);
     if (!existing) return;
-    const isLast = stageId === CodeTemplates.STAGE_ORDER[CodeTemplates.STAGE_ORDER.length - 1];
+    const unlockedIds = (AppState.unlockOrder || []).filter(id => AppState.isStageUnlocked(id));
+    CodeTemplates.STAGE_ORDER.forEach(id => {
+      if (AppState.isStageUnlocked(id) && !unlockedIds.includes(id)) unlockedIds.push(id);
+    });
+    const isLast = unlockedIds.length > 0 && unlockedIds[unlockedIds.length - 1] === stageId;
     const tmp = document.createElement('div');
     tmp.innerHTML = this.buildPhaseSectionHtml(stageId, null, isLast).trim();
     const fresh = tmp.firstElementChild;
@@ -1510,6 +1778,39 @@ const StepwiseWorkbench = {
     const bar = document.getElementById('chat-composer-suggestions');
     if (!bar) return;
 
+    // 0a. Mientras la IA construye progresivamente los bloques de una etapa (t = 0 → 1,050 ms)
+    if (this._buildingStage) {
+      const bSt = AppState.stages[this._buildingStage.stageId];
+      bar.innerHTML = `
+        <div class="flex items-center gap-2 text-xs" data-composer-sequencing="build" role="status" aria-live="polite">
+          <span class="inline-flex items-center gap-1" aria-hidden="true">
+            <span class="ai-thinking-dot"></span>
+            <span class="ai-thinking-dot"></span>
+            <span class="ai-thinking-dot"></span>
+          </span>
+          <span class="font-semibold theme-text-secondary">
+            Construyendo Etapa ${this.esc(this._buildingStage.stageId)} (${this.esc(bSt ? bSt.railTitle : '')}) paso a paso...
+          </span>
+        </div>
+      `;
+      return;
+    }
+
+    // 0b. Mientras se ejecuta la coreografía secuencial de refinamiento (t = 0 → 1,180 ms)
+    if (this._refiningAnimStageId) {
+      const rSt = AppState.stages[this._refiningAnimStageId];
+      bar.innerHTML = `
+        <div class="flex items-center gap-2 text-xs" data-composer-sequencing="refine" role="status" aria-live="polite">
+          <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg badge-warn inline-flex items-center gap-1.5">
+            <i data-lucide="hammer" class="w-3.5 h-3.5"></i>
+            <span>Forjando refinamiento en Etapa ${this.esc(this._refiningAnimStageId)} (${this.esc(rSt ? rSt.railTitle : '')})...</span>
+          </span>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+
     // 1. Modo refinamiento contextual de una etapa previa
     if (AppState.refiningStageId) {
       const st = AppState.stages[AppState.refiningStageId];
@@ -1530,7 +1831,7 @@ const StepwiseWorkbench = {
           </div>
           <button type="button" data-action="cancel-refine" class="btn-secondary px-2.5 py-1 text-xs shrink-0">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            <span>Cancelar</span>
+            <span>Cancelar (Esc)</span>
           </button>
         </div>
       `;
@@ -1556,7 +1857,7 @@ const StepwiseWorkbench = {
           </div>
           <button type="button" data-action="cancel-ask" class="btn-secondary px-2.5 py-1 text-xs shrink-0">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            <span>Cancelar</span>
+            <span>Cancelar (Esc)</span>
           </button>
         </div>
       `;
@@ -1627,15 +1928,16 @@ const StepwiseWorkbench = {
     } else {
       const st = info.stage;
       const pal = AppState.getStagePalette(info.targetId);
+      const isInitialStart = AppState.getUnlockedCount() === 0;
       bar.innerHTML = `
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-xs font-bold theme-text-secondary">Siguiente sugerido:</span>
+          <span class="text-xs font-bold theme-text-secondary">${isInitialStart ? 'Primer paso sugerido:' : 'Siguiente sugerido:'}</span>
           <button
             id="btn-composer-quick-stage"
             type="button"
             data-action="send-suggested-stage"
             data-stage-id="${info.targetId}"
-            class="btn-secondary px-3 py-1.5 text-xs"
+            class="${isInitialStart ? 'btn-brand' : 'btn-secondary'} px-3 py-1.5 text-xs"
           >
             <span>${pal.symbol} Enviar Etapa ${info.targetId}: ${this.esc(st.railTitle)}</span>
           </button>
@@ -1648,10 +1950,21 @@ const StepwiseWorkbench = {
   syncChatInputState() {
     const input = document.getElementById('chat-input');
     const sendBtn = document.getElementById('btn-chat-send');
+    const footer = document.getElementById('chat-composer-footer');
     if (!input) return;
 
+    if (footer) {
+      footer.dataset.composerMode = AppState.refiningStageId
+        ? 'refine'
+        : (AppState.askingStageId ? 'ask' : 'normal');
+    }
+
     const isDes = window.isDesignerMode && window.isDesignerMode();
-    if (AppState.refiningStageId) {
+    if (this._buildingStage) {
+      input.placeholder = `Estructurando Etapa ${this._buildingStage.stageId}...`;
+    } else if (this._refiningAnimStageId) {
+      input.placeholder = `Forjando refinamiento en Etapa ${this._refiningAnimStageId}...`;
+    } else if (AppState.refiningStageId) {
       input.placeholder = `Escribe el ajuste para refinar la Etapa ${AppState.refiningStageId}...`;
     } else if (AppState.askingStageId) {
       input.placeholder = `Escribe tu pregunta sobre la Etapa ${AppState.askingStageId} (se anidará en su sección)...`;
@@ -1739,6 +2052,19 @@ const StepwiseWorkbench = {
 
     ta.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === 'Escape') {
+        if (AppState.refiningStageId) {
+          e.preventDefault();
+          AppState.cancelRefineStage();
+          return;
+        }
+        if (AppState.askingStageId) {
+          e.preventDefault();
+          AppState.cancelAskStage();
+          return;
+        }
+      }
 
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();

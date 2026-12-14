@@ -888,6 +888,7 @@ const AppState = {
       stageId,
       beforeText,
       afterText,
+      changedKeys,
       affectedLines: st.lastAffectedLines,
       impactedDownstream,
       expandedAdvanced

@@ -144,6 +144,14 @@ const ArtifactRenderer = {
     return `${aqe} · ${(p.outputFormat || 'parquet').toUpperCase()}`;
   },
 
+  isStageVisuallyUnlocked(stageId) {
+    if (!AppState.isStageUnlocked(stageId)) return false;
+    if (window.StepwiseWorkbench && typeof StepwiseWorkbench.isStagePendingArtifactReveal === 'function') {
+      return !StepwiseWorkbench.isStagePendingArtifactReveal(stageId);
+    }
+    return true;
+  },
+
   // Construye el SVG completo (reutilizable en el panel lateral, modal ampliado y descarga PNG/SVG)
   buildSvgMarkup({ svgId = 'artifact-pipeline-svg', interactive = true, pulseStageId = null } = {}) {
     const c = this.getThemeColors();
@@ -178,8 +186,8 @@ const ArtifactRenderer = {
       const t = pos[e.target];
       const stS = AppState.stages[e.source];
       const stT = AppState.stages[e.target];
-      const bothUnlocked = AppState.isStageUnlocked(e.source) && AppState.isStageUnlocked(e.target);
-      const bothVerified = AppState.isStageVerified(e.source) && AppState.isStageVerified(e.target);
+      const bothUnlocked = this.isStageVisuallyUnlocked(e.source) && this.isStageVisuallyUnlocked(e.target);
+      const bothVerified = this.isStageVisuallyUnlocked(e.source) && this.isStageVisuallyUnlocked(e.target) && AppState.isStageVerified(e.source) && AppState.isStageVerified(e.target);
       const hasBottleneck = Boolean(
         (stS && stS.executionResult && stS.executionResult.status === 'bottleneck') ||
         (stT && stT.executionResult && stT.executionResult.status === 'bottleneck')
@@ -221,8 +229,8 @@ const ArtifactRenderer = {
       const p = pos[id];
       const st = AppState.stages[id];
       const pal = AppState.getStagePalette(id);
-      const unlocked = AppState.isStageUnlocked(id);
-      const verified = AppState.isStageVerified(id);
+      const unlocked = this.isStageVisuallyUnlocked(id);
+      const verified = unlocked && AppState.isStageVerified(id);
       const isStale = Boolean(st.staleUpstream);
       const res = unlocked
         ? PipelineSimulator.evaluateStage(id, st.params, AppState.globalLoadRate, st.customAssumptions, AppState.getUpstreamContext())
@@ -452,7 +460,7 @@ const ArtifactRenderer = {
     // Calcular métricas agregadas end-to-end para el pie del artefacto
     const unlockedStages = CodeTemplates.STAGE_ORDER
       .map(id => AppState.stages[id])
-      .filter(s => s && s.unlocked);
+      .filter(s => s && this.isStageVisuallyUnlocked(s.id));
 
     let maxLatency = 0;
     let latestHdfsGb = 0;

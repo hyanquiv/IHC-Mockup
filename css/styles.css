@@ -225,6 +225,21 @@ body {
   background-color: var(--composer-bg);
   border-top: 1px solid var(--border-color);
   box-shadow: 0 -6px 20px -12px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+#chat-composer-footer[data-composer-mode="refine"] {
+  border-top: 2px solid var(--badge-warn-border);
+  box-shadow: 0 -8px 24px -14px rgba(245, 158, 11, 0.38);
+}
+#chat-composer-footer[data-composer-mode="refine"] #chat-input {
+  border-color: var(--badge-warn-border);
+}
+#chat-composer-footer[data-composer-mode="ask"] {
+  border-top: 2px solid var(--badge-brand-border);
+  box-shadow: 0 -8px 24px -14px rgba(99, 102, 241, 0.36);
+}
+#chat-composer-footer[data-composer-mode="ask"] #chat-input {
+  border-color: var(--badge-brand-border);
 }
 
 .surface-1,
@@ -838,6 +853,52 @@ body {
   border: 1px solid var(--badge-success-border);
 }
 
+/* ==========================================================================
+   FLUJO SECUENCIAL PROGRESIVO (260 MS POR PASO, FINITO) + RESALTE ASUNCIONES
+   ========================================================================== */
+.seq-block-hidden {
+  display: none !important;
+}
+
+@keyframes seqBlockReveal {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.seq-block-enter {
+  animation: seqBlockReveal 0.26s cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
+.ai-thinking-pill {
+  background-color: var(--surface-1);
+  border: 1px solid var(--badge-brand-border);
+  color: var(--text-primary);
+}
+
+@keyframes thinkingDotPulseFinite {
+  0%, 100% { opacity: 0.38; transform: scale(0.86); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+.ai-thinking-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--badge-brand-border);
+  display: inline-block;
+  animation: thinkingDotPulseFinite 0.42s ease-in-out 3;
+}
+.ai-thinking-dot:nth-child(2) { animation-delay: 0.12s; }
+.ai-thinking-dot:nth-child(3) { animation-delay: 0.24s; }
+
+@keyframes assumptionRowFlash {
+  0% { background-color: var(--code-flash-bg); box-shadow: 0 0 0 2px var(--code-flash-border); }
+  72% { background-color: var(--code-flash-bg); box-shadow: 0 0 0 2px var(--code-flash-border); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
+}
+.assumption-updated-flash {
+  border-radius: 0.65rem;
+  animation: assumptionRowFlash 0.45s ease-out 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-attention-once,
   .input-error-active,
@@ -848,7 +909,10 @@ body {
   .anvil-forge-crest,
   .forge-hammer-group,
   .forge-anvil-group,
-  .forge-spark {
+  .forge-spark,
+  .seq-block-enter,
+  .ai-thinking-dot,
+  .assumption-updated-flash {
     animation: none !important;
     transition: none !important;
   }
