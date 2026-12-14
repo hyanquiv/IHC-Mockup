@@ -224,8 +224,11 @@ const ArtifactRenderer = {
       const unlocked = AppState.isStageUnlocked(id);
       const verified = AppState.isStageVerified(id);
       const isStale = Boolean(st.staleUpstream);
-      const res = st.executionResult;
+      const res = unlocked
+        ? PipelineSimulator.evaluateStage(id, st.params, AppState.globalLoadRate, st.customAssumptions, AppState.getUpstreamContext())
+        : null;
       const isBottleneck = Boolean(res && res.status === 'bottleneck');
+      const isDegraded = Boolean(res && res.status === 'degraded');
       const isPulsing = pulseStageId === id;
 
       const cursorAttr = interactive ? 'style="cursor:pointer;"' : '';
@@ -253,19 +256,23 @@ const ArtifactRenderer = {
         `;
       }
 
-      const borderColor = isBottleneck ? c.edgeBottleneck : (isStale ? c.edgeWarn : pal.border);
+      const borderColor = isBottleneck ? c.edgeBottleneck : ((isStale || isDegraded) ? c.edgeWarn : pal.border);
       let pillBg = c.pillBrandBg;
       let pillText = c.pillBrandText;
-      let pillLabel = 'En edición';
+      let pillLabel = 'En curso';
 
       if (isStale) {
         pillBg = c.pillWarnBg;
         pillText = c.pillWarnText;
-        pillLabel = '↻ Revisar';
+        pillLabel = '↻ Conflicto';
       } else if (isBottleneck) {
         pillBg = c.pillErrorBg;
         pillText = c.pillErrorText;
         pillLabel = `✕ ${res.latencyMs} ms`;
+      } else if (isDegraded) {
+        pillBg = c.pillWarnBg;
+        pillText = c.pillWarnText;
+        pillLabel = `▲ ${res.latencyMs} ms`;
       } else if (verified) {
         pillBg = c.pillHealthyBg;
         pillText = c.pillHealthyText;
@@ -311,8 +318,8 @@ const ArtifactRenderer = {
       `;
     }).join('');
 
-    const branchLabel = activeBranch ? activeBranch.shortName : 'Rama A (Base)';
-    const headerStatus = isComplete ? 'Arquitectura Lambda Completa (5/5)' : `Mapa en evolución (${verifiedCount}/${total} verificadas)`;
+    const branchLabel = activeBranch ? activeBranch.shortName : 'Rama A · Base';
+    const headerStatus = isComplete ? 'Arquitectura Lambda Completa' : 'Arquitectura Lambda en evolución';
 
     return `
       <svg id="${svgId}" viewBox="0 0 ${W} ${H}" class="w-full h-auto block rounded-xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa visual del pipeline de datos">
@@ -351,12 +358,12 @@ const ArtifactRenderer = {
 
   render(pulseStageId = null) {
     const host = document.getElementById('artifact-svg-host');
-    const statusPill = document.getElementById('artifact-status-pill');
     const branchPill = document.getElementById('artifact-branch-pill');
     const branchDeltaHost = document.getElementById('artifact-branch-delta');
+    const loadSelectorHost = document.getElementById('artifact-load-selector');
     const completeBanner = document.getElementById('artifact-complete-banner');
     const metricsHost = document.getElementById('artifact-live-metrics');
-    const headerBadge = document.getElementById('header-artifact-badge');
+    const collapsedLoadPill = document.getElementById('header-collapsed-load-pill');
 
     const verified = AppState.getVerifiedCount();
     const total = AppState.getTotalStages();
@@ -364,20 +371,42 @@ const ArtifactRenderer = {
     const activeBranch = AppState.getActiveBranch();
     const isAltBranch = Boolean(activeBranch && activeBranch.id !== 'branch-a' && AppState.branches.length >= 2);
 
-    if (statusPill) {
-      statusPill.innerText = isComplete ? '✓ Completado (5/5)' : `${verified}/${total} verificadas`;
-      statusPill.className = isComplete
-        ? 'text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-success shrink-0'
-        : 'text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-brand shrink-0';
+    if (collapsedLoadPill) {
+      const kVal = Math.round((AppState.globalLoadRate || 5000) / 1000);
+      collapsedLoadPill.innerText = `Carga: ${kVal}k`;
     }
-    if (headerBadge) {
-      headerBadge.innerText = `${verified}/${total}`;
-    }
+
     if (branchPill && activeBranch) {
       branchPill.innerText = activeBranch.shortName;
       branchPill.className = isAltBranch
         ? 'text-xs font-mono font-bold px-2 py-0.5 mt-0.5 rounded-md badge-brand inline-block truncate'
         : 'text-xs font-mono theme-text-secondary block truncate';
+    }
+
+    // Selector único global de carga (Propuesta 4)
+    if (loadSelectorHost) {
+      loadSelectorHost.innerHTML = `
+        <div class="px-3 py-2 rounded-xl surface-1 border theme-border flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-bold theme-text-secondary inline-flex items-center gap-1.5">
+            <i data-lucide="gauge" class="w-3.5 h-3.5 text-brand-500"></i>
+            <span>Carga global:</span>
+          </span>
+          <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Selector global de carga del pipeline">
+            ${PipelineSimulator.LOAD_PRESETS.map(pr => {
+              const active = AppState.globalLoadRate === pr.rate;
+              return `
+                <button
+                  type="button"
+                  data-action="set-global-load-rate"
+                  data-rate="${pr.rate}"
+                  aria-pressed="${active ? 'true' : 'false'}"
+                  class="load-preset-btn px-2 py-1 rounded-lg text-xs font-mono font-bold cursor-pointer transition-colors ${active ? 'is-selected' : ''}"
+                >${pr.shortLabel}</button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
     }
 
     if (branchDeltaHost) {
@@ -454,7 +483,7 @@ const ArtifactRenderer = {
           <div class="p-3.5 rounded-xl badge-success space-y-2.5 animate-attention-once">
             <div class="flex items-start justify-between gap-2">
               <div class="space-y-0.5">
-                <strong class="text-xs font-extrabold block">Artefacto Final Completado (5/5)</strong>
+                <strong class="text-xs font-extrabold block">Artefacto Final Completado</strong>
                 <p class="text-xs leading-snug">Arquitectura Lambda verificada de punta a punta (${PipelineSimulator.formatInt(AppState.globalLoadRate)} ev/s · pico ${maxLatency} ms · ${latestHdfsGb} GB/h HDFS).</p>
               </div>
               <i data-lucide="award" class="w-5 h-5 shrink-0"></i>

@@ -65,7 +65,7 @@ const StepwiseWorkbench = {
         if (event === 'scenario_changed' || event === 'branch_created' || event === 'branch_adopted' || event === 'branch_restored') {
           this.hideBranchUndoBanner();
         }
-        if ((event === 'stage_unlocked' || event === 'all_verified') && payload && payload.autoOpenArtifact && window.openArtifactPanel) {
+        if ((event === 'stage_unlocked' || event === 'stage_verified' || event === 'branch_created' || event === 'all_verified') && payload && payload.autoOpenArtifact && window.openArtifactPanel) {
           window.openArtifactPanel();
         }
 
@@ -114,6 +114,23 @@ const StepwiseWorkbench = {
         this.patchCardAfterAssumptionChange(payload);
         this.renderWorkspaceBranchBar();
         if (window.ArtifactRenderer) ArtifactRenderer.render(payload.stageId);
+      } else if (event === 'global_load_changed' && payload) {
+        CodeTemplates.STAGE_ORDER.forEach(id => {
+          if (AppState.isStageUnlocked(id)) {
+            this.rerenderSinglePhaseSection(id);
+          }
+        });
+        this.renderHeaderSync();
+        this.renderWorkspaceBranchBar();
+        if (window.ArtifactRenderer) ArtifactRenderer.render(payload.bottleneckStages && payload.bottleneckStages[0] ? payload.bottleneckStages[0] : null);
+      } else if (event === 'dependents_synced' && payload) {
+        this.renderAll(payload.stageIds && payload.stageIds[0] ? payload.stageIds[0] : null);
+        (payload.stageIds || []).forEach(id => {
+          const st = AppState.stages[id];
+          if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
+            this.flashCodeLines(id, st.lastAffectedLines);
+          }
+        });
       } else if (event === 'load_evaluated' && payload) {
         this.patchCardExecutionOutput(payload.stageId);
         this.renderHeaderSync();
@@ -215,7 +232,9 @@ const StepwiseWorkbench = {
     bar.classList.remove('hidden');
     const active = AppState.getActiveBranch();
     const isAlt = Boolean(active && active.id !== 'branch-a');
-    const impact = isAlt ? AppState.getBranchImpactSummary(active.id) : null;
+    const artifactPanel = document.getElementById('artifact-panel');
+    const isArtifactCollapsed = Boolean(artifactPanel && artifactPanel.classList.contains('panel-collapsed-right'));
+    const impact = (isAlt && isArtifactCollapsed) ? AppState.getBranchImpactSummary(active.id) : null;
     const atLimit = branches.length >= AppState.MAX_ACTIVE_BRANCHES;
 
     const tabsHtml = branches.map(b => {
@@ -237,26 +256,22 @@ const StepwiseWorkbench = {
       `;
     }).join('');
 
-    let impactRowHtml = '';
-    if (isAlt && impact) {
-      const latBadgeClass = impact.latencyChanged
-        ? (impact.latencyImproved ? 'badge-success' : 'badge-error')
-        : 'surface-2 theme-text-secondary border theme-border';
-      const hdfsBadgeClass = impact.hdfsChanged
-        ? (impact.hdfsImproved ? 'badge-success' : 'badge-warn')
-        : 'surface-2 theme-text-secondary border theme-border';
-
-      impactRowHtml = `
-        <div class="pt-2 mt-2 border-t theme-border flex items-center justify-between gap-2.5 flex-wrap">
-          <div class="flex items-center gap-2 flex-wrap text-xs">
-            <span class="font-bold theme-text-secondary">vs. Rama A · Base (${PipelineSimulator.formatInt(impact.evalLoad)} ev/s):</span>
-            <span id="branch-delta-latency" class="px-2 py-0.5 rounded-md font-mono font-bold ${latBadgeClass}">
-              Latencia RT: ${impact.baseLatencyMs} ms → ${impact.otherLatencyMs} ms
-            </span>
-            <span id="branch-delta-hdfs" class="px-2 py-0.5 rounded-md font-mono font-bold ${hdfsBadgeClass}">
-              HDFS: ${impact.baseHdfsGb} GB/h → ${impact.otherHdfsGb} GB/h
-            </span>
+    // Acciones de cierre en rama alternativa + micro-resumen SOLO si el panel de Artefacto está cerrado
+    let altRowHtml = '';
+    if (isAlt) {
+      const collapsedDeltaHtml = (isArtifactCollapsed && impact)
+        ? `
+          <div id="branch-bar-collapsed-summary" class="flex items-center gap-2 flex-wrap text-xs">
+            <span class="theme-text-secondary font-semibold">vs. Base:</span>
+            <span class="font-mono font-bold theme-text-primary">Latencia ${impact.baseLatencyMs}→${impact.otherLatencyMs} ms · HDFS ${impact.baseHdfsGb}→${impact.otherHdfsGb} GB/h</span>
+            <button type="button" onclick="openArtifactPanel()" class="btn-secondary px-2 py-0.5 text-xs">Ver mapa</button>
           </div>
+        `
+        : `<span class="text-xs theme-text-secondary">Comparativa de impacto activa en el panel derecho.</span>`;
+
+      altRowHtml = `
+        <div class="pt-2 mt-2 border-t theme-border flex items-center justify-between gap-2.5 flex-wrap">
+          ${collapsedDeltaHtml}
           <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
             <button id="btn-adopt-branch" type="button" data-action="adopt-active-branch" class="btn-primary px-3 py-1 text-xs">
               <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
@@ -292,7 +307,7 @@ const StepwiseWorkbench = {
             <span>Comparar código</span>
           </button>
         </div>
-        ${impactRowHtml}
+        ${altRowHtml}
       </div>
     `;
     if (window.lucide) lucide.createIcons();
@@ -708,31 +723,13 @@ const StepwiseWorkbench = {
   buildCompleteSectionHtml() {
     return `
       <section class="chat-turn pl-[48px]" data-complete-turn="true">
-        <article class="p-5 rounded-2xl surface-1 border border-emerald-500/60 space-y-3">
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl badge-success flex items-center justify-center shrink-0">
-              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-            </span>
-            <div>
-              <h3 class="text-sm font-extrabold theme-text-primary">Pipeline de 5 fases completado y verificado</h3>
-              <p class="text-xs theme-text-secondary">El mapa final está destacado en el panel derecho. Puedes bifurcar cualquier fase verificada para probar hipótesis o exportar todo.</p>
-            </div>
+        <div class="px-4 py-2.5 rounded-xl surface-1 border border-emerald-500/50 flex items-center justify-between gap-3 flex-wrap text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+            <span class="theme-text-primary font-semibold">Pipeline completo y verificado — revisa el mapa final y las descargas en el panel derecho.</span>
           </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" onclick="openArtifactZoomModal()" class="btn-secondary px-3 py-1.5 text-xs">
-              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
-              <span>Ampliar mapa final</span>
-            </button>
-            <button type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-secondary px-3 py-1.5 text-xs">
-              <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
-              <span>Descargar PNG</span>
-            </button>
-            <button type="button" onclick="openDeliverableModal()" class="btn-primary px-3.5 py-1.5 text-xs">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>Exportar Código y Guía</span>
-            </button>
-          </div>
-        </article>
+          <button type="button" onclick="openArtifactPanel()" class="btn-secondary px-2.5 py-1 text-xs shrink-0">Ver mapa final</button>
+        </div>
       </section>
     `;
   },
@@ -740,25 +737,32 @@ const StepwiseWorkbench = {
   // ============================================================================
   // TARJETA DE FASE STEPWISE (COLAPSABLE SI VERIFICADA, DESPLEGADA SI ACTIVA)
   // ============================================================================
+  buildStageStatusBadgeHtml(stageId) {
+    const st = AppState.stages[stageId];
+    const isVerified = AppState.isStageVerified(stageId);
+    const isStale = Boolean(st && st.staleUpstream);
+    const hasBottleneck = Boolean(st && st.executionResult && st.executionResult.status === 'bottleneck');
+
+    if (isStale) {
+      return `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-warn inline-flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3 h-3"></i><span>Conflicto</span></span>`;
+    }
+    if (hasBottleneck) {
+      return `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-error inline-flex items-center gap-1"><i data-lucide="alert-octagon" class="w-3 h-3"></i><span>Cuello de botella</span></span>`;
+    }
+    if (isVerified) {
+      const latTxt = st.executionResult ? ` · ${st.executionResult.latencyMs} ms` : '';
+      return `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-success inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3 h-3"></i><span>Verificada${latTxt}</span></span>`;
+    }
+    return `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-brand inline-flex items-center gap-1"><i data-lucide="edit-3" class="w-3 h-3"></i><span>En curso</span></span>`;
+  },
+
   buildStageCardHtml(stageId) {
     const st = AppState.stages[stageId];
     const pal = AppState.getStagePalette(stageId);
     const isDes = window.isDesignerMode && window.isDesignerMode();
-    const isVerified = AppState.isStageVerified(stageId);
     const isStale = Boolean(st.staleUpstream);
-    const hasBottleneck = Boolean(st.executionResult && st.executionResult.status === 'bottleneck');
-    const guide = st.studentGuide || {};
     const qaCount = (st.nestedQuestions || []).length;
-
-    let statusBadge = `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-brand inline-flex items-center gap-1"><i data-lucide="edit-3" class="w-3 h-3"></i><span>En curso</span></span>`;
-    if (isStale) {
-      statusBadge = `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-warn inline-flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3 h-3"></i><span>Re-verificar</span></span>`;
-    } else if (hasBottleneck) {
-      statusBadge = `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-error inline-flex items-center gap-1"><i data-lucide="alert-octagon" class="w-3 h-3"></i><span>Cuello de botella</span></span>`;
-    } else if (isVerified) {
-      const latTxt = st.executionResult ? ` · ${st.executionResult.latencyMs} ms` : '';
-      statusBadge = `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-success inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3 h-3"></i><span>Verificada${latTxt}</span></span>`;
-    }
+    const statusBadge = `<span data-stage-status-wrap="${stageId}">${this.buildStageStatusBadgeHtml(stageId)}</span>`;
 
     // Punto de creación local de ramas (Fork It, CHI '21): visible en tarjetas de etapas verificadas
     const forkButtonHtml = st.verified ? `
@@ -768,21 +772,34 @@ const StepwiseWorkbench = {
       </button>
     ` : '';
 
+    const staleIds = AppState.getStaleDependentStageIds ? AppState.getStaleDependentStageIds() : [];
     const staleBannerHtml = isStale ? `
       <div class="px-5 py-3 badge-warn border-x-0 border-t-0 flex items-center justify-between gap-3 flex-wrap animate-attention-once" role="alert" data-stale-banner="${stageId}">
         <div class="flex items-start gap-2 min-w-0">
           <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
           <div class="text-xs leading-snug">
-            <strong class="font-bold">Asunción previa modificada — Re-verificar código</strong>
-            <span class="block">Cambio en Etapa ${this.esc(st.staleUpstream.sourceStageId)}: ${this.esc(st.staleUpstream.changedSummary)}.</span>
+            <strong class="font-bold">Conflicto tras cambio en Etapa ${this.esc(st.staleUpstream.sourceStageId)} — Re-verificar integración</strong>
+            <span class="block">${this.esc(st.staleUpstream.conflictReason || st.staleUpstream.changedSummary)}</span>
           </div>
         </div>
-        <button type="button" data-action="sync-reverify" data-stage-id="${stageId}" class="btn-brand px-3 py-1.5 text-xs shrink-0">
-          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-          <span>Sincronizar y re-verificar</span>
-        </button>
+        ${staleIds.length > 1 ? `
+          <button type="button" data-action="sync-all-dependents" class="btn-brand px-3 py-1.5 text-xs shrink-0">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Sincronizar dependientes (${staleIds.length})</span>
+          </button>
+        ` : `
+          <button type="button" data-action="sync-reverify" data-stage-id="${stageId}" class="btn-brand px-3 py-1.5 text-xs shrink-0">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Sincronizar y re-verificar</span>
+          </button>
+        `}
       </div>
-    ` : '';
+    ` : (st.autoSyncNotice ? `
+      <div class="px-5 py-2 badge-success border-x-0 border-t-0 flex items-center gap-2 text-xs" data-autosync-banner="${stageId}">
+        <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
+        <span class="font-medium">${this.esc(st.autoSyncNotice.message)}</span>
+      </div>
+    ` : '');
 
     // Vista compacta colapsada para fases ya verificadas (reduce scroll sin perder contexto)
     if (st.collapsed) {
@@ -871,12 +888,8 @@ const StepwiseWorkbench = {
                 <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                 <span>Refinar prompt</span>
               </button>
-              <button type="button" data-action="explain-stage" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1 text-xs" title="Explicar esta etapa aquí sin alterar el código">
-                <i data-lucide="help-circle" class="w-3.5 h-3.5 text-brand-500"></i>
-                <span>Solo Explicar</span>
-              </button>
-              <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1 text-xs" title="Escribir una pregunta sobre esta etapa">
-                <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-sky-500"></i>
+              <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1 text-xs" title="Preguntar o pedir explicación anidada en esta etapa">
+                <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500"></i>
                 <span>Preguntar</span>
               </button>
               ${forkButtonHtml}
@@ -886,13 +899,7 @@ const StepwiseWorkbench = {
             </div>
           </div>
 
-          <p class="text-xs theme-text-primary leading-relaxed">${this.esc(st.subgoal)}</p>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-            <div class="px-3 py-2 rounded-xl surface-2"><span class="theme-text-secondary font-bold block">Entrada</span><span class="theme-text-primary">${this.esc(guide.input || 'Flujo anterior')}</span></div>
-            <div class="px-3 py-2 rounded-xl surface-2"><span class="theme-text-secondary font-bold block">Proceso</span><span class="theme-text-primary">${this.esc(guide.process || st.roleLabel)}</span></div>
-            <div class="px-3 py-2 rounded-xl surface-2"><span class="theme-text-secondary font-bold block">Salida</span><span class="theme-text-primary">${this.esc(guide.output || 'Siguiente etapa')}</span></div>
-          </div>
+          <p class="text-xs theme-text-secondary leading-snug">${this.esc(st.subgoal)}</p>
 
           ${isDes && st.rubricBadge ? `
             <div class="flex items-center gap-2 flex-wrap text-xs">
@@ -921,53 +928,63 @@ const StepwiseWorkbench = {
     `;
   },
 
-  buildAssumptionsSectionInnerHtml(st) {
-    const schema = CodeTemplates.ASSUMPTION_SCHEMAS[st.id] || [];
-    const totalCount = schema.length + (st.customAssumptions || []).length;
+  buildSingleAssumptionFieldHtml(st, item) {
+    const currentVal = st.params[item.key];
+    const fieldId = `assump-${st.id}-${item.key}`;
+    const helpHtml = item.help ? `<p class="assumption-help">${this.esc(item.help)}</p>` : '';
 
-    const rowsHtml = schema.map(item => {
-      const currentVal = st.params[item.key];
-      const fieldId = `assump-${st.id}-${item.key}`;
-
-      if (item.control === 'select') {
-        return `
-          <div class="space-y-1.5" data-assumption-row="${st.id}-${item.key}">
-            <label for="${fieldId}" class="text-xs font-bold theme-text-primary block">${this.esc(item.label)}</label>
-            <select
-              id="${fieldId}"
-              data-assumption-select="true"
-              data-stage-id="${st.id}"
-              data-param-key="${item.key}"
-              class="w-full theme-input rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
-            >
-              ${item.options.map(opt => `<option value="${this.esc(opt.value)}" ${String(currentVal) === String(opt.value) ? 'selected' : ''}>${this.esc(opt.label)}</option>`).join('')}
-            </select>
-          </div>
-        `;
-      }
-
+    if (item.control === 'select') {
       return `
-        <div class="space-y-1.5" data-assumption-row="${st.id}-${item.key}">
-          <span id="${fieldId}-lbl" class="text-xs font-bold theme-text-primary block">${this.esc(item.label)}</span>
-          <div class="flex flex-wrap gap-2" role="group" aria-labelledby="${fieldId}-lbl">
-            ${item.options.map(opt => {
-              const active = String(currentVal) === String(opt.value);
-              return `
-                <button
-                  type="button"
-                  data-action="set-assumption-chip"
-                  data-stage-id="${st.id}"
-                  data-param-key="${item.key}"
-                  data-param-value="${this.esc(opt.value)}"
-                  aria-pressed="${active ? 'true' : 'false'}"
-                  class="assumption-chip px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${active ? 'is-selected' : ''}"
-                >${this.esc(opt.label)}</button>
-              `;
-            }).join('')}
-          </div>
+        <div class="space-y-1" data-assumption-row="${st.id}-${item.key}" data-assumption-tier="${item.tier || 'core'}">
+          <label for="${fieldId}" class="text-xs font-bold theme-text-primary block">${this.esc(item.label)}</label>
+          ${helpHtml}
+          <select
+            id="${fieldId}"
+            data-assumption-select="true"
+            data-stage-id="${st.id}"
+            data-param-key="${item.key}"
+            class="w-full theme-input rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            ${item.options.map(opt => `<option value="${this.esc(opt.value)}" ${String(currentVal) === String(opt.value) ? 'selected' : ''}>${this.esc(opt.label)}</option>`).join('')}
+          </select>
         </div>
       `;
-    }).join('');
+    }
+
+    return `
+      <div class="space-y-1" data-assumption-row="${st.id}-${item.key}" data-assumption-tier="${item.tier || 'core'}">
+        <span id="${fieldId}-lbl" class="text-xs font-bold theme-text-primary block">${this.esc(item.label)}</span>
+        ${helpHtml}
+        <div class="flex flex-wrap gap-2 pt-0.5" role="group" aria-labelledby="${fieldId}-lbl">
+          ${item.options.map(opt => {
+            const active = String(currentVal) === String(opt.value);
+            return `
+              <button
+                type="button"
+                data-action="set-assumption-chip"
+                data-stage-id="${st.id}"
+                data-param-key="${item.key}"
+                data-param-value="${this.esc(opt.value)}"
+                aria-pressed="${active ? 'true' : 'false'}"
+                class="assumption-chip px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${active ? 'is-selected' : ''}"
+              >${this.esc(opt.label)}</button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  buildAssumptionsSectionInnerHtml(st) {
+    const schema = CodeTemplates.ASSUMPTION_SCHEMAS[st.id] || [];
+    const coreItems = schema.filter(item => item.tier !== 'advanced');
+    const advItems = schema.filter(item => item.tier === 'advanced');
+    const totalCount = schema.length + (st.customAssumptions || []).length;
+    const isDirty = AppState.isStageDirty(st.id);
+    const showAdv = Boolean(st.showAdvancedAssumptions);
+
+    const coreRowsHtml = coreItems.map(item => this.buildSingleAssumptionFieldHtml(st, item)).join('');
+    const advRowsHtml = advItems.map(item => this.buildSingleAssumptionFieldHtml(st, item)).join('');
 
     const customHtml = (st.customAssumptions || []).length > 0 ? `
       <div class="flex flex-wrap gap-2" data-custom-assumptions="${st.id}">
@@ -986,48 +1003,52 @@ const StepwiseWorkbench = {
           <h3 id="assump-head-${st.id}" class="text-xs font-extrabold theme-text-primary">Asunciones editables</h3>
           <span class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-brand" data-assump-count="${st.id}">${totalCount} activas</span>
         </div>
-        <button type="button" data-action="reset-stage" data-stage-id="${st.id}" class="btn-secondary px-2.5 py-1 text-xs">
+        <button
+          type="button"
+          data-action="reset-stage"
+          data-stage-id="${st.id}"
+          data-reset-stage-btn="${st.id}"
+          class="btn-secondary px-2.5 py-1 text-xs ${isDirty ? '' : 'hidden'}"
+        >
           <i data-lucide="history" class="w-3.5 h-3.5"></i>
           <span>Restablecer etapa</span>
         </button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        ${rowsHtml}
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5" data-core-assumptions="${st.id}">
+        ${coreRowsHtml}
       </div>
 
       ${customHtml}
 
-      <div class="pt-2 border-t theme-border flex items-center justify-between gap-3 flex-wrap">
-        <form data-form="add-custom-assumption" data-stage-id="${st.id}" class="flex items-center gap-2 flex-1 min-w-[230px]" novalidate>
+      <div class="pt-1">
+        <button
+          type="button"
+          data-action="toggle-advanced-assumptions"
+          data-stage-id="${st.id}"
+          aria-expanded="${showAdv ? 'true' : 'false'}"
+          aria-controls="advanced-assumptions-${st.id}"
+          class="btn-secondary px-2.5 py-1 text-xs"
+        >
+          <i data-lucide="${showAdv ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5 text-brand-500"></i>
+          <span>${showAdv ? 'Ocultar parámetros secundarios' : `Más parámetros (${advItems.length})`}</span>
+        </button>
+      </div>
+
+      <div id="advanced-assumptions-${st.id}" data-advanced-assumptions="${st.id}" class="${showAdv ? 'space-y-3 pt-2.5 border-t theme-border' : 'hidden'}">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          ${advRowsHtml}
+        </div>
+        <form data-form="add-custom-assumption" data-stage-id="${st.id}" class="flex items-center gap-2 flex-wrap" novalidate>
           <label for="input-custom-assump-${st.id}" class="sr-only">Agregar parámetro a Etapa ${st.id}</label>
           <input
             id="input-custom-assump-${st.id}"
             type="text"
             placeholder="+ Agregar parámetro (ej. acks='all', max.poll.records=500)..."
-            class="flex-1 theme-input rounded-lg px-2.5 py-1.5 text-xs"
+            class="flex-1 min-w-[200px] theme-input rounded-lg px-2.5 py-1.5 text-xs"
           >
           <button type="submit" class="btn-secondary px-2.5 py-1.5 text-xs shrink-0">+ Agregar parámetro</button>
         </form>
-
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-xs font-bold theme-text-secondary">Carga:</span>
-          <div class="flex items-center gap-1.5" role="group" aria-label="Carga simulada Etapa ${st.id}">
-            ${PipelineSimulator.LOAD_PRESETS.map(pr => {
-              const active = st.loadRate === pr.rate;
-              return `
-                <button
-                  type="button"
-                  data-action="set-load-rate"
-                  data-stage-id="${st.id}"
-                  data-rate="${pr.rate}"
-                  aria-pressed="${active ? 'true' : 'false'}"
-                  class="load-preset-btn px-2 py-1 rounded-lg text-xs font-mono font-bold cursor-pointer transition-colors ${active ? 'is-selected' : ''}"
-                >${pr.shortLabel}</button>
-              `;
-            }).join('')}
-          </div>
-        </div>
       </div>
     `;
   },
@@ -1093,10 +1114,12 @@ const StepwiseWorkbench = {
               <i data-lucide="zap" class="w-3.5 h-3.5"></i>
               <span>${this.esc(res.optimalFix.label)}</span>
             </button>
-            <button type="button" data-action="reset-stage" data-stage-id="${st.id}" class="btn-secondary px-2.5 py-1.5 text-xs">
-              <i data-lucide="history" class="w-3.5 h-3.5"></i>
-              <span>Restablecer</span>
-            </button>
+            ${AppState.isStageDirty(st.id) ? `
+              <button type="button" data-action="reset-stage" data-stage-id="${st.id}" class="btn-secondary px-2.5 py-1.5 text-xs">
+                <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                <span>Restablecer</span>
+              </button>
+            ` : ''}
           </div>
         ` : ''}
       </div>
@@ -1183,42 +1206,52 @@ const StepwiseWorkbench = {
   // ============================================================================
   // ACTUALIZACIÓN REACTIVA IN-PLACE (PRESERVA FOCO + FLASH 450 MS)
   // ============================================================================
-  patchCardAfterAssumptionChange({ stageId, affectedLines, impactedDownstream }) {
+  patchCardAfterAssumptionChange({ stageId, affectedLines, impactedDownstream, expandedAdvanced }) {
     const st = AppState.stages[stageId];
     if (!st) return;
 
     const card = document.getElementById(`stage-card-${stageId}`);
     if (card) {
-      card.querySelectorAll('[data-action="set-assumption-chip"]').forEach(btn => {
-        const key = btn.getAttribute('data-param-key');
-        const val = btn.getAttribute('data-param-value');
-        const active = String(st.params[key]) === String(val);
-        btn.classList.toggle('is-selected', active);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      });
+      if (expandedAdvanced) {
+        const assumpSec = card.querySelector(`[aria-labelledby="assump-head-${stageId}"]`);
+        if (assumpSec) assumpSec.innerHTML = this.buildAssumptionsSectionInnerHtml(st);
+      } else {
+        card.querySelectorAll('[data-action="set-assumption-chip"]').forEach(btn => {
+          const key = btn.getAttribute('data-param-key');
+          const val = btn.getAttribute('data-param-value');
+          const active = String(st.params[key]) === String(val);
+          btn.classList.toggle('is-selected', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
 
-      card.querySelectorAll('[data-assumption-select="true"]').forEach(sel => {
-        const key = sel.getAttribute('data-param-key');
-        if (sel.value !== String(st.params[key])) sel.value = String(st.params[key]);
-      });
+        card.querySelectorAll('[data-assumption-select="true"]').forEach(sel => {
+          const key = sel.getAttribute('data-param-key');
+          if (sel.value !== String(st.params[key])) sel.value = String(st.params[key]);
+        });
 
-      const schema = CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || [];
-      const countBadge = card.querySelector(`[data-assump-count="${stageId}"]`);
-      if (countBadge) countBadge.innerText = `${schema.length + st.customAssumptions.length} activas`;
+        const schema = CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || [];
+        const countBadge = card.querySelector(`[data-assump-count="${stageId}"]`);
+        if (countBadge) countBadge.innerText = `${schema.length + st.customAssumptions.length} activas`;
 
-      const customWrap = card.querySelector(`[data-custom-assumptions="${stageId}"]`);
-      if (customWrap) {
-        if (st.customAssumptions.length > 0) {
-          customWrap.className = 'flex flex-wrap gap-2';
-          customWrap.innerHTML = st.customAssumptions.map((txt, idx) => `
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg badge-brand text-xs font-medium">
-              <span>+ ${this.esc(txt)}</span>
-              <button type="button" data-action="remove-custom-assumption" data-stage-id="${stageId}" data-custom-idx="${idx}" aria-label="Quitar parámetro ${this.esc(txt)}" class="cursor-pointer font-bold px-1">×</button>
-            </span>
-          `).join('');
-        } else {
-          customWrap.className = 'hidden';
-          customWrap.innerHTML = '';
+        const resetBtn = card.querySelector(`[data-reset-stage-btn="${stageId}"]`);
+        if (resetBtn) {
+          resetBtn.classList.toggle('hidden', !AppState.isStageDirty(stageId));
+        }
+
+        const customWrap = card.querySelector(`[data-custom-assumptions="${stageId}"]`);
+        if (customWrap) {
+          if (st.customAssumptions.length > 0) {
+            customWrap.className = 'flex flex-wrap gap-2';
+            customWrap.innerHTML = st.customAssumptions.map((txt, idx) => `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg badge-brand text-xs font-medium">
+                <span>+ ${this.esc(txt)}</span>
+                <button type="button" data-action="remove-custom-assumption" data-stage-id="${stageId}" data-custom-idx="${idx}" aria-label="Quitar parámetro ${this.esc(txt)}" class="cursor-pointer font-bold px-1">×</button>
+              </span>
+            `).join('');
+          } else {
+            customWrap.className = 'hidden';
+            customWrap.innerHTML = '';
+          }
         }
       }
     }
@@ -1258,14 +1291,9 @@ const StepwiseWorkbench = {
     const st = AppState.stages[stageId];
     if (!st) return;
 
-    const card = document.getElementById(`stage-card-${stageId}`);
-    if (card) {
-      card.querySelectorAll('[data-action="set-load-rate"]').forEach(btn => {
-        const rate = parseInt(btn.getAttribute('data-rate'), 10);
-        const active = rate === st.loadRate;
-        btn.classList.toggle('is-selected', active);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      });
+    const statusWrap = document.querySelector(`[data-stage-status-wrap="${stageId}"]`);
+    if (statusWrap) {
+      statusWrap.innerHTML = this.buildStageStatusBadgeHtml(stageId);
     }
 
     const outEl = document.getElementById(`exec-output-${stageId}`);
@@ -1386,7 +1414,7 @@ const StepwiseWorkbench = {
       return;
     }
 
-    // 2. Modo consulta anidada dirigida a una fase específica
+    // 2. Modo consulta anidada dirigida a una fase específica (+ chip rápido 1-clic de explicación)
     if (AppState.askingStageId) {
       const st = AppState.stages[AppState.askingStageId];
       const pal = AppState.getStagePalette(st.id);
@@ -1397,7 +1425,10 @@ const StepwiseWorkbench = {
               <i data-lucide="message-circle-question" class="w-3.5 h-3.5"></i>
               <span>Preguntando en Fase ${this.esc(st.id)} (${this.esc(st.railTitle)})</span>
             </span>
-            <span class="text-xs theme-text-secondary">La respuesta se anidará dentro de esta sección sin alterar el código.</span>
+            <button id="btn-ask-quick-explain" type="button" data-action="explain-stage" data-stage-id="${st.id}" class="btn-secondary px-2.5 py-1 text-xs">
+              <i data-lucide="help-circle" class="w-3.5 h-3.5 text-brand-500"></i>
+              <span>¿Cómo funciona esta etapa?</span>
+            </button>
           </div>
           <button type="button" data-action="cancel-ask" class="btn-secondary px-2.5 py-1 text-xs shrink-0">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
@@ -1688,17 +1719,21 @@ const StepwiseWorkbench = {
       } else if (action === 'set-assumption-chip') {
         AppState.dismissEphemeralNotice();
         AppState.updateStageAssumption(stageId, btn.getAttribute('data-param-key'), btn.getAttribute('data-param-value'));
+      } else if (action === 'toggle-advanced-assumptions') {
+        AppState.toggleAdvancedAssumptions(stageId);
       } else if (action === 'remove-custom-assumption') {
         AppState.removeCustomAssumption(stageId, parseInt(btn.getAttribute('data-custom-idx'), 10));
-      } else if (action === 'set-load-rate') {
+      } else if (action === 'set-global-load-rate' || action === 'set-load-rate') {
         AppState.dismissEphemeralNotice();
-        AppState.setStageLoadRate(stageId, parseInt(btn.getAttribute('data-rate'), 10));
+        AppState.setGlobalLoadRate(parseInt(btn.getAttribute('data-rate'), 10));
       } else if (action === 'verify-stage') {
         AppState.verifyAndExecuteStage(stageId);
       } else if (action === 'apply-optimal-fix') {
         AppState.applyOptimalBottleneckFix(stageId);
       } else if (action === 'sync-reverify') {
         AppState.syncAndReverifyStage(stageId);
+      } else if (action === 'sync-all-dependents') {
+        AppState.syncAllDependentStages();
       } else if (action === 'reset-stage') {
         AppState.resetStage(stageId);
       } else if (action === 'toggle-collapse') {
@@ -1714,9 +1749,9 @@ const StepwiseWorkbench = {
           }).catch(() => {});
         }
       } else if (action === 'fork-from-stage') {
-        if (window.BranchManager) BranchManager.openBranchModal(stageId);
+        if (window.BranchManager) BranchManager.openBranchPopover(stageId, btn);
       } else if (action === 'open-fork-modal') {
-        if (window.BranchManager) BranchManager.openBranchModal();
+        if (window.BranchManager) BranchManager.openBranchPopover(null, btn);
       } else if (action === 'switch-branch') {
         const branchId = btn.getAttribute('data-branch-id');
         if (branchId) AppState.setActiveBranch(branchId);

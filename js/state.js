@@ -172,6 +172,8 @@ const AppState = {
       params: CodeTemplates.getDefaultParams(stageId),
       customAssumptions: [],
       nestedQuestions: [],
+      showAdvancedAssumptions: false,
+      autoSyncNotice: null,
       manualCode: null,
       codeEditMode: false,
       unlocked: false,
@@ -183,6 +185,36 @@ const AppState = {
       lastAffectedLines: [],
       lastFlashToken: 0
     };
+  },
+
+  isStageDirty(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return false;
+    const defaults = CodeTemplates.getDefaultParams(stageId);
+    const paramsChanged = Object.keys(defaults).some(k => String(st.params[k]) !== String(defaults[k]));
+    return Boolean(
+      paramsChanged ||
+      (st.customAssumptions && st.customAssumptions.length > 0) ||
+      st.manualCode !== null ||
+      st.refinedComparison !== null
+    );
+  },
+
+  hasAdvancedKey(stageId, keys = []) {
+    const schema = CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || [];
+    return keys.some(k => {
+      if (k === 'custom' || String(k).startsWith('custom:')) return true;
+      const item = schema.find(s => s.key === k);
+      return Boolean(item && item.tier === 'advanced');
+    });
+  },
+
+  toggleAdvancedAssumptions(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return;
+    st.showAdvancedAssumptions = !st.showAdvancedAssumptions;
+    this.syncActiveBranchState();
+    this.notify('stage_ui_toggled', { stageId });
   },
 
   loadScenario(scenarioId = 'lab-bigdata-pipeline') {
@@ -804,7 +836,7 @@ const AppState = {
   },
 
   // ============================================================================
-  // EDICIÓN DE ASUNCIONES → CÓDIGO REACTIVO + PROPAGACIÓN DOWNSTREAM + ARTEFACTO
+  // EDICIÓN DE ASUNCIONES → CÓDIGO REACTIVO + AUTO-SINCRONIZACIÓN INTELIGENTE
   // ============================================================================
   updateStageAssumption(stageId, key, value, options = {}) {
     const st = this.stages[stageId];
@@ -814,6 +846,10 @@ const AppState = {
     st.params[key] = String(value);
     st.manualCode = null;
     st.codeEditMode = false;
+    st.autoSyncNotice = null;
+    if (this.hasAdvancedKey(stageId, [key])) {
+      st.showAdvancedAssumptions = true;
+    }
 
     const upstream = this.getUpstreamContext();
     const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, [key]);
@@ -821,8 +857,8 @@ const AppState = {
     st.lastAffectedLines = generated.affectedLines;
     st.lastFlashToken = this.flashSeq;
 
-    if (st.executionResult) {
-      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    if (st.executionResult || st.verified) {
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
     }
 
     const schemaItem = (CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || []).find(item => item.key === key);
@@ -831,7 +867,7 @@ const AppState = {
       : value;
     const changeSummary = `${schemaItem ? schemaItem.label : key}: ${optLabel}`;
 
-    const impactedDownstream = this.markDownstreamStale(stageId, key, String(value), changeSummary);
+    const propResult = this.propagateUpstreamChange(stageId, [key], changeSummary);
     this.lastActionHtaPlan = `Plan 2.3.1 · Parámetro ajustado en Etapa ${stageId} (${changeSummary})`;
     this.syncActiveBranchState();
 
@@ -840,9 +876,17 @@ const AppState = {
       changedKeys: [key],
       affectedLines: generated.affectedLines,
       flashToken: st.lastFlashToken,
-      impactedDownstream
+      impactedDownstream: propResult.touchedIds,
+      autoSyncedDownstream: propResult.autoSyncedIds,
+      conflictedDownstream: propResult.conflictedIds,
+      expandedAdvanced: this.hasAdvancedKey(stageId, [key])
     });
-    return { affectedLines: generated.affectedLines, impactedDownstream };
+    return {
+      affectedLines: generated.affectedLines,
+      impactedDownstream: propResult.touchedIds,
+      autoSyncedDownstream: propResult.autoSyncedIds,
+      conflictedDownstream: propResult.conflictedIds
+    };
   },
 
   applyStageAssumptionPatch(stageId, patch, toastMessage = null) {
@@ -866,21 +910,20 @@ const AppState = {
 
     st.manualCode = null;
     st.codeEditMode = false;
+    st.autoSyncNotice = null;
+    const expandedAdvanced = this.hasAdvancedKey(stageId, changedKeys);
+    if (expandedAdvanced) {
+      st.showAdvancedAssumptions = true;
+    }
 
     const upstream = this.getUpstreamContext();
     const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, changedKeys);
     this.flashSeq += 1;
     st.lastAffectedLines = generated.affectedLines;
     st.lastFlashToken = this.flashSeq;
-    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
 
-    const impactedDownstream = [];
-    changedKeys.forEach((k, idx) => {
-      const list = this.markDownstreamStale(stageId, k, st.params[k], summaries[idx] || k);
-      list.forEach(id => {
-        if (!impactedDownstream.includes(id)) impactedDownstream.push(id);
-      });
-    });
+    const propResult = this.propagateUpstreamChange(stageId, changedKeys, summaries.join('; '));
 
     this.lastActionHtaPlan = `Plan 2.3.1 → 2.4.1 · Optimización aplicada en Etapa ${stageId}`;
     this.syncActiveBranchState();
@@ -891,9 +934,17 @@ const AppState = {
       changedKeys,
       affectedLines: generated.affectedLines,
       flashToken: st.lastFlashToken,
-      impactedDownstream
+      impactedDownstream: propResult.touchedIds,
+      autoSyncedDownstream: propResult.autoSyncedIds,
+      conflictedDownstream: propResult.conflictedIds,
+      expandedAdvanced
     });
-    return { affectedLines: generated.affectedLines, impactedDownstream };
+    return {
+      affectedLines: generated.affectedLines,
+      impactedDownstream: propResult.touchedIds,
+      autoSyncedDownstream: propResult.autoSyncedIds,
+      conflictedDownstream: propResult.conflictedIds
+    };
   },
 
   addCustomAssumption(stageId, rawText) {
@@ -907,6 +958,7 @@ const AppState = {
     const newIdx = st.customAssumptions.indexOf(clean);
     st.manualCode = null;
     st.codeEditMode = false;
+    st.showAdvancedAssumptions = true;
 
     const upstream = this.getUpstreamContext();
     const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, [`custom:${newIdx}`, 'custom']);
@@ -914,11 +966,11 @@ const AppState = {
     st.lastAffectedLines = generated.affectedLines;
     st.lastFlashToken = this.flashSeq;
 
-    if (st.executionResult) {
-      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    if (st.executionResult || st.verified) {
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
     }
 
-    const impactedDownstream = this.markDownstreamStale(stageId, 'custom', clean, `Parámetro añadido: "${clean.slice(0, 44)}"`);
+    const propResult = this.propagateUpstreamChange(stageId, ['custom'], `Parámetro añadido: "${clean.slice(0, 44)}"`);
     this.lastActionHtaPlan = `Plan 2.3.1 · Parámetro personalizado añadido en Etapa ${stageId}`;
     this.syncActiveBranchState();
 
@@ -929,7 +981,10 @@ const AppState = {
       changedKeys: ['custom'],
       affectedLines: generated.affectedLines,
       flashToken: st.lastFlashToken,
-      impactedDownstream
+      impactedDownstream: propResult.touchedIds,
+      autoSyncedDownstream: propResult.autoSyncedIds,
+      conflictedDownstream: propResult.conflictedIds,
+      expandedAdvanced: true
     });
     return true;
   },
@@ -946,8 +1001,8 @@ const AppState = {
     st.lastAffectedLines = generated.affectedLines;
     st.lastFlashToken = this.flashSeq;
 
-    if (st.executionResult) {
-      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    if (st.executionResult || st.verified) {
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
     }
     this.syncActiveBranchState();
     this.notify('assumption_updated', {
@@ -955,46 +1010,109 @@ const AppState = {
       changedKeys: ['custom'],
       affectedLines: generated.affectedLines,
       flashToken: st.lastFlashToken,
-      impactedDownstream: []
+      impactedDownstream: [],
+      autoSyncedDownstream: [],
+      conflictedDownstream: [],
+      expandedAdvanced: false
     });
     return true;
   },
 
-  markDownstreamStale(sourceStageId, changedKey, changedVal, changeSummary) {
+  // Propagación inteligente (Propuesta 5):
+  // - Si el cambio es compatible (saludable), sincroniza automáticamente etapas posteriores con aviso pasivo.
+  // - Si introduce un conflicto técnico o cuello de botella real, marca re-verificación bloqueante + acción única en lote.
+  propagateUpstreamChange(sourceStageId, changedKeys = [], changeSummary = '') {
     const src = this.stages[sourceStageId];
-    if (!src || !src.verified) return [];
+    if (!src || !src.verified) {
+      return { touchedIds: [], autoSyncedIds: [], conflictedIds: [] };
+    }
+
+    const upstream = this.getUpstreamContext();
+    const srcEval = src.executionResult || PipelineSimulator.evaluateStage(sourceStageId, src.params, this.globalLoadRate, src.customAssumptions, upstream);
+    const srcHasConflict = srcEval.status === 'bottleneck' || srcEval.status === 'degraded';
 
     const downstreamIds = this.DEPENDENCY_DOWNSTREAM[sourceStageId] || [];
-    const impacted = [];
+    const touchedIds = [];
+    const autoSyncedIds = [];
+    const conflictedIds = [];
 
     downstreamIds.forEach(depId => {
       const dep = this.stages[depId];
       if (!dep || !dep.unlocked) return;
 
-      const prevSync = (dep.staleUpstream && dep.staleUpstream.sourceStageId === sourceStageId && dep.staleUpstream.syncPatch)
-        ? { ...dep.staleUpstream.syncPatch }
-        : {};
-      if (sourceStageId === '02' && changedKey === 'partitions' && depId === '04') {
-        if (['1', '3', '6', '12'].includes(changedVal)) {
-          prevSync.shufflePartitions = changedVal;
+      const syncPatch = {};
+      if (sourceStageId === '02' && changedKeys.includes('partitions') && depId === '04') {
+        const pVal = src.params.partitions;
+        if (['1', '3', '6', '12'].includes(pVal)) {
+          syncPatch.shufflePartitions = pVal;
         }
       }
 
-      const prevSummary = (dep.staleUpstream && dep.staleUpstream.sourceStageId === sourceStageId && dep.staleUpstream.changedSummary && dep.staleUpstream.changedSummary !== changeSummary)
-        ? `${dep.staleUpstream.changedSummary}; ${changeSummary}`
-        : changeSummary;
+      const candidateParams = { ...dep.params, ...syncPatch };
+      const depEval = PipelineSimulator.evaluateStage(depId, candidateParams, this.globalLoadRate, dep.customAssumptions, upstream);
+      const depHasConflict = srcHasConflict || depEval.status === 'bottleneck' || depEval.status === 'degraded';
 
-      dep.staleUpstream = {
-        sourceStageId,
-        sourceTitle: src.shortTitle,
-        changedSummary: prevSummary,
-        syncPatch: prevSync,
-        ts: Date.now()
-      };
-      impacted.push(depId);
+      if (!depHasConflict) {
+        // Auto-sincronización silenciosa y transparente (sin exigir clics redundantes)
+        Object.entries(syncPatch).forEach(([k, v]) => {
+          dep.params[k] = String(v);
+        });
+        dep.staleUpstream = null;
+        dep.manualCode = null;
+        dep.executionResult = depEval;
+        dep.autoSyncNotice = {
+          sourceStageId,
+          message: `Etapa ${depId} sincronizada automáticamente con cambio en ${sourceStageId} (${changeSummary}).`,
+          ts: Date.now()
+        };
+        autoSyncedIds.push(depId);
+        touchedIds.push(depId);
+      } else {
+        // Conflicto técnico o cuello de botella real -> marca re-verificación bloqueante
+        const prevSync = (dep.staleUpstream && dep.staleUpstream.sourceStageId === sourceStageId && dep.staleUpstream.syncPatch)
+          ? { ...dep.staleUpstream.syncPatch, ...syncPatch }
+          : { ...syncPatch };
+
+        const prevSummary = (dep.staleUpstream && dep.staleUpstream.sourceStageId === sourceStageId && dep.staleUpstream.changedSummary && dep.staleUpstream.changedSummary !== changeSummary)
+          ? `${dep.staleUpstream.changedSummary}; ${changeSummary}`
+          : changeSummary;
+
+        const reasonTxt = (srcEval.issues && srcEval.issues[0])
+          || (depEval.issues && depEval.issues[0])
+          || `Cambio en Etapa ${sourceStageId} degrada la integración con Etapa ${depId}.`;
+
+        dep.autoSyncNotice = null;
+        dep.staleUpstream = {
+          sourceStageId,
+          sourceTitle: src.shortTitle,
+          changedSummary: prevSummary,
+          conflictReason: reasonTxt,
+          syncPatch: prevSync,
+          ts: Date.now()
+        };
+        conflictedIds.push(depId);
+        touchedIds.push(depId);
+      }
     });
 
-    return impacted;
+    if (autoSyncedIds.length > 0 && conflictedIds.length === 0) {
+      this.showEphemeralNotice({
+        message: autoSyncedIds.length === 1
+          ? `Etapa ${autoSyncedIds[0]} sincronizada automáticamente con el cambio en Etapa ${sourceStageId}.`
+          : `Etapas ${autoSyncedIds.join(', ')} sincronizadas automáticamente con el cambio en Etapa ${sourceStageId}.`,
+        type: 'info',
+        durationMs: 3600
+      });
+    }
+
+    return { touchedIds, autoSyncedIds, conflictedIds };
+  },
+
+  getStaleDependentStageIds() {
+    return CodeTemplates.STAGE_ORDER.filter(id => {
+      const st = this.stages[id];
+      return Boolean(st && st.unlocked && st.staleUpstream);
+    });
   },
 
   syncAndReverifyStage(stageId) {
@@ -1009,6 +1127,7 @@ const AppState = {
     });
 
     st.staleUpstream = null;
+    st.autoSyncNotice = null;
     st.manualCode = null;
     st.codeEditMode = false;
 
@@ -1017,7 +1136,7 @@ const AppState = {
     this.flashSeq += 1;
     st.lastAffectedLines = generated.affectedLines.length > 0 ? generated.affectedLines : [1, 2];
     st.lastFlashToken = this.flashSeq;
-    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
     st.verified = true;
 
     this.lastActionHtaPlan = `Plan 2.4.1 · Etapa ${stageId} sincronizada y re-verificada`;
@@ -1032,23 +1151,76 @@ const AppState = {
     return true;
   },
 
-  // ============================================================================
-  // VERIFICACIÓN, SIMULACIÓN DE CARGA (1k–15k) Y RESTABLECER ETAPA
-  // ============================================================================
-  setStageLoadRate(stageId, rate) {
-    const parsed = parseInt(rate, 10) || 5000;
-    const st = this.stages[stageId];
-    if (!st || !st.unlocked) return null;
+  syncAllDependentStages() {
+    const staleIds = this.getStaleDependentStageIds();
+    if (staleIds.length === 0) return [];
 
-    st.loadRate = parsed;
+    const upstream = this.getUpstreamContext();
+    staleIds.forEach(stageId => {
+      const st = this.stages[stageId];
+      const patch = (st.staleUpstream && st.staleUpstream.syncPatch) ? st.staleUpstream.syncPatch : {};
+      const changedKeys = ['upstream'];
+      Object.entries(patch).forEach(([k, v]) => {
+        st.params[k] = String(v);
+        changedKeys.push(k);
+      });
+      st.staleUpstream = null;
+      st.autoSyncNotice = {
+        sourceStageId: 'upstream',
+        message: `Etapa ${stageId} sincronizada y re-verificada.`,
+        ts: Date.now()
+      };
+      st.manualCode = null;
+      st.codeEditMode = false;
+      const gen = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, changedKeys);
+      this.flashSeq += 1;
+      st.lastAffectedLines = gen.affectedLines.length > 0 ? gen.affectedLines : [1, 2];
+      st.lastFlashToken = this.flashSeq;
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
+      st.verified = true;
+    });
+
+    this.lastActionHtaPlan = `Plan 2.4.1 · ${staleIds.length} etapas dependientes sincronizadas en 1 clic`;
+    this.syncActiveBranchState();
+    if (window.showToast) {
+      window.showToast(`Etapas dependientes (${staleIds.join(', ')}) sincronizadas y re-verificadas.`, 'success');
+    }
+    this.notify('dependents_synced', { stageIds: staleIds });
+    return staleIds;
+  },
+
+  // ============================================================================
+  // VERIFICACIÓN, SIMULACIÓN GLOBAL DE CARGA (1k–15k) Y RESTABLECER ETAPA
+  // ============================================================================
+  setGlobalLoadRate(rate) {
+    const parsed = parseInt(rate, 10) || 5000;
     this.globalLoadRate = parsed;
     const upstream = this.getUpstreamContext();
-    st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, parsed, st.customAssumptions, upstream);
-    this.lastActionHtaPlan = `Plan 2.2 · Evaluando carga ${PipelineSimulator.formatInt(parsed)} ev/s en Etapa ${stageId}`;
+    const bottleneckStages = [];
+
+    CodeTemplates.STAGE_ORDER.forEach(id => {
+      const st = this.stages[id];
+      if (!st) return;
+      st.loadRate = parsed;
+      if (st.unlocked) {
+        st.executionResult = PipelineSimulator.evaluateStage(id, st.params, parsed, st.customAssumptions, upstream);
+        if (st.executionResult.status === 'bottleneck') {
+          bottleneckStages.push(id);
+        }
+      }
+    });
+
+    this.lastActionHtaPlan = bottleneckStages.length > 0
+      ? `Plan 2.2 · Carga ${PipelineSimulator.formatInt(parsed)} ev/s: cuello de botella en Etapa ${bottleneckStages.join(', ')}`
+      : `Plan 2.2 · Carga global ${PipelineSimulator.formatInt(parsed)} ev/s evaluada (pipeline saludable)`;
     this.syncActiveBranchState();
 
-    this.notify('load_evaluated', { stageId, result: st.executionResult });
-    return st.executionResult;
+    this.notify('global_load_changed', { rate: parsed, bottleneckStages });
+    return { rate: parsed, bottleneckStages };
+  },
+
+  setStageLoadRate(stageId, rate) {
+    return this.setGlobalLoadRate(rate);
   },
 
   verifyAndExecuteStage(stageId) {
@@ -1057,9 +1229,11 @@ const AppState = {
 
     this.dismissEphemeralNotice();
     const upstream = this.getUpstreamContext();
-    const result = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, upstream);
+    st.loadRate = this.globalLoadRate;
+    const result = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
     st.executionResult = result;
     st.staleUpstream = null;
+    st.autoSyncNotice = null;
 
     const wasVerified = st.verified;
     st.verified = true;
@@ -1086,7 +1260,7 @@ const AppState = {
       if (result.status === 'bottleneck') {
         window.showToast(`Etapa ${stageId} ejecutada con alerta de cuello de botella (${result.latencyMs} ms).`, 'warning');
       } else if (verifiedCount >= 5) {
-        window.showToast('¡Pipeline completo (5/5)! Artefacto final listo para descargar o exportar.', 'success');
+        window.showToast('Pipeline completado. Artefacto final listo para descargar o exportar.', 'success');
       } else if (!wasVerified && nextAvail.length > 1) {
         window.showToast(`Etapa ${stageId} verificada. Elige 03 (HDFS) o 04 (Tiempo Real) abajo.`, 'success');
       } else {
@@ -1094,7 +1268,12 @@ const AppState = {
       }
     }
 
-    this.notify('stage_verified', { stageId, result, newlyUnlockedNext: !wasVerified ? nextAvail : [] });
+    this.notify('stage_verified', {
+      stageId,
+      result,
+      newlyUnlockedNext: !wasVerified ? nextAvail : [],
+      autoOpenArtifact: verifiedCount >= 5
+    });
     return result;
   },
 
@@ -1138,6 +1317,8 @@ const AppState = {
     st.intentPrompt = st.originalIntentPrompt || fresh.defaultPrompt;
     st.refinedComparison = null;
     st.staleUpstream = null;
+    st.autoSyncNotice = null;
+    st.showAdvancedAssumptions = false;
 
     const upstream = this.getUpstreamContext();
     const gen = CodeTemplates.generateStageCode(stageId, st.params, [], upstream, Object.keys(st.params));
@@ -1146,7 +1327,7 @@ const AppState = {
     st.lastFlashToken = this.flashSeq;
 
     if (st.executionResult) {
-      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, [], upstream);
+      st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, [], upstream);
     }
     if (this.refiningStageId === stageId) this.refiningStageId = null;
 
@@ -1330,6 +1511,9 @@ const AppState = {
     }
     targetStage.manualCode = null;
     targetStage.collapsed = false;
+    if (this.hasAdvancedKey(targetId, changedKeys)) {
+      targetStage.showAdvancedAssumptions = true;
+    }
 
     const newBranch = {
       id: branchId,
@@ -1367,7 +1551,7 @@ const AppState = {
     targetStage.executionResult = PipelineSimulator.evaluateStage(targetId, targetStage.params, targetStage.loadRate, targetStage.customAssumptions, upstream);
 
     this.lastActionHtaPlan = `Plan 3.1 · Bifurcada ${newBranch.shortName} (Rama A · Base intacta)`;
-    this.notify('branch_created', newBranch);
+    this.notify('branch_created', { ...newBranch, autoOpenArtifact: true });
     if (window.showToast) window.showToast(`Creada ${newBranch.shortName}. Rama A · Base permanece intacta.`, 'success');
     return newBranch;
   },

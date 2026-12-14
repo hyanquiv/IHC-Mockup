@@ -90,6 +90,7 @@ function syncArtifactEdgeUI() {
   const panel = document.getElementById('artifact-panel');
   const edgeBtn = document.getElementById('btn-edge-artifact');
   const topBtn = document.getElementById('btn-toggle-artifact-header');
+  const collapsedLoadPill = document.getElementById('header-collapsed-load-pill');
   if (!panel) return;
 
   const isExpanded = !panel.classList.contains('panel-collapsed-right');
@@ -101,6 +102,12 @@ function syncArtifactEdgeUI() {
   }
   if (topBtn) {
     topBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+  }
+  if (collapsedLoadPill) {
+    collapsedLoadPill.classList.toggle('hidden', isExpanded);
+  }
+  if (window.StepwiseWorkbench && typeof StepwiseWorkbench.renderWorkspaceBranchBar === 'function') {
+    StepwiseWorkbench.renderWorkspaceBranchBar();
   }
 }
 
@@ -256,17 +263,7 @@ function bindDesignerDemoToggle() {
 // FORMULARIO DE RAMAS Y EXPORTAR CTA
 // ============================================================================
 function bindBranchControls() {
-  const form = document.getElementById('form-create-branch');
-  if (form) {
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      BranchManager.submitCreateBranch(
-        document.getElementById('new-branch-title')?.value,
-        document.getElementById('new-branch-summary')?.value,
-        document.getElementById('new-branch-details')?.value
-      );
-    });
-  }
+  // La creación de ramas usa ahora el popover inline contextual (BranchManager.openBranchPopover)
 }
 
 function updateDeliverableButtonCTA() {
@@ -516,30 +513,30 @@ window.openHtaGuideModal = function() {
       title: 'Tarea 1: Estructurar y verificar la arquitectura (Plan 1.1 – Plan 1.4)',
       plan: 'Plan 1.2: 01 (Ingesta) → 02 (Kafka) → [03 HDFS ∥ 04 Tiempo Real en cualquier orden] → 05 (Spark Batch).',
       items: [
-        { code: 'Plan 1.1', label: 'Extraer requisitos y criterios del problema', zone: 'Popover Header + Barra Evaluador' },
-        { code: 'Plan 1.2', label: 'Formular intención en chat y revisar Asunciones + Código', zone: 'Hilo Chat + Compositor Inferior' },
-        { code: 'Plan 1.3', label: 'Comprobar flujo y bloquear saltos inválidos (01 → 05)', zone: 'Respuesta Pedagógica + Mapa Lateral' },
-        { code: 'Plan 1.4', label: 'Exportar Artefacto PNG/SVG + Código consolidado + Guía ≤ 5', zone: 'Artefacto Final + Botón Exportar' }
+        { code: 'Plan 1.1', label: 'Extraer requisitos y criterios del enunciado', mode: 'Organización visual Gestalt', modeCls: 'badge-brand', zone: 'Popover Header + Eje Vertical' },
+        { code: 'Plan 1.2', label: 'Formular intención, revisar asunciones troncales y verificar código', mode: 'Acción directa', modeCls: 'badge-success', zone: 'Sección de Fase + Compositor' },
+        { code: 'Plan 1.3', label: 'Enlazar flujo Lambda (03 ∥ 04) y orientar ante saltos inválidos', mode: 'Automatización del sistema', modeCls: 'badge-warn', zone: 'Artefacto SVG + Aviso Efímero' },
+        { code: 'Plan 1.4', label: 'Consolidar y exportar Artefacto PNG/SVG + Código + Guía ≤ 5', mode: 'Acción directa', modeCls: 'badge-success', zone: 'Artefacto Final + Exportar' }
       ]
     },
     {
       accent: '#fb923c',
-      title: 'Tarea 2: Probar carga, refinar y propagar cambios (Plan 2.1 – Plan 2.4)',
-      plan: 'Plan 2: Aislar etapa (2.1) → Carga 1k–15k (2.2) → Ajustar parámetro / Refinar prompt (2.3) → Sincronizar o Restablecer (2.4).',
+      title: 'Tarea 2: Probar carga global, refinar y propagar cambios (Plan 2.1 – Plan 2.4)',
+      plan: 'Plan 2: Aislar fase (2.1) → Carga global 1k–15k (2.2) → Ajustar parámetro / Refinar prompt (2.3) → Auto-sincronizar o Restablecer (2.4).',
       items: [
-        { code: 'Plan 2.1', label: 'Revisar asunciones, código y consultas ("Solo Explicar")', zone: 'Tarjeta IA en el Hilo' },
-        { code: 'Plan 2.2', label: 'Simular 1k–15k ev/s y diagnosticar cuello de botella', zone: 'Selector Carga + Artefacto en Vivo' },
-        { code: 'Plan 2.3', label: 'Editar asunción (flash 450 ms) o Refinar prompt (Antes vs. Ideal)', zone: 'Compositor Contextual + Código' },
-        { code: 'Plan 2.4', label: 'Propagación downstream y Restablecer etapa a original', zone: 'Banner Propagación + Restablecer' }
+        { code: 'Plan 2.1', label: 'Ubicar fase desde el mapa, leer código y preguntar en contexto', mode: 'Organización visual Gestalt', modeCls: 'badge-brand', zone: 'Mapa SVG + Preguntar Anidado' },
+        { code: 'Plan 2.2', label: 'Evaluar 1k–15k ev/s en todo el pipeline y resaltar cuellos de botella', mode: 'Automatización del sistema', modeCls: 'badge-warn', zone: 'Carga Global en Artefacto' },
+        { code: 'Plan 2.3', label: 'Editar asunción (flash 450 ms) o Refinar prompt (Antes vs. Ideal)', mode: 'Acción directa', modeCls: 'badge-success', zone: 'Asunciones Progresivas + Código' },
+        { code: 'Plan 2.4', label: 'Auto-sincronizar compatibles o sincronizar conflictos / Restablecer', mode: 'Automatización del sistema', modeCls: 'badge-warn', zone: 'Propagación + Restablecer' }
       ]
     },
     {
       accent: '#10b981',
       title: 'Tarea 3: Exploración no destructiva con Multiramas (Plan 3.1 – Plan 3.4)',
-      plan: 'Plan 3: Bifurcar (≤ 5 ramas) → Comparar código/métricas → Podar rama descartada → Deshacer.',
+      plan: 'Plan 3: Bifurcar en 1 clic (≤ 5 ramas) → Comparar deltas en Artefacto → Adoptar principal o Eliminar con Deshacer (5 s).',
       items: [
-        { code: 'Plan 3.1–3.2', label: 'Bifurcar etapa (Fork It) + tira segmentada de hipótesis (Variolite) con deltas en vivo', zone: 'Tarjeta Etapa + Tira Hipótesis' },
-        { code: 'Plan 3.3–3.4', label: 'Adoptar como principal o Eliminar rama con notificación efímera Deshacer (5 s)', zone: 'Tira Hipótesis + Aviso Efímero' }
+        { code: 'Plan 3.1–3.2', label: 'Bifurcar etapa en 1 clic desde popover y comparar deltas en vivo', mode: 'Acción directa', modeCls: 'badge-success', zone: 'Popover 1-Clic + Artefacto' },
+        { code: 'Plan 3.3–3.4', label: 'Adoptar como principal o Eliminar rama con Deshacer efímero (5 s)', mode: 'Acción directa', modeCls: 'badge-success', zone: 'Tira Hipótesis + Aviso 5 s' }
       ]
     }
   ];
@@ -551,7 +548,7 @@ window.openHtaGuideModal = function() {
         <span class="px-2 py-0.5 rounded badge-brand font-mono font-bold text-xs">${up.demographics}</span>
       </div>
       <p class="text-xs theme-text-secondary leading-relaxed"><strong class="theme-text-primary">Desafío cognitivo:</strong> ${up.cognitive_challenge}</p>
-      <p class="text-xs theme-text-primary leading-relaxed"><strong>Arquitectura UI:</strong> Chat conversacional generativo Stepwise (Kazemitabaar et al., UIST 2024) + Artefacto visual dinámico en tiempo real auditado bajo principios de Gestalt y WCAG 2.1 AA.</p>
+      <p class="text-xs theme-text-primary leading-relaxed"><strong>Trazabilidad HTA → UI sin sobre-atomización:</strong> Cada subtarea del árbol HTA se resuelve mediante <em>Acción directa</em>, <em>Automatización del sistema</em> u <em>Organización visual Gestalt</em>, agrupando pasos cognitivos para minimizar clics sin perder rigor pedagógico.</p>
     </section>
 
     <section class="space-y-2">
@@ -567,7 +564,7 @@ window.openHtaGuideModal = function() {
     </section>
 
     <section class="space-y-2.5">
-      <h3 class="text-sm font-bold theme-text-primary">3. Mapeo de Planes HTA (Plan 1.1 – Plan 3.4)</h3>
+      <h3 class="text-sm font-bold theme-text-primary">3. Mapeo de Planes HTA y Trazabilidad Pedagógica (Plan 1.1 – Plan 3.4)</h3>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
         ${tasksMapped.map((t, i) => `
           <div class="p-3.5 rounded-xl surface-2 border theme-border space-y-2 border-t-4 ${i === 2 ? 'lg:col-span-2' : ''}" style="border-top-color: ${t.accent};">
@@ -575,9 +572,14 @@ window.openHtaGuideModal = function() {
             <p class="font-mono text-xs theme-text-secondary leading-snug">${t.plan}</p>
             <div class="space-y-1.5">
               ${t.items.map(st => `
-                <div class="p-2 rounded-lg surface-1 border theme-border flex items-center justify-between gap-2 text-xs flex-wrap">
-                  <span class="theme-text-primary"><strong>${st.code}</strong> · ${st.label}</span>
-                  <span class="px-2 py-0.5 rounded badge-brand font-mono shrink-0">${st.zone}</span>
+                <div class="p-2.5 rounded-lg surface-1 border theme-border space-y-1.5 text-xs">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="theme-text-primary"><strong>${st.code}</strong> · ${st.label}</span>
+                    <span class="px-2 py-0.5 rounded surface-2 theme-text-secondary font-mono shrink-0">${st.zone}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded font-mono font-semibold ${st.modeCls}">Implementado mediante: ${st.mode}</span>
+                  </div>
                 </div>
               `).join('')}
             </div>
@@ -635,7 +637,7 @@ window.showToast = showToast;
 // ============================================================================
 function bindKeyboardShortcuts() {
   window.addEventListener('keydown', (e) => {
-    const modalIds = ['modal-confirm-action', 'modal-deliverable', 'modal-branch', 'modal-compare-branches', 'modal-artifact-zoom', 'modal-hta-guide'];
+    const modalIds = ['modal-confirm-action', 'modal-deliverable', 'modal-compare-branches', 'modal-artifact-zoom', 'modal-hta-guide'];
     const activeModal = modalIds.map(id => document.getElementById(id)).find(m => m && !m.classList.contains('hidden')) || null;
 
     if (e.key === 'Tab' && activeModal) {
@@ -650,6 +652,10 @@ function bindKeyboardShortcuts() {
     }
 
     if (e.key === 'Escape') {
+      if (window.BranchManager && BranchManager.isPopoverOpen()) {
+        BranchManager.closeForkPopover();
+        return;
+      }
       if (activeModal) {
         if (activeModal.id === 'modal-confirm-action') window.closeConfirmActionModal();
         else window.closeAccessibleModal(activeModal.id);

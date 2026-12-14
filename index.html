@@ -86,11 +86,21 @@
       </div>
     </div>
 
-    <!-- Derecha: Progreso + Artefacto + Tema + Exportar -->
+    <!-- Derecha: Progreso único + Carga compacta (si colapsado) + Artefacto + Tema + Exportar -->
     <div class="flex items-center gap-2 shrink-0">
       <span id="header-progress-pill" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg badge-brand shrink-0">
         0/5
       </span>
+
+      <button
+        id="header-collapsed-load-pill"
+        type="button"
+        onclick="openArtifactPanel()"
+        class="btn-secondary px-2 py-1.5 text-xs font-mono shrink-0"
+        title="Carga simulada actual — abrir Artefacto para cambiar"
+      >
+        Carga: 5k
+      </button>
 
       <button
         id="btn-toggle-artifact-header"
@@ -102,8 +112,7 @@
         title="Mostrar u ocultar el panel lateral del Mapa del Pipeline"
       >
         <i data-lucide="layout-panel-right" class="w-3.5 h-3.5 text-brand-500"></i>
-        <span class="hidden md:inline">Artefacto</span>
-        <span id="header-artifact-badge" class="font-mono text-xs px-1.5 py-0.5 rounded badge-brand">0/5</span>
+        <span>Artefacto</span>
       </button>
 
       <button
@@ -216,7 +225,6 @@
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            <span id="artifact-status-pill" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-brand">0/5 verificadas</span>
             <button type="button" onclick="openArtifactZoomModal()" class="btn-secondary p-1.5 text-xs" title="Ampliar mapa del pipeline" aria-label="Ampliar mapa del pipeline">
               <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
             </button>
@@ -226,9 +234,12 @@
         </div>
 
         <!-- Cuerpo desplazable del Artefacto -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-4">
-          <!-- Banner destacado al completar 5/5 -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-3.5">
+          <!-- Banner destacado al completar el pipeline -->
           <div id="artifact-complete-banner" class="hidden"></div>
+
+          <!-- Selector único global de carga (1k | 5k | 10k | 15k ev/s) -->
+          <div id="artifact-load-selector"></div>
 
           <!-- Lámina vectorial arquitectónica dinámica -->
           <div id="artifact-svg-host" class="rounded-2xl overflow-hidden shadow-sm"></div>
@@ -397,55 +408,9 @@
   </div>
 
   <!-- ============================================================== -->
-  <!-- MODAL BIFURCAR HIPÓTESIS / MULTIRAMAS                          -->
+  <!-- POPOVER INLINE CONTEXTUAL DE BIFURCACIÓN EN 1 CLIC             -->
   <!-- ============================================================== -->
-  <div id="modal-branch" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-branch-title">
-    <div class="float-panel rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-attention-once">
-      <div class="p-4 float-surface border-b flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <div class="w-8 h-8 rounded-lg badge-success flex items-center justify-center shrink-0">
-            <i data-lucide="git-branch" class="w-4 h-4"></i>
-          </div>
-          <div class="min-w-0">
-            <h2 id="modal-branch-title" class="text-sm font-bold theme-text-primary truncate">Nueva hipótesis alternativa</h2>
-            <p class="text-xs theme-text-secondary truncate">Bifurcando desde: <strong id="modal-branch-parent-label" class="theme-text-primary">01 | Ingesta</strong></p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <span id="modal-branch-limit-badge" class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-brand">Ramas activas: 1/5</span>
-          <button type="button" onclick="BranchManager.closeBranchModal()" aria-label="Cerrar" class="modal-close-btn">
-            <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-
-      <form id="form-create-branch" class="p-4 space-y-3.5 text-xs">
-        <div class="space-y-1.5">
-          <span class="text-xs font-bold theme-text-primary block">Alternativas técnicas sugeridas:</span>
-          <div id="branch-suggestions-container" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
-        </div>
-        <div class="space-y-1">
-          <label for="new-branch-title" class="text-xs font-bold theme-text-primary block">Nombre de la hipótesis *</label>
-          <input type="text" id="new-branch-title" required placeholder="Ej. Parquet + Zstandard + compactación 5 min" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
-        </div>
-        <div class="space-y-1">
-          <label for="new-branch-summary" class="text-xs font-bold theme-text-primary block">¿Qué técnica estás probando? *</label>
-          <textarea id="new-branch-summary" required rows="2" placeholder="Describe qué cambia respecto a la Rama A (Base)..." class="w-full theme-input rounded-lg px-3 py-2 text-xs"></textarea>
-        </div>
-        <div class="space-y-1">
-          <label for="new-branch-details" class="text-xs font-bold theme-text-primary block">Parámetro adicional (opcional)</label>
-          <input type="text" id="new-branch-details" placeholder="Ej. min.insync.replicas=2" class="w-full theme-input rounded-lg px-3 py-2 text-xs">
-        </div>
-        <div class="flex items-center justify-end gap-2 pt-2 border-t theme-border">
-          <button type="button" onclick="BranchManager.closeBranchModal()" class="btn-secondary px-4 py-2 text-xs">Cancelar</button>
-          <button type="submit" class="btn-brand px-4 py-2 text-xs">
-            <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
-            <span>Crear hipótesis</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <div id="fork-contextual-popover" class="hidden fixed z-50 float-panel rounded-2xl shadow-2xl animate-attention-once" role="dialog" aria-label="Opciones de bifurcación de etapa"></div>
 
   <!-- ============================================================== -->
   <!-- MODAL COMPARAR RAMAS                                           -->

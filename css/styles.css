@@ -424,6 +424,23 @@ body {
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
+/* Popover inline contextual de bifurcación (sin recorte y Figura/Fondo opaca) */
+#fork-contextual-popover {
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  background-color: var(--float-bg);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.65);
+  opacity: 1 !important;
+}
+
+/* Subtítulo de ayuda por asunción (>= 12 px, WCAG AA) */
+.assumption-help {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
 /* ==========================================================================
    SECCIONES VERTICALES DE FASE + LÍNEA GUÍA IZQUIERDA (GESTALT CONTINUITY)
    ========================================================================== */

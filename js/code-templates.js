@@ -65,6 +65,7 @@ const CodeTemplates = {
     '01': [
       {
         key: 'producers',
+        tier: 'core',
         label: 'Productores concurrentes',
         control: 'chips',
         defaultValue: '2',
@@ -78,6 +79,7 @@ const CodeTemplates = {
       },
       {
         key: 'format',
+        tier: 'core',
         label: 'Formato de serialización',
         control: 'chips',
         defaultValue: 'json',
@@ -88,19 +90,8 @@ const CodeTemplates = {
         help: 'JSON es legible; Apache Avro reduce ~45% el tamaño de red con esquema estricto.'
       },
       {
-        key: 'partitionKey',
-        label: 'Clave de reparto (key)',
-        control: 'select',
-        defaultValue: 'device_id',
-        options: [
-          { value: 'device_id', label: 'device_id (por sensor)' },
-          { value: 'user_id', label: 'user_id (por usuario)' },
-          { value: 'none', label: 'Sin clave (round-robin)' }
-        ],
-        help: 'Garantiza orden de eventos de una misma fuente al repartir entre particiones.'
-      },
-      {
         key: 'compression',
+        tier: 'core',
         label: 'Compresión en origen',
         control: 'chips',
         defaultValue: 'none',
@@ -112,7 +103,21 @@ const CodeTemplates = {
         help: 'LZ4 y Snappy reducen el ancho de banda bajo cargas críticas (15k ev/s).'
       },
       {
+        key: 'partitionKey',
+        tier: 'advanced',
+        label: 'Clave de reparto (key)',
+        control: 'select',
+        defaultValue: 'device_id',
+        options: [
+          { value: 'device_id', label: 'device_id (por sensor)' },
+          { value: 'user_id', label: 'user_id (por usuario)' },
+          { value: 'none', label: 'Sin clave (round-robin)' }
+        ],
+        help: 'Garantiza orden de eventos de una misma fuente al repartir entre particiones.'
+      },
+      {
         key: 'lingerMs',
+        tier: 'advanced',
         label: 'Agrupación micro-lote (linger.ms)',
         control: 'select',
         defaultValue: '0',
@@ -127,18 +132,8 @@ const CodeTemplates = {
 
     '02': [
       {
-        key: 'topicName',
-        label: 'Nombre del tópico Kafka',
-        control: 'select',
-        defaultValue: 'eventos-plataforma',
-        options: [
-          { value: 'eventos-plataforma', label: 'eventos-plataforma' },
-          { value: 'telemetria-iot', label: 'telemetria-iot' }
-        ],
-        help: 'Canal distribuido donde escriben los productores y leen los consumidores.'
-      },
-      {
         key: 'partitions',
+        tier: 'core',
         label: 'Número de particiones',
         control: 'chips',
         defaultValue: '3',
@@ -152,6 +147,7 @@ const CodeTemplates = {
       },
       {
         key: 'replication',
+        tier: 'core',
         label: 'Factor de replicación',
         control: 'chips',
         defaultValue: '1',
@@ -164,6 +160,7 @@ const CodeTemplates = {
       },
       {
         key: 'consumerGroups',
+        tier: 'core',
         label: 'Grupos de consumidores',
         control: 'select',
         defaultValue: '2_independent',
@@ -174,7 +171,20 @@ const CodeTemplates = {
         help: '2 grupos garantizan que Tiempo Real y HDFS reciban el 100% de los eventos.'
       },
       {
+        key: 'topicName',
+        tier: 'advanced',
+        label: 'Nombre del tópico Kafka',
+        control: 'select',
+        defaultValue: 'eventos-plataforma',
+        options: [
+          { value: 'eventos-plataforma', label: 'eventos-plataforma' },
+          { value: 'telemetria-iot', label: 'telemetria-iot' }
+        ],
+        help: 'Canal distribuido donde escriben los productores y leen los consumidores.'
+      },
+      {
         key: 'retentionHours',
+        tier: 'advanced',
         label: 'Retención temporal en disco',
         control: 'chips',
         defaultValue: '24',
@@ -189,31 +199,8 @@ const CodeTemplates = {
 
     '03': [
       {
-        key: 'hdfsReplication',
-        label: 'Replicación HDFS (dfs.replication)',
-        control: 'chips',
-        defaultValue: '3',
-        options: [
-          { value: '1', label: 'x1 (sin respaldo)' },
-          { value: '2', label: 'x2' },
-          { value: '3', label: 'x3 (estándar HDFS)' }
-        ],
-        help: 'Copias de cada bloque en DataNodes distintos para tolerancia a fallos.'
-      },
-      {
-        key: 'blockSizeMb',
-        label: 'Tamaño de bloque HDFS',
-        control: 'chips',
-        defaultValue: '128',
-        options: [
-          { value: '64', label: '64 MB' },
-          { value: '128', label: '128 MB' },
-          { value: '256', label: '256 MB' }
-        ],
-        help: '128 MB equilibra paralelismo de lectura en Spark Batch y memoria del NameNode.'
-      },
-      {
         key: 'fileFormat',
+        tier: 'core',
         label: 'Formato de archivo en HDFS',
         control: 'chips',
         defaultValue: 'parquet',
@@ -226,6 +213,7 @@ const CodeTemplates = {
       },
       {
         key: 'compression',
+        tier: 'core',
         label: 'Compresión columnar',
         control: 'chips',
         defaultValue: 'snappy',
@@ -237,7 +225,34 @@ const CodeTemplates = {
         help: 'Zstd reduce hasta 35% el espacio replicado x3 en los DataNodes.'
       },
       {
+        key: 'hdfsReplication',
+        tier: 'core',
+        label: 'Replicación HDFS (dfs.replication)',
+        control: 'chips',
+        defaultValue: '3',
+        options: [
+          { value: '1', label: 'x1 (sin respaldo)' },
+          { value: '2', label: 'x2' },
+          { value: '3', label: 'x3 (estándar HDFS)' }
+        ],
+        help: 'Copias de cada bloque en DataNodes distintos para tolerancia a fallos.'
+      },
+      {
+        key: 'blockSizeMb',
+        tier: 'advanced',
+        label: 'Tamaño de bloque HDFS',
+        control: 'chips',
+        defaultValue: '128',
+        options: [
+          { value: '64', label: '64 MB' },
+          { value: '128', label: '128 MB' },
+          { value: '256', label: '256 MB' }
+        ],
+        help: '128 MB equilibra paralelismo de lectura en Spark Batch y memoria del NameNode.'
+      },
+      {
         key: 'partitionBy',
+        tier: 'advanced',
         label: 'Particionado de directorios',
         control: 'select',
         defaultValue: 'fecha',
@@ -250,6 +265,7 @@ const CodeTemplates = {
       },
       {
         key: 'compactionTrigger',
+        tier: 'advanced',
         label: 'Ventana de escritura / compactación',
         control: 'select',
         defaultValue: '1 minute',
@@ -265,6 +281,7 @@ const CodeTemplates = {
     '04': [
       {
         key: 'windowDuration',
+        tier: 'core',
         label: 'Ventana temporal (window)',
         control: 'chips',
         defaultValue: '5 seconds',
@@ -277,6 +294,7 @@ const CodeTemplates = {
       },
       {
         key: 'watermark',
+        tier: 'core',
         label: 'Watermark (eventos tardíos)',
         control: 'chips',
         defaultValue: '10 seconds',
@@ -288,19 +306,8 @@ const CodeTemplates = {
         help: 'Sin watermark el estado en memoria crece indefinidamente hasta saturar el clúster.'
       },
       {
-        key: 'outputMode',
-        label: 'Modo de escritura (outputMode)',
-        control: 'chips',
-        defaultValue: 'update',
-        options: [
-          { value: 'update', label: 'update' },
-          { value: 'append', label: 'append' },
-          { value: 'complete', label: 'complete' }
-        ],
-        help: 'update emite solo las ventanas modificadas con menor latencia de red.'
-      },
-      {
         key: 'shufflePartitions',
+        tier: 'core',
         label: 'Paralelismo (shuffle.partitions)',
         control: 'chips',
         defaultValue: '3',
@@ -313,7 +320,21 @@ const CodeTemplates = {
         help: 'Alineado al número de particiones Kafka para evitar cuellos de botella en agregaciones.'
       },
       {
+        key: 'outputMode',
+        tier: 'advanced',
+        label: 'Modo de escritura (outputMode)',
+        control: 'chips',
+        defaultValue: 'update',
+        options: [
+          { value: 'update', label: 'update' },
+          { value: 'append', label: 'append' },
+          { value: 'complete', label: 'complete' }
+        ],
+        help: 'update emite solo las ventanas modificadas con menor latencia de red.'
+      },
+      {
         key: 'checkpoint',
+        tier: 'advanced',
         label: 'Checkpoint distribuido en HDFS',
         control: 'chips',
         defaultValue: 'enabled',
@@ -327,18 +348,8 @@ const CodeTemplates = {
 
     '05': [
       {
-        key: 'sourcePath',
-        label: 'Ruta origen en HDFS',
-        control: 'select',
-        defaultValue: 'hdfs://namenode:9000/data/raw/',
-        options: [
-          { value: 'hdfs://namenode:9000/data/raw/', label: 'hdfs://namenode:9000/data/raw/' },
-          { value: 'hdfs://namenode:9000/data/raw/fecha=2025-05-01/', label: '.../data/raw/fecha=2025-05-01/' }
-        ],
-        help: 'Lee directamente los bloques distribuidos persistidos en la Etapa 03 (HDFS).'
-      },
-      {
         key: 'aqeEnabled',
+        tier: 'core',
         label: 'Ejecución Adaptativa (AQE)',
         control: 'chips',
         defaultValue: 'false',
@@ -350,6 +361,7 @@ const CodeTemplates = {
       },
       {
         key: 'partitionPruning',
+        tier: 'core',
         label: 'Filtrado por partición de fecha',
         control: 'chips',
         defaultValue: 'date_range',
@@ -360,18 +372,8 @@ const CodeTemplates = {
         help: 'Lee únicamente las carpetas de fechas solicitadas ahorrando E/S en DataNodes.'
       },
       {
-        key: 'writeMode',
-        label: 'Modo de escritura destino',
-        control: 'chips',
-        defaultValue: 'overwrite',
-        options: [
-          { value: 'overwrite', label: 'overwrite' },
-          { value: 'append', label: 'append' }
-        ],
-        help: 'Define si el reporte diario reemplaza la tabla destino o acumula registros.'
-      },
-      {
         key: 'outputFormat',
+        tier: 'core',
         label: 'Formato del reporte (/data/gold/)',
         control: 'chips',
         defaultValue: 'parquet',
@@ -381,6 +383,30 @@ const CodeTemplates = {
           { value: 'csv', label: 'CSV' }
         ],
         help: 'Formato final de las tablas consolidadas para el informe del equipo.'
+      },
+      {
+        key: 'sourcePath',
+        tier: 'advanced',
+        label: 'Ruta origen en HDFS',
+        control: 'select',
+        defaultValue: 'hdfs://namenode:9000/data/raw/',
+        options: [
+          { value: 'hdfs://namenode:9000/data/raw/', label: 'hdfs://namenode:9000/data/raw/' },
+          { value: 'hdfs://namenode:9000/data/raw/fecha=2025-05-01/', label: '.../data/raw/fecha=2025-05-01/' }
+        ],
+        help: 'Lee directamente los bloques distribuidos persistidos en la Etapa 03 (HDFS).'
+      },
+      {
+        key: 'writeMode',
+        tier: 'advanced',
+        label: 'Modo de escritura destino',
+        control: 'chips',
+        defaultValue: 'overwrite',
+        options: [
+          { value: 'overwrite', label: 'overwrite' },
+          { value: 'append', label: 'append' }
+        ],
+        help: 'Define si el reporte diario reemplaza la tabla destino o acumula registros.'
       }
     ]
   },
