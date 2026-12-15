@@ -1474,3 +1474,305 @@ summary:focus-visible,
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.8); }
+
+/* ==========================================================================
+   SISTEMA DE TELEMETRÍA UX, EYE-TRACKING (WEBGAZER), HEATMAP Y SCANPATH
+   Contraste WCAG 2.1 AA en Modo Oscuro y Claro · Tipografía >= 12px
+   ========================================================================== */
+body.ux-webgazer-hidden #webgazerVideoContainer,
+body.ux-webgazer-hidden #webgazerVideoFeed,
+body.ux-webgazer-hidden #webgazerFaceOverlay,
+body.ux-webgazer-hidden #webgazerFaceFeedbackBox,
+body.ux-webgazer-hidden #webgazerGazeDot {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  position: fixed !important;
+  top: -9999px !important;
+  left: -9999px !important;
+}
+
+.ux-eval-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background-color: rgba(5, 8, 15, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ux-eval-modal {
+  width: 100%;
+  max-width: 780px;
+  max-height: 94vh;
+  overflow-y: auto;
+  border-radius: 16px;
+  background-color: var(--float-bg);
+  border: 1px solid var(--float-border);
+  color: var(--text-primary);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ux-calib-arena {
+  position: relative;
+  height: 230px;
+  border-radius: 14px;
+  background-color: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  overflow: hidden;
+}
+
+.ux-calib-arena-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: 0 72px;
+  text-align: center;
+}
+
+.ux-calib-dot {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 2.5px solid #818cf8;
+  background-color: #312e81;
+  color: #ffffff;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(79, 70, 229, 0.45);
+  transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+  z-index: 2;
+}
+
+.ux-calib-dot:hover {
+  transform: scale(1.08);
+  background-color: #4f46e5;
+}
+
+.ux-calib-dot.is-partial {
+  background-color: #b45309;
+  border-color: #fbbf24;
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+}
+
+.ux-calib-dot.is-done {
+  background-color: #047857;
+  border-color: #34d399;
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.45);
+}
+
+.ux-calib-dot[data-pos="tl"] { top: 14px; left: 14px; }
+.ux-calib-dot[data-pos="tr"] { top: 14px; right: 14px; }
+.ux-calib-dot[data-pos="c"]  { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.ux-calib-dot[data-pos="c"]:hover { transform: translate(-50%, -50%) scale(1.08); }
+.ux-calib-dot[data-pos="bl"] { bottom: 14px; left: 14px; }
+.ux-calib-dot[data-pos="br"] { bottom: 14px; right: 14px; }
+
+/* Capas de visualización en vivo (Heatmap + Scanpath SVG) */
+#ux-heatmap-layer {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 65;
+  pointer-events: none !important;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+#ux-heatmap-layer.is-visible {
+  opacity: 0.92;
+}
+
+#ux-heatmap-canvas-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none !important;
+}
+
+#ux-scanpath-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 66;
+  pointer-events: none;
+  display: none;
+}
+
+#ux-scanpath-layer.is-visible {
+  display: block;
+}
+
+/* Píldora flotante discreta abajo a la izquierda */
+#ux-eval-pill {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  z-index: 75;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background-color: var(--float-bg);
+  border: 1px solid var(--float-border);
+  color: var(--text-primary);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+  font-size: 12px;
+  max-width: calc(100vw - 28px);
+}
+
+.ux-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28);
+  flex-shrink: 0;
+}
+
+.ux-task-seg {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  padding: 2px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-color);
+  gap: 2px;
+}
+
+.ux-task-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.ux-task-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--btn-sec-hover);
+}
+
+.ux-task-btn.is-active[data-ux-task="T1"] {
+  background-color: #0369a1;
+  color: #ffffff;
+}
+.ux-task-btn.is-active[data-ux-task="T2"] {
+  background-color: #c2410c;
+  color: #ffffff;
+}
+.ux-task-btn.is-active[data-ux-task="T3"] {
+  background-color: #047857;
+  color: #ffffff;
+}
+
+/* Panel flotante de vista previa de resultados (sobre Heatmap + Scanpath) */
+#ux-results-dock {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 85;
+  width: min(440px, calc(100vw - 32px));
+  border-radius: 16px;
+  background-color: var(--float-bg);
+  border: 1px solid var(--float-border);
+  color: var(--text-primary);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.ux-layer-toggle-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--btn-sec-border);
+  background-color: var(--btn-sec-bg);
+  color: var(--btn-sec-text);
+  cursor: pointer;
+}
+
+.ux-layer-toggle-btn.is-active {
+  background-color: #4f46e5;
+  border-color: #6366f1;
+  color: #ffffff;
+}
+
+.ux-btn-finish {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  background-color: #047857;
+  border: 1px solid #10b981;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.ux-btn-finish:hover {
+  background-color: #065f46;
+}
+
+.ux-btn-finish:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.ux-btn-start-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  background-color: #4f46e5;
+  border: 1px solid #6366f1;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.ux-btn-start-cta:hover:not(:disabled) {
+  background-color: #4338ca;
+}
+
+.ux-btn-start-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

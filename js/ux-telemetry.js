@@ -1,0 +1,2118 @@
+/**
+ * DATAFORGE — Módulo de Evaluación Empírica de Usabilidad (UX Telemetry & Eye-Tracking)
+ *
+ * Librerías locales utilizadas (js/vendor/):
+ *  - WebGazer.js (brownhci/WebGazer) — Estimación de mirada vía webcam + calibración de 5 puntos
+ *  - heatmap.js (pa7/heatmap.js)     — Generación de mapa de calor sobre la interfaz
+ *  - JSZip (Stuk/jszip)              — Empaquetado automático en .zip con marca temporal
+ *  - html2canvas                     — Captura fiel de la interfaz base para PNGs superpuestos
+ *
+ * Activación:
+ *  - Automática cuando la URL incluye ?eval=1 (por defecto desde run_demo.py / .bat / .sh)
+ *  - Manual mediante atajo de teclado oculto Alt+E
+ *
+ * Regla de oro:
+ *  - Cero recolección (0.0s, 0 acciones, 0 puntos, 0 muestras) antes de pulsar "Empezar".
+ */
+(function initDataforgeUxTelemetry() {
+  'use strict';
+
+  const FIXATION_RADIUS_PX = 45;
+  const FIXATION_MIN_MS = 180;
+  const GAZE_SAMPLE_INTERVAL_MS = 55;
+  const CURSOR_SAMPLE_INTERVAL_MS = 75;
+  const DWELL_TICK_MS = 180;
+  const CALIB_CLICKS_REQUIRED = 2;
+
+  const CALIB_POINTS_DEF = [
+    { id: 'tl', label: '1', aria: 'Punto de calibración superior izquierdo' },
+    { id: 'tr', label: '2', aria: 'Punto de calibración superior derecho' },
+    { id: 'c',  label: '3', aria: 'Punto de calibración central' },
+    { id: 'bl', label: '4', aria: 'Punto de calibración inferior izquierdo' },
+    { id: 'br', label: '5', aria: 'Punto de calibración inferior derecho' }
+  ];
+
+  const TASK_META = {
+    T1: { code: 'T1', label: 'Construcción (5 etapas)', color: '#38bdf8', stroke: '#0284c7' },
+    T2: { code: 'T2', label: 'Carga 15k y Ajuste',      color: '#fb923c', stroke: '#c2410c' },
+    T3: { code: 'T3', label: 'Exploración de Ramas',    color: '#10b981', stroke: '#047857' }
+  };
+
+  function pad2(n) {
+    return String(Math.floor(Math.abs(n))).padStart(2, '0');
+  }
+
+  function formatLocalTimestampFile(date) {
+    const d = date instanceof Date ? date : new Date();
+    return (
+      `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}_` +
+      `${pad2(d.getHours())}-${pad2(d.getMinutes())}-${pad2(d.getSeconds())}`
+    );
+  }
+
+  function formatLocalIsoDisplay(date) {
+    const d = date instanceof Date ? date : new Date();
+    return (
+      `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ` +
+      `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
+    );
+  }
+
+  function csvEscape(val) {
+    const s = String(val === null || val === undefined ? '' : val);
+    if (/[",\r\n]/.test(s)) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  }
+
+  function round2(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
+
+  function escHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function isTelemetryUiElement(el) {
+    if (!el || !(el instanceof Element)) return false;
+    return Boolean(el.closest('[data-ux-telemetry-ui="true"]'));
+  }
+
+  function resolveUiZone(x, y, explicitTarget) {
+    let el = explicitTarget instanceof Element ? explicitTarget : null;
+    if (!el && Number.isFinite(x) && Number.isFinite(y)) {
+      try {
+        el = document.elementFromPoint(x, y);
+      } catch (_) {
+        el = null;
+      }
+    }
+    if (!el || isTelemetryUiElement(el)) return null;
+
+    if (el.closest('#artifact-load-selector')) return 'Artefacto · Selector de Carga';
+    if (el.closest('#artifact-svg-host') || el.closest('#modal-artifact-zoom')) return 'Artefacto · Mapa del Pipeline';
+    if (el.closest('#artifact-branch-delta')) return 'Artefacto · Comparativa de Rama';
+    if (el.closest('#artifact-live-metrics')) return 'Artefacto · Métricas en Vivo';
+    if (el.closest('#artifact-panel')) return 'Artefacto';
+
+    if (el.closest('#workspace-branch-bar')) return 'Barra de Ramas';
+    if (el.closest('#fork-contextual-popover')) return 'Popover Bifurcación';
+    if (el.closest('#modal-compare-branches')) return 'Modal Comparar Ramas';
+    if (el.closest('#modal-deliverable')) return 'Modal Exportar';
+    if (el.closest('#modal-consigna-image')) return 'Modal Consigna';
+    if (el.closest('#modal-confirm-action')) return 'Modal Confirmación';
+
+    if (el.closest('#app-top-header')) {
+      if (el.closest('#header-task-wrapper')) return 'Header · Consigna';
+      if (el.closest('#header-collapsed-load-pill')) return 'Header · Carga';
+      if (el.closest('#btn-toggle-artifact-header')) return 'Header · Artefacto';
+      if (el.closest('#btn-toggle-theme')) return 'Header · Tema';
+      if (el.closest('#btn-open-deliverable')) return 'Header · Exportar';
+      return 'Barra Superior';
+    }
+
+    if (el.closest('#chat-composer-footer')) {
+      if (el.closest('#chat-composer-suggestions')) return 'Compositor · Sugerencias';
+      if (el.closest('#chat-input') || el.closest('#btn-chat-send')) return 'Compositor · Chat';
+      return 'Compositor';
+    }
+
+    const stageHost = el.closest('[id^="stage-card-"], [data-stage-id]');
+    if (stageHost) {
+      const stId = stageHost.getAttribute('data-stage-id') ||
+        (stageHost.id && stageHost.id.startsWith('stage-card-') ? stageHost.id.replace('stage-card-', '') : '');
+      const prefix = stId ? `Etapa ${stId}` : 'Etapa';
+
+      if (el.closest('[data-verify-bar]') || el.closest('[data-action="verify-stage"]') || el.closest('[data-action="apply-optimal-fix"]')) {
+        return `${prefix} · Verificar`;
+      }
+      if (el.closest('.code-lines-container') || el.closest('[data-manual-code]') || el.closest('.code-surface') || el.closest('[data-action="toggle-code-edit"]')) {
+        return `${prefix} · Código`;
+      }
+      if (
+        el.closest('[data-core-assumptions]') ||
+        el.closest('[data-advanced-assumptions]') ||
+        el.closest('[data-action="set-assumption-chip"]') ||
+        el.closest('[data-action="toggle-advanced-assumptions"]') ||
+        el.closest('[data-form="add-custom-assumption"]')
+      ) {
+        return `${prefix} · Asunciones`;
+      }
+      if (el.closest('[data-action="fork-from-stage"]')) return `${prefix} · Bifurcar`;
+      if (el.closest('[data-action="start-refine"]')) return `${prefix} · Refinar`;
+      if (el.closest('[data-action="ask-stage"]')) return `${prefix} · Preguntar`;
+      if (el.closest('[data-stage-prompt-block]')) return `${prefix} · Intención`;
+      return prefix;
+    }
+
+    if (el.closest('#chat-thread')) return 'Hilo de Conversación';
+    return 'Interfaz General';
+  }
+
+  function inferStageFromElement(el) {
+    if (!el || !(el instanceof Element)) return '-';
+    const host = el.closest('[data-stage-id], [id^="stage-card-"]');
+    if (!host) return '-';
+    const attr = host.getAttribute('data-stage-id');
+    if (attr) return attr;
+    if (host.id && host.id.startsWith('stage-card-')) return host.id.replace('stage-card-', '');
+    return '-';
+  }
+
+  const UXTelemetry = {
+    // Estados posibles: 'IDLE' | 'WAITING_START' | 'RUNNING' | 'FINISHING' | 'FINISHED'
+    state: 'IDLE',
+    isEvalEnabled: false,
+    isFinishing: false,
+
+    // Configuración de sesión
+    participantId: 'Usuario_01',
+    trackingMode: 'cursor', // 'webcam' | 'cursor'
+    cameraDetected: false,
+    webcamReady: false,
+    webcamStarting: false,
+    calibClicks: { tl: 0, tr: 0, c: 0, bl: 0, br: 0 },
+
+    // Cronómetros (siempre en 0 hasta pulsar "Empezar")
+    t0: null,
+    sessionStartDate: null,
+    sessionEndMs: null,
+    activeTask: 'T1',
+    activeTaskStartMs: null,
+    taskDurationsMs: { T1: 0, T2: 0, T3: 0 },
+
+    // Hitos automáticos de tareas
+    milestones: {
+      t1Completed: false,
+      t2LoadTested: false,
+      t2AdjustmentMade: false,
+      t2Completed: false,
+      t3BranchExplored: false,
+      t3Completed: false
+    },
+
+    // Datos recolectados (vacíos hasta pulsar "Empezar")
+    actions: [],
+    heatmapPoints: [],
+    scanpathPoints: [],
+    pendingFixation: null,
+    lastSampleMs: 0,
+    lastCursorPos: null,
+    lastExport: null,
+    lastZipBlob: null,
+    lastZipFilename: '',
+
+    // Recursos y listeners activos
+    heatmapInstance: null,
+    timerInterval: null,
+    dwellInterval: null,
+    autoFinishTimer: null,
+    appStateSubscribed: false,
+    compareHookInstalled: false,
+    boundPointerMove: null,
+    boundDocumentClick: null,
+    boundResize: null,
+    previewMode: 'both', // 'both' | 'heatmap' | 'scanpath' | 'none'
+
+    // =========================================================================
+    // INICIALIZACIÓN Y ACTIVACIÓN (?eval=1 o Alt+E)
+    // =========================================================================
+    init() {
+      this.bindGlobalShortcut();
+
+      const params = new URLSearchParams(window.location.search || '');
+      const evalParam = params.get('eval');
+      if (evalParam === '1' || evalParam === 'true') {
+        this.activateEvaluation();
+      }
+    },
+
+    bindGlobalShortcut() {
+      window.addEventListener('keydown', (e) => {
+        if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'e' || e.key === 'E')) {
+          e.preventDefault();
+          if (this.state === 'IDLE' || this.state === 'FINISHED') {
+            this.activateEvaluation();
+          } else if (this.state === 'WAITING_START') {
+            this.showStartModal();
+          }
+        }
+      });
+    },
+
+    activateEvaluation() {
+      this.isEvalEnabled = true;
+      this.cleanupPreviewOverlays();
+      this.resetTelemetryBuffers();
+      this.state = 'WAITING_START';
+
+      this.ensureOverlayLayers();
+      this.ensureStartModal();
+      this.showStartModal();
+      this.probeCameraAvailability();
+    },
+
+    resetTelemetryBuffers() {
+      this.isFinishing = false;
+      this.t0 = null;
+      this.sessionStartDate = null;
+      this.sessionEndMs = null;
+      this.activeTask = 'T1';
+      this.activeTaskStartMs = null;
+      this.taskDurationsMs = { T1: 0, T2: 0, T3: 0 };
+      this.milestones = {
+        t1Completed: false,
+        t2LoadTested: false,
+        t2AdjustmentMade: false,
+        t2Completed: false,
+        t3BranchExplored: false,
+        t3Completed: false
+      };
+      this.actions = [];
+      this.heatmapPoints = [];
+      this.scanpathPoints = [];
+      this.pendingFixation = null;
+      this.lastSampleMs = 0;
+      this.lastCursorPos = null;
+      this.lastExport = null;
+      this.lastZipBlob = null;
+      this.lastZipFilename = '';
+      this.calibClicks = { tl: 0, tr: 0, c: 0, bl: 0, br: 0 };
+      clearTimeout(this.autoFinishTimer);
+      this.autoFinishTimer = null;
+    },
+
+    // =========================================================================
+    // CAPAS DOM (HEATMAP + SCANPATH SVG)
+    // =========================================================================
+    ensureOverlayLayers() {
+      if (!document.getElementById('ux-heatmap-layer')) {
+        const heatDiv = document.createElement('div');
+        heatDiv.id = 'ux-heatmap-layer';
+        heatDiv.setAttribute('data-ux-telemetry-ui', 'true');
+        heatDiv.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(heatDiv);
+      }
+
+      if (!document.getElementById('ux-scanpath-layer')) {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.id = 'ux-scanpath-layer';
+        svg.setAttribute('data-ux-telemetry-ui', 'true');
+        svg.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(svg);
+      }
+    },
+
+    cleanupPreviewOverlays() {
+      const heatLayer = document.getElementById('ux-heatmap-layer');
+      if (heatLayer) {
+        heatLayer.classList.remove('is-visible');
+        heatLayer.innerHTML = '';
+      }
+      this.heatmapInstance = null;
+
+      const scanSvg = document.getElementById('ux-scanpath-layer');
+      if (scanSvg) {
+        scanSvg.classList.remove('is-visible');
+        scanSvg.innerHTML = '';
+      }
+
+      const dock = document.getElementById('ux-results-dock');
+      if (dock) dock.remove();
+
+      const pill = document.getElementById('ux-eval-pill');
+      if (pill) pill.remove();
+    },
+
+    // =========================================================================
+    // COMPUERTA INICIAL: MODAL DE CALIBRACIÓN (5 PUNTOS) Y BOTÓN "EMPEZAR"
+    // =========================================================================
+    ensureStartModal() {
+      let backdrop = document.getElementById('ux-eval-start-modal');
+      if (backdrop) backdrop.remove();
+
+      backdrop = document.createElement('div');
+      backdrop.id = 'ux-eval-start-modal';
+      backdrop.className = 'ux-eval-backdrop';
+      backdrop.setAttribute('data-ux-telemetry-ui', 'true');
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+      backdrop.setAttribute('aria-labelledby', 'ux-start-modal-title');
+
+      backdrop.innerHTML = `
+        <div class="ux-eval-modal p-5 space-y-4">
+          <!-- Cabecera -->
+          <div class="flex items-start justify-between gap-3 pb-3 border-b theme-border flex-wrap">
+            <div class="space-y-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md badge-brand font-mono font-bold text-xs">EVALUACIÓN UX</span>
+                <span id="ux-prestart-status" class="px-2 py-0.5 rounded-md surface-2 border theme-border font-mono text-xs theme-text-secondary">
+                  En espera · 0.0s · 0 acciones · 0 puntos
+                </span>
+              </div>
+              <h2 id="ux-start-modal-title" class="text-base font-extrabold theme-text-primary">
+                Configuración y Calibración Rápida — DATAFORGE
+              </h2>
+              <p class="text-xs theme-text-secondary leading-relaxed">
+                La medición de tiempos (T1, T2, T3), mirada, clics y puntos <strong>no iniciará</strong> hasta pulsar <strong>Empezar</strong>.
+              </p>
+            </div>
+          </div>
+
+          <!-- Identificador del participante + estado de cámara -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+            <div class="space-y-1">
+              <label for="ux-participant-id" class="block text-xs font-bold theme-text-primary">
+                Identificador del participante
+              </label>
+              <input
+                id="ux-participant-id"
+                type="text"
+                value="${escHtml(this.participantId)}"
+                maxlength="48"
+                autocomplete="off"
+                class="w-full theme-input rounded-xl px-3 py-2 text-xs font-mono font-semibold"
+                placeholder="Ej. Usuario_01"
+              >
+            </div>
+
+            <div class="p-2.5 rounded-xl surface-2 border theme-border flex items-center justify-between gap-2 flex-wrap">
+              <div class="min-w-0">
+                <span class="block text-xs font-bold theme-text-primary">Sensor de atención</span>
+                <span id="ux-camera-status-text" class="block text-xs theme-text-secondary truncate">
+                  Verificando disponibilidad de cámara...
+                </span>
+              </div>
+              <button
+                id="ux-btn-enable-webcam"
+                type="button"
+                class="btn-secondary px-2.5 py-1.5 text-xs shrink-0"
+              >
+                Activar cámara
+              </button>
+            </div>
+          </div>
+
+          <!-- Área de Calibración Rápida de 5 puntos (WebGazer.js) -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold theme-text-primary">
+                Calibración rápida WebGazer.js (mira y haz clic 2 veces en cada punto)
+              </span>
+              <span id="ux-calib-progress" class="px-2.5 py-0.5 rounded-full badge-brand font-mono font-bold text-xs">
+                0/5 calibrados
+              </span>
+            </div>
+
+            <div class="ux-calib-arena" id="ux-calib-arena">
+              <div class="ux-calib-arena-hint">
+                <p id="ux-calib-instruction" class="text-xs theme-text-secondary leading-relaxed max-w-md">
+                  Haz clic <strong>2 veces</strong> en cada uno de los 5 puntos (esquinas y centro) mientras los miras fijamente (~5 s), o usa el modo respaldo sin cámara abajo.
+                </p>
+              </div>
+              ${CALIB_POINTS_DEF.map(pt => `
+                <button
+                  type="button"
+                  class="ux-calib-dot"
+                  data-calib-id="${pt.id}"
+                  data-pos="${pt.id}"
+                  aria-label="${pt.aria} (0 de ${CALIB_CLICKS_REQUIRED} clics)"
+                  title="Haz clic 2 veces mirando este punto"
+                >0/${CALIB_CLICKS_REQUIRED}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Pie del modal: Válvula de respaldo segura + Botón protagonista Empezar -->
+          <div class="pt-3 border-t theme-border flex items-center justify-between gap-3 flex-wrap">
+            <button
+              id="ux-btn-fallback-cursor"
+              type="button"
+              class="btn-secondary px-3.5 py-2 text-xs font-semibold"
+            >
+              Continuar sin cámara (modo cursor + clics)
+            </button>
+
+            <div class="flex items-center gap-3 flex-wrap">
+              <span id="ux-start-hint" class="text-xs theme-text-secondary">
+                Listo para iniciar
+              </span>
+              <button
+                id="ux-btn-start-eval"
+                type="button"
+                class="ux-btn-start-cta"
+              >
+                <span>Empezar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(backdrop);
+
+      const inputId = backdrop.querySelector('#ux-participant-id');
+      if (inputId) {
+        inputId.addEventListener('input', () => {
+          this.participantId = inputId.value.trim() || 'Usuario_01';
+        });
+      }
+
+      const btnWebcam = backdrop.querySelector('#ux-btn-enable-webcam');
+      if (btnWebcam) {
+        btnWebcam.addEventListener('click', () => {
+          this.startWebcamCalibration();
+        });
+      }
+
+      const btnFallback = backdrop.querySelector('#ux-btn-fallback-cursor');
+      if (btnFallback) {
+        btnFallback.addEventListener('click', () => {
+          this.selectCursorFallbackMode('Modo respaldo activo: cursor + clics');
+        });
+      }
+
+      const btnStart = backdrop.querySelector('#ux-btn-start-eval');
+      if (btnStart) {
+        btnStart.addEventListener('click', () => {
+          this.startSession();
+        });
+      }
+
+      backdrop.querySelectorAll('[data-calib-id]').forEach((dotBtn) => {
+        dotBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.handleCalibrationClick(dotBtn, e);
+        });
+      });
+
+      this.refreshStartModalUI();
+    },
+
+    showStartModal() {
+      const modal = document.getElementById('ux-eval-start-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        this.refreshStartModalUI();
+      }
+    },
+
+    hideStartModal() {
+      const modal = document.getElementById('ux-eval-start-modal');
+      if (modal) modal.remove();
+    },
+
+    getCalibratedDotsCount() {
+      return Object.values(this.calibClicks).filter(c => c >= CALIB_CLICKS_REQUIRED).length;
+    },
+
+    async probeCameraAvailability() {
+      try {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+          this.cameraDetected = false;
+          this.selectCursorFallbackMode('Cámara no disponible — modo cursor + clics listo');
+          return;
+        }
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const hasVideo = Array.isArray(devices) && devices.some(d => d && d.kind === 'videoinput');
+        this.cameraDetected = hasVideo;
+
+        if (!hasVideo) {
+          this.selectCursorFallbackMode('Sin cámara detectada — modo cursor + clics listo');
+        } else {
+          this.trackingMode = 'webcam';
+          this.updateCameraStatusText('Cámara detectada — pulsa "Activar cámara" para calibrar');
+          this.refreshStartModalUI();
+        }
+      } catch (_) {
+        this.cameraDetected = false;
+        this.selectCursorFallbackMode('Permiso de cámara restringido — modo cursor + clics listo');
+      }
+    },
+
+    async startWebcamCalibration() {
+      if (this.webcamStarting || this.webcamReady) return;
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        this.selectCursorFallbackMode('Este navegador no expone cámara — usando cursor + clics');
+        return;
+      }
+
+      this.webcamStarting = true;
+      this.updateCameraStatusText('Solicitando permiso de webcam...');
+      this.refreshStartModalUI();
+
+      // Verificación segura previa con getUserMedia para evitar errores no capturados de WebGazer
+      let probeStream = null;
+      try {
+        probeStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } catch (_) {
+        this.webcamStarting = false;
+        this.webcamReady = false;
+        this.selectCursorFallbackMode('Permiso de webcam denegado — usando modo cursor + clics');
+        return;
+      } finally {
+        if (probeStream) {
+          try {
+            probeStream.getTracks().forEach(t => t.stop());
+          } catch (_) {}
+        }
+      }
+
+      if (!window.webgazer) {
+        this.webcamStarting = false;
+        this.selectCursorFallbackMode('WebGazer no disponible — usando modo cursor + clics');
+        return;
+      }
+
+      try {
+        document.body.classList.add('ux-webgazer-hidden');
+        if (typeof window.webgazer.saveDataAcrossSessions === 'function') {
+          window.webgazer.saveDataAcrossSessions(false);
+        }
+        if (typeof window.webgazer.setRegression === 'function') {
+          window.webgazer.setRegression('ridge');
+        }
+        if (typeof window.webgazer.showVideoPreview === 'function') {
+          window.webgazer.showVideoPreview(false);
+        }
+        if (typeof window.webgazer.showFaceOverlay === 'function') {
+          window.webgazer.showFaceOverlay(false);
+        }
+        if (typeof window.webgazer.showFaceFeedbackBox === 'function') {
+          window.webgazer.showFaceFeedbackBox(false);
+        }
+        if (typeof window.webgazer.showPredictionPoints === 'function') {
+          window.webgazer.showPredictionPoints(false);
+        }
+
+        // Listener estrictamente bloqueado hasta que state === 'RUNNING'
+        window.webgazer.setGazeListener((data) => {
+          if (this.state !== 'RUNNING') return;
+          if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
+          this.handleAttentionSample(data.x, data.y, 'webcam');
+        });
+
+        await window.webgazer.begin();
+        this.webcamReady = true;
+        this.webcamStarting = false;
+        this.trackingMode = 'webcam';
+        this.updateCameraStatusText('Webcam activa — mira y haz clic 2 veces en cada punto');
+      } catch (_) {
+        this.webcamStarting = false;
+        this.webcamReady = false;
+        this.stopWebGazerSafely();
+        this.selectCursorFallbackMode('No se pudo iniciar WebGazer — usando modo cursor + clics');
+        return;
+      }
+
+      this.refreshStartModalUI();
+    },
+
+    selectCursorFallbackMode(reasonText) {
+      this.stopWebGazerSafely();
+      this.trackingMode = 'cursor';
+      this.webcamReady = false;
+      this.webcamStarting = false;
+      this.updateCameraStatusText(reasonText || 'Modo respaldo activo: cursor + clics');
+      this.refreshStartModalUI();
+    },
+
+    handleCalibrationClick(dotBtn, event) {
+      if (this.state !== 'WAITING_START') return;
+      const id = dotBtn.getAttribute('data-calib-id');
+      if (!id || this.calibClicks[id] === undefined) return;
+
+      // Si hay webcam disponible pero aún no iniciada y estamos en modo webcam, iniciarla
+      if (this.trackingMode === 'webcam' && this.cameraDetected && !this.webcamReady && !this.webcamStarting) {
+        this.startWebcamCalibration();
+      }
+
+      if (this.calibClicks[id] < CALIB_CLICKS_REQUIRED) {
+        this.calibClicks[id] += 1;
+      }
+
+      if (this.webcamReady && window.webgazer && typeof window.webgazer.recordScreenPosition === 'function') {
+        try {
+          window.webgazer.recordScreenPosition(event.clientX, event.clientY, 'click');
+        } catch (_) {}
+      }
+
+      const count = this.calibClicks[id];
+      dotBtn.classList.toggle('is-partial', count === 1);
+      dotBtn.classList.toggle('is-done', count >= CALIB_CLICKS_REQUIRED);
+      dotBtn.textContent = count >= CALIB_CLICKS_REQUIRED ? '✓' : `${count}/${CALIB_CLICKS_REQUIRED}`;
+      dotBtn.setAttribute('aria-label', `Punto ${id}: ${count} de ${CALIB_CLICKS_REQUIRED} clics`);
+
+      this.refreshStartModalUI();
+    },
+
+    updateCameraStatusText(msg) {
+      const el = document.getElementById('ux-camera-status-text');
+      if (el) el.textContent = msg;
+    },
+
+    refreshStartModalUI() {
+      const calibrated = this.getCalibratedDotsCount();
+      const progEl = document.getElementById('ux-calib-progress');
+      if (progEl) {
+        progEl.textContent = `${calibrated}/5 calibrados`;
+        progEl.className = calibrated >= 5
+          ? 'px-2.5 py-0.5 rounded-full badge-success font-mono font-bold text-xs'
+          : 'px-2.5 py-0.5 rounded-full badge-brand font-mono font-bold text-xs';
+      }
+
+      const btnWebcam = document.getElementById('ux-btn-enable-webcam');
+      if (btnWebcam) {
+        if (this.webcamReady) {
+          btnWebcam.textContent = 'Cámara activa ✓';
+          btnWebcam.disabled = true;
+        } else if (this.webcamStarting) {
+          btnWebcam.textContent = 'Iniciando...';
+          btnWebcam.disabled = true;
+        } else {
+          btnWebcam.textContent = 'Activar cámara';
+          btnWebcam.disabled = !this.cameraDetected;
+        }
+      }
+
+      const btnFallback = document.getElementById('ux-btn-fallback-cursor');
+      if (btnFallback) {
+        if (this.trackingMode === 'cursor') {
+          btnFallback.className = 'btn-secondary px-3.5 py-2 text-xs font-bold border-emerald-500';
+        } else {
+          btnFallback.className = 'btn-secondary px-3.5 py-2 text-xs font-semibold';
+        }
+      }
+
+      const btnStart = document.getElementById('ux-btn-start-eval');
+      const hintEl = document.getElementById('ux-start-hint');
+      const canStart = (this.trackingMode === 'cursor') || (this.webcamReady && calibrated >= 5);
+
+      if (btnStart) {
+        btnStart.disabled = !canStart;
+      }
+      if (hintEl) {
+        if (this.trackingMode === 'cursor') {
+          hintEl.textContent = 'Modo cursor + clics listo';
+        } else if (!this.webcamReady) {
+          hintEl.textContent = 'Activa la cámara y calibra 5/5, o continúa sin cámara';
+        } else if (calibrated < 5) {
+          hintEl.textContent = `Faltan ${5 - calibrated} puntos de calibración`;
+        } else {
+          hintEl.textContent = 'Calibración completa (5/5) — listo';
+        }
+      }
+    },
+
+    // =========================================================================
+    // INICIO REAL DE LA EVALUACIÓN (SOLO AL PULSAR "EMPEZAR")
+    // =========================================================================
+    startSession() {
+      if (this.state !== 'WAITING_START') return;
+
+      const inputId = document.getElementById('ux-participant-id');
+      if (inputId) {
+        this.participantId = inputId.value.trim() || 'Usuario_01';
+      }
+
+      // Si se eligió webcam pero nunca quedó activa, asegurar respaldo seguro
+      if (this.trackingMode === 'webcam' && !this.webcamReady) {
+        this.trackingMode = 'cursor';
+      }
+
+      this.hideStartModal();
+      this.ensureOverlayLayers();
+
+      // Fijar t0 exactamente al pulsar Empezar
+      const now = performance.now();
+      this.t0 = now;
+      this.sessionStartDate = new Date();
+      this.sessionEndMs = null;
+      this.activeTask = 'T1';
+      this.activeTaskStartMs = now;
+      this.taskDurationsMs = { T1: 0, T2: 0, T3: 0 };
+      this.actions = [];
+      this.heatmapPoints = [];
+      this.scanpathPoints = [];
+      this.pendingFixation = null;
+      this.lastSampleMs = 0;
+      this.lastCursorPos = null;
+
+      this.initHeatmapInstance();
+      this.state = 'RUNNING';
+
+      if (this.trackingMode === 'webcam' && window.webgazer && typeof window.webgazer.resume === 'function') {
+        try {
+          window.webgazer.resume();
+        } catch (_) {}
+      }
+
+      this.attachLiveListeners();
+      this.renderFloatingPill();
+
+      this.recordAction(
+        'sesion_iniciada',
+        '-',
+        `Participante ${this.participantId} · Modo ${this.trackingMode}`
+      );
+    },
+
+    initHeatmapInstance() {
+      const layer = document.getElementById('ux-heatmap-layer');
+      if (!layer) return;
+      layer.classList.remove('is-visible');
+      layer.innerHTML = '';
+
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+      const host = document.createElement('div');
+      host.id = 'ux-heatmap-canvas-host';
+      host.style.width = `${vw}px`;
+      host.style.height = `${vh}px`;
+      layer.appendChild(host);
+
+      if (window.h337 && typeof window.h337.create === 'function') {
+        this.heatmapInstance = window.h337.create({
+          container: host,
+          radius: 44,
+          maxOpacity: 0.72,
+          minOpacity: 0.06,
+          blur: 0.85,
+          gradient: {
+            0.2: '#38bdf8',
+            0.45: '#34d399',
+            0.7: '#facc15',
+            0.88: '#f97316',
+            1.0: '#ef4444'
+          }
+        });
+      }
+    },
+
+    // =========================================================================
+    // PÍLDORA FLOTANTE DISCRETA ABAJO A LA IZQUIERDA
+    // =========================================================================
+    renderFloatingPill() {
+      let pill = document.getElementById('ux-eval-pill');
+      if (pill) pill.remove();
+
+      pill = document.createElement('div');
+      pill.id = 'ux-eval-pill';
+      pill.setAttribute('data-ux-telemetry-ui', 'true');
+      pill.setAttribute('role', 'region');
+      pill.setAttribute('aria-label', 'Control de evaluación UX en curso');
+
+      pill.innerHTML = `
+        <span class="ux-rec-dot" aria-hidden="true"></span>
+        <span id="ux-pill-timer" class="font-mono font-bold text-xs tabular-nums">0.0s</span>
+        <div class="ux-task-seg" role="group" aria-label="Tarea activa (cambio manual opcional)">
+          <button type="button" class="ux-task-btn is-active" data-ux-task="T1" title="Tarea 1: Construcción del pipeline (5 etapas)">T1</button>
+          <button type="button" class="ux-task-btn" data-ux-task="T2" title="Tarea 2: Prueba de carga 15k y ajuste/refinamiento">T2</button>
+          <button type="button" class="ux-task-btn" data-ux-task="T3" title="Tarea 3: Exploración de alternativas / ramas">T3</button>
+        </div>
+        <span id="ux-pill-meta" class="font-mono text-xs theme-text-secondary">
+          ${this.trackingMode === 'webcam' ? 'Webcam' : 'Cursor'} · 0 pts
+        </span>
+        <button id="ux-btn-finish-export" type="button" class="ux-btn-finish">
+          <span>Finalizar y Exportar ZIP</span>
+        </button>
+      `;
+
+      document.body.appendChild(pill);
+
+      pill.querySelectorAll('[data-ux-task]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const t = btn.getAttribute('data-ux-task');
+          if (t && TASK_META[t]) {
+            this.switchActiveTask(t, 'manual');
+          }
+        });
+      });
+
+      const finishBtn = pill.querySelector('#ux-btn-finish-export');
+      if (finishBtn) {
+        finishBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.finishAndExport('manual');
+        });
+      }
+
+      this.updateFloatingPillUI();
+    },
+
+    updateFloatingPillUI() {
+      const timerEl = document.getElementById('ux-pill-timer');
+      if (timerEl && this.t0 !== null) {
+        const elapsed = ((performance.now() - this.t0) / 1000).toFixed(1);
+        timerEl.textContent = `${elapsed}s`;
+      }
+
+      const pill = document.getElementById('ux-eval-pill');
+      if (pill) {
+        pill.querySelectorAll('[data-ux-task]').forEach((btn) => {
+          const t = btn.getAttribute('data-ux-task');
+          const isAct = t === this.activeTask;
+          btn.classList.toggle('is-active', isAct);
+          btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+        });
+      }
+
+      const metaEl = document.getElementById('ux-pill-meta');
+      if (metaEl) {
+        const modeLabel = this.trackingMode === 'webcam' ? 'Webcam' : 'Cursor';
+        metaEl.textContent = `${modeLabel} · ${this.scanpathPoints.length} pts`;
+      }
+    },
+
+    // =========================================================================
+    // CRONÓMETROS Y TRANSICIONES DE TAREA (T1 -> T2 -> T3)
+    // =========================================================================
+    getCurrentTaskTimesMs(refNow) {
+      const now = Number.isFinite(refNow) ? refNow : (this.sessionEndMs || performance.now());
+      const totals = {
+        T1: this.taskDurationsMs.T1,
+        T2: this.taskDurationsMs.T2,
+        T3: this.taskDurationsMs.T3
+      };
+      if (this.state === 'RUNNING' && this.activeTaskStartMs !== null && totals[this.activeTask] !== undefined) {
+        totals[this.activeTask] += Math.max(0, now - this.activeTaskStartMs);
+      }
+      return totals;
+    },
+
+    switchActiveTask(nextTask, source) {
+      if (this.state !== 'RUNNING') return;
+      if (!TASK_META[nextTask] || nextTask === this.activeTask) return;
+
+      const now = performance.now();
+      if (this.activeTaskStartMs !== null) {
+        this.taskDurationsMs[this.activeTask] += Math.max(0, now - this.activeTaskStartMs);
+      }
+      const prevTask = this.activeTask;
+      this.activeTask = nextTask;
+      this.activeTaskStartMs = now;
+
+      this.recordAction(
+        source === 'manual' ? 'cambio_tarea_manual' : 'cambio_tarea_auto',
+        '-',
+        `${prevTask} -> ${nextTask} (${TASK_META[nextTask].label})`
+      );
+      this.updateFloatingPillUI();
+    },
+
+    // =========================================================================
+    // LISTENERS ACTIVOS (SOLO DURANTE state === 'RUNNING')
+    // =========================================================================
+    attachLiveListeners() {
+      this.detachLiveListeners();
+
+      this.boundPointerMove = (e) => {
+        if (this.state !== 'RUNNING') return;
+        if (isTelemetryUiElement(e.target)) return;
+        const x = e.clientX;
+        const y = e.clientY;
+        this.lastCursorPos = { x, y, target: e.target, time: performance.now() };
+        if (this.trackingMode === 'cursor') {
+          this.handleAttentionSample(x, y, 'cursor', e.target);
+        }
+      };
+
+      this.boundDocumentClick = (e) => {
+        if (this.state !== 'RUNNING') return;
+        if (isTelemetryUiElement(e.target)) return;
+        this.handleUiClick(e);
+      };
+
+      this.boundResize = () => {
+        if (this.state !== 'RUNNING') return;
+        this.syncHeatmapCanvasData();
+      };
+
+      document.addEventListener('pointermove', this.boundPointerMove, { passive: true });
+      document.addEventListener('click', this.boundDocumentClick, true);
+      window.addEventListener('resize', this.boundResize);
+
+      // Cronómetro visible en píldora (cada 100 ms)
+      this.timerInterval = setInterval(() => {
+        if (this.state !== 'RUNNING') return;
+        this.updateFloatingPillUI();
+      }, 100);
+
+      // Muestreo de permanencia (dwell) para modo cursor cuando el usuario lee un bloque sin mover el mouse
+      this.dwellInterval = setInterval(() => {
+        if (this.state !== 'RUNNING') return;
+        if (this.trackingMode !== 'cursor' || !this.lastCursorPos) return;
+        const now = performance.now();
+        if (now - this.lastCursorPos.time >= DWELL_TICK_MS && now - this.lastCursorPos.time <= 6000) {
+          this.handleAttentionSample(this.lastCursorPos.x, this.lastCursorPos.y, 'cursor', this.lastCursorPos.target);
+        }
+      }, DWELL_TICK_MS);
+
+      // Suscripción única a eventos de dominio de AppState
+      if (!this.appStateSubscribed && window.AppState && typeof window.AppState.subscribe === 'function') {
+        this.appStateSubscribed = true;
+        window.AppState.subscribe((event, payload) => {
+          if (this.state !== 'RUNNING') return;
+          this.handleAppStateEvent(event, payload);
+        });
+      }
+
+      // Hook limpio no destructivo para detectar apertura del Modal Comparar Ramas
+      if (!this.compareHookInstalled && window.BranchManager && typeof window.BranchManager.openCompareModal === 'function') {
+        this.compareHookInstalled = true;
+        const origOpenCompare = window.BranchManager.openCompareModal.bind(window.BranchManager);
+        window.BranchManager.openCompareModal = (...args) => {
+          const ret = origOpenCompare(...args);
+          if (this.state === 'RUNNING') {
+            if (this.activeTask === 'T2') {
+              this.milestones.t2Completed = true;
+              this.switchActiveTask('T3', 'auto');
+            }
+            this.recordAction('ramas_comparadas', '-', 'Modal de comparación de ramas abierto');
+          }
+          return ret;
+        };
+      }
+    },
+
+    detachLiveListeners() {
+      if (this.boundPointerMove) {
+        document.removeEventListener('pointermove', this.boundPointerMove);
+        this.boundPointerMove = null;
+      }
+      if (this.boundDocumentClick) {
+        document.removeEventListener('click', this.boundDocumentClick, true);
+        this.boundDocumentClick = null;
+      }
+      if (this.boundResize) {
+        window.removeEventListener('resize', this.boundResize);
+        this.boundResize = null;
+      }
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+      clearInterval(this.dwellInterval);
+      this.dwellInterval = null;
+      clearTimeout(this.autoFinishTimer);
+      this.autoFinishTimer = null;
+    },
+
+    // =========================================================================
+    // MUESTRAS DE ATENCIÓN -> HEATMAP.JS + CLUSTER I-DT DE FIJACIONES (SCANPATH)
+    // =========================================================================
+    handleAttentionSample(rawX, rawY, source, targetEl) {
+      if (this.state !== 'RUNNING') return;
+
+      const now = performance.now();
+      const minInterval = source === 'webcam' ? GAZE_SAMPLE_INTERVAL_MS : CURSOR_SAMPLE_INTERVAL_MS;
+      if (now - this.lastSampleMs < minInterval) return;
+
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+      const x = Math.max(0, Math.min(vw, Math.round(rawX)));
+      const y = Math.max(0, Math.min(vh, Math.round(rawY)));
+
+      const zone = resolveUiZone(x, y, targetEl);
+      if (!zone) return; // Ignorar zonas propias de la UI de evaluación
+
+      this.lastSampleMs = now;
+      this.pushHeatmapPoint(x, y, source === 'webcam' ? 2 : 2, source);
+      this.feedFixationCluster(x, y, now, zone, source);
+    },
+
+    pushHeatmapPoint(x, y, value, source) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const tSec = this.t0 !== null ? round2((performance.now() - this.t0) / 1000) : 0;
+
+      // Almacenar en O(1) durante la sesión activa para mantener 60 FPS en el hilo principal;
+      // heatmap.js renderiza todo el lote de coordenadas mediante setData() al finalizar/previsualizar.
+      this.heatmapPoints.push({
+        x: rx,
+        y: ry,
+        value,
+        t: tSec,
+        task: this.activeTask,
+        source
+      });
+    },
+
+    feedFixationCluster(x, y, now, zone, source) {
+      const pf = this.pendingFixation;
+      if (!pf) {
+        this.pendingFixation = {
+          sumX: x,
+          sumY: y,
+          count: 1,
+          cx: x,
+          cy: y,
+          startMs: now,
+          lastMs: now,
+          task: this.activeTask,
+          zone,
+          source
+        };
+        return;
+      }
+
+      const dist = Math.hypot(x - pf.cx, y - pf.cy);
+      if (dist <= FIXATION_RADIUS_PX) {
+        pf.sumX += x;
+        pf.sumY += y;
+        pf.count += 1;
+        pf.cx = pf.sumX / pf.count;
+        pf.cy = pf.sumY / pf.count;
+        pf.lastMs = now;
+        if (zone && zone !== 'Interfaz General') pf.zone = zone;
+      } else {
+        this.commitPendingFixation(now);
+        this.pendingFixation = {
+          sumX: x,
+          sumY: y,
+          count: 1,
+          cx: x,
+          cy: y,
+          startMs: now,
+          lastMs: now,
+          task: this.activeTask,
+          zone,
+          source
+        };
+      }
+    },
+
+    commitPendingFixation(endMs) {
+      const pf = this.pendingFixation;
+      this.pendingFixation = null;
+      if (!pf || this.t0 === null) return;
+
+      const effectiveEnd = Number.isFinite(endMs)
+        ? Math.max(pf.lastMs, Math.min(endMs, pf.lastMs + 1200))
+        : pf.lastMs;
+      const durationMs = Math.round(effectiveEnd - pf.startMs);
+      if (durationMs < FIXATION_MIN_MS) return;
+
+      this.appendScanpathPoint({
+        x: Math.round(pf.cx),
+        y: Math.round(pf.cy),
+        timestampMs: pf.startMs,
+        duracionMs: durationMs,
+        tarea: pf.task,
+        zonaUi: pf.zone || 'Interfaz General',
+        tipo: pf.source === 'webcam' ? 'fijacion_mirada' : 'fijacion_cursor'
+      });
+    },
+
+    appendScanpathPoint({ x, y, timestampMs, duracionMs, tarea, zonaUi, tipo }) {
+      if (this.t0 === null) return;
+
+      const tsSec = round2(Math.max(0, (timestampMs - this.t0) / 1000));
+      const last = this.scanpathPoints[this.scanpathPoints.length - 1];
+
+      // Fusionar si es esencialmente el mismo punto consecutivo en menos de 450 ms
+      if (
+        last &&
+        last.tarea === tarea &&
+        Math.hypot(x - last.x, y - last.y) <= 28 &&
+        Math.abs(tsSec - last.timestamp_seg) < 0.45
+      ) {
+        last.duracion_ms = Math.round(last.duracion_ms + Math.min(duracionMs, 600));
+        if (tipo === 'clic') {
+          last.tipo = 'fijacion+clic';
+          if (zonaUi && zonaUi !== 'Interfaz General') last.zona_ui = zonaUi;
+        }
+        return;
+      }
+
+      const orden = this.scanpathPoints.length + 1;
+      this.scanpathPoints.push({
+        orden,
+        x: Math.round(x),
+        y: Math.round(y),
+        timestamp_seg: tsSec,
+        duracion_ms: Math.max(180, Math.round(duracionMs)),
+        tarea,
+        zona_ui: zonaUi || 'Interfaz General',
+        tipo: tipo || 'fijacion'
+      });
+
+      this.updateFloatingPillUI();
+    },
+
+    // =========================================================================
+    // CLICS RELEVANTES Y EVENTOS SEMÁNTICOS DE DATAFORGE
+    // =========================================================================
+    handleUiClick(e) {
+      if (this.state !== 'RUNNING') return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target || isTelemetryUiElement(target)) return;
+
+      const x = Math.round(e.clientX);
+      const y = Math.round(e.clientY);
+      const now = performance.now();
+      const zone = resolveUiZone(x, y, target) || 'Interfaz General';
+      const stageId = inferStageFromElement(target);
+
+      // Peso mayor en heatmap para clics explícitos
+      this.pushHeatmapPoint(x, y, 6, 'clic');
+
+      // Cerrar fijación pendiente previa y registrar punto de clic en scanpath
+      this.commitPendingFixation(now);
+      this.appendScanpathPoint({
+        x,
+        y,
+        timestampMs: now,
+        duracionMs: 220,
+        tarea: this.activeTask,
+        zonaUi: zone,
+        tipo: 'clic'
+      });
+
+      // Registrar detalle legible en la evolución temporal de acciones
+      const clickable = target.closest('button, a, [role="button"], input, select, textarea');
+      const actionAttr = clickable ? clickable.getAttribute('data-action') : null;
+      const labelText = clickable
+        ? (clickable.getAttribute('aria-label') || clickable.innerText || clickable.id || actionAttr || clickable.tagName)
+        : zone;
+      const cleanLabel = String(labelText || '').replace(/\s+/g, ' ').trim().slice(0, 72);
+
+      // Si el usuario inicia bifurcación manualmente desde T2, avanzar a T3 inmediatamente
+      if ((actionAttr === 'fork-from-stage' || actionAttr === 'open-fork-modal') && this.activeTask === 'T2') {
+        this.milestones.t2Completed = true;
+        this.switchActiveTask('T3', 'auto');
+      }
+
+      if (clickable) {
+        this.recordAction('clic_ui', stageId, `${zone}: ${cleanLabel}`);
+      }
+    },
+
+    handleAppStateEvent(event, payload) {
+      if (this.state !== 'RUNNING') return;
+      const p = payload || {};
+
+      switch (event) {
+        case 'stage_unlocked':
+          this.recordAction('etapa_desbloqueada', p.stageId || '-', `Etapa ${p.stageId} desbloqueada`);
+          break;
+
+        case 'stage_verified': {
+          const verifiedCount = window.AppState ? window.AppState.getVerifiedCount() : 0;
+          const totalStages = window.AppState ? window.AppState.getTotalStages() : 5;
+          const status = p.result && p.result.status ? p.result.status : 'ok';
+          this.recordAction(
+            'etapa_verificada',
+            p.stageId || '-',
+            `Etapa ${p.stageId} verificada (${verifiedCount}/${totalStages} · estado: ${status})`
+          );
+
+          // T1 -> T2 automático al verificar 5/5 (etapa 05 completada)
+          if (this.activeTask === 'T1' && !this.milestones.t1Completed && (p.justCompletedPipeline || verifiedCount >= totalStages)) {
+            this.milestones.t1Completed = true;
+            this.switchActiveTask('T2', 'auto');
+          } else if (this.activeTask === 'T2' && !this.milestones.t2Completed && this.milestones.t2AdjustmentMade) {
+            // T2 -> T3 automático al verificar una mejora / ajuste o refinamiento
+            this.milestones.t2Completed = true;
+            this.switchActiveTask('T3', 'auto');
+          }
+          break;
+        }
+
+        case 'all_verified':
+          this.recordAction('pipeline_completado', '05', 'Todas las etapas verificadas (5/5)');
+          if (this.activeTask === 'T1' && !this.milestones.t1Completed) {
+            this.milestones.t1Completed = true;
+            this.switchActiveTask('T2', 'auto');
+          }
+          break;
+
+        case 'global_load_changed': {
+          const rate = p.rate || 0;
+          const bStr = Array.isArray(p.bottleneckStages) && p.bottleneckStages.length
+            ? ` · cuellos: ${p.bottleneckStages.join(', ')}`
+            : ' · saludable';
+          this.recordAction('carga_global_cambiada', '-', `Carga global ${rate} ev/s${bStr}`);
+          if (this.activeTask === 'T2') {
+            this.milestones.t2LoadTested = true;
+          }
+          break;
+        }
+
+        case 'assumption_updated': {
+          const keys = Array.isArray(p.changedKeys) ? p.changedKeys.join(', ') : 'parámetros';
+          this.recordAction('asuncion_editada', p.stageId || '-', `Ajuste en Etapa ${p.stageId}: ${keys}`);
+          if (this.activeTask === 'T2') {
+            this.milestones.t2AdjustmentMade = true;
+          }
+          break;
+        }
+
+        case 'intent_refined':
+          this.recordAction('intencion_refinada', p.stageId || '-', `Prompt refinado en Etapa ${p.stageId}`);
+          if (this.activeTask === 'T2') {
+            this.milestones.t2AdjustmentMade = true;
+          }
+          break;
+
+        case 'code_edited':
+          this.recordAction('codigo_editado', p.stageId || '-', `Código editado manualmente en Etapa ${p.stageId}`);
+          if (this.activeTask === 'T2') {
+            this.milestones.t2AdjustmentMade = true;
+          }
+          break;
+
+        case 'stage_reset':
+          this.recordAction('etapa_restablecida', p.stageId || '-', `Etapa ${p.stageId} restablecida`);
+          break;
+
+        case 'dependents_synced': {
+          const ids = Array.isArray(p.stageIds) ? p.stageIds.join(', ') : '-';
+          this.recordAction('dependientes_sincronizados', ids, `Etapas dependientes sincronizadas: ${ids}`);
+          if (this.activeTask === 'T2' && !this.milestones.t2Completed && this.milestones.t2AdjustmentMade) {
+            this.milestones.t2Completed = true;
+            this.switchActiveTask('T3', 'auto');
+          }
+          break;
+        }
+
+        case 'branch_created':
+          if (this.activeTask === 'T2' && !this.milestones.t2Completed) {
+            this.milestones.t2Completed = true;
+            this.switchActiveTask('T3', 'auto');
+          }
+          this.milestones.t3BranchExplored = true;
+          this.recordAction(
+            'rama_creada',
+            p.forkedFromStageId || '-',
+            `${p.shortName || p.name || 'Nueva hipótesis'} (${p.title || ''})`.trim()
+          );
+          break;
+
+        case 'branch_changed':
+          this.recordAction('rama_cambiada', p.activeStageId || '-', `Cambio a ${p.shortName || p.name || p.id}`);
+          break;
+
+        case 'branch_adopted':
+          this.recordAction(
+            'rama_adoptada',
+            '-',
+            `${p.adopted ? p.adopted.shortName : 'Hipótesis'} adoptada como Rama A · Base`
+          );
+          if (this.activeTask === 'T3' && this.milestones.t3BranchExplored && !this.milestones.t3Completed) {
+            this.milestones.t3Completed = true;
+            this.scheduleAutoFinish('t3_adopted');
+          }
+          break;
+
+        case 'branch_deleted':
+          this.recordAction(
+            'rama_podada',
+            '-',
+            `${p.removed ? p.removed.shortName : 'Hipótesis'} eliminada`
+          );
+          if (this.activeTask === 'T3' && this.milestones.t3BranchExplored && !this.milestones.t3Completed) {
+            this.milestones.t3Completed = true;
+            this.scheduleAutoFinish('t3_pruned');
+          }
+          break;
+
+        case 'branch_restored':
+          this.recordAction('rama_restaurada', '-', `Rama restaurada: ${p.shortName || p.name || ''}`);
+          break;
+
+        case 'stage_qa_added':
+          this.recordAction('pregunta_etapa', p.stageId || '-', `Pregunta anidada en Etapa ${p.stageId}`);
+          break;
+
+        case 'general_qa_added':
+          this.recordAction('pregunta_general', '-', 'Consulta general enviada al asistente');
+          break;
+
+        case 'theme_changed':
+          this.recordAction('tema_cambiado', '-', `Tema cambiado a ${String(payload)}`);
+          break;
+
+        default:
+          break;
+      }
+    },
+
+    scheduleAutoFinish(reason) {
+      clearTimeout(this.autoFinishTimer);
+      this.autoFinishTimer = setTimeout(() => {
+        if (this.state === 'RUNNING' && !this.isFinishing) {
+          this.finishAndExport(reason);
+        }
+      }, 550);
+    },
+
+    recordAction(accion, etapa, detalle) {
+      if (this.state !== 'RUNNING' && this.state !== 'FINISHING') return;
+      if (this.t0 === null) return;
+
+      const tsSec = round2(Math.max(0, (performance.now() - this.t0) / 1000));
+      this.actions.push({
+        timestamp_seg: tsSec,
+        tarea: this.activeTask,
+        accion: String(accion || 'evento'),
+        etapa: String(etapa || '-'),
+        detalle: String(detalle || '')
+      });
+    },
+
+    // =========================================================================
+    // DETENCIÓN DE WEBGAZER Y RECURSOS
+    // =========================================================================
+    stopWebGazerSafely() {
+      try {
+        if (window.webgazer) {
+          if (typeof window.webgazer.setGazeListener === 'function') {
+            window.webgazer.setGazeListener(() => {});
+          }
+          if (typeof window.webgazer.pause === 'function') {
+            window.webgazer.pause();
+          }
+          if (this.webcamReady && typeof window.webgazer.end === 'function') {
+            window.webgazer.end();
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const videoEl = document.getElementById('webgazerVideoFeed');
+        if (videoEl && videoEl.srcObject && typeof videoEl.srcObject.getTracks === 'function') {
+          videoEl.srcObject.getTracks().forEach(t => t.stop());
+          videoEl.srcObject = null;
+        }
+      } catch (_) {}
+
+      this.webcamReady = false;
+      this.webcamStarting = false;
+    },
+
+    // =========================================================================
+    // RENDERIZADO DE HEATMAP (heatmap.js) Y SCANPATH NUMERADO (SVG + CANVAS)
+    // =========================================================================
+    syncHeatmapCanvasData() {
+      const layer = document.getElementById('ux-heatmap-layer');
+      if (!layer || !window.h337) return null;
+
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+      layer.innerHTML = '';
+
+      const host = document.createElement('div');
+      host.id = 'ux-heatmap-canvas-host';
+      host.style.width = `${vw}px`;
+      host.style.height = `${vh}px`;
+      layer.appendChild(host);
+
+      this.heatmapInstance = window.h337.create({
+        container: host,
+        radius: 44,
+        maxOpacity: 0.72,
+        minOpacity: 0.06,
+        blur: 0.85,
+        gradient: {
+          0.2: '#38bdf8',
+          0.45: '#34d399',
+          0.7: '#facc15',
+          0.88: '#f97316',
+          1.0: '#ef4444'
+        }
+      });
+
+      // Calcular max dinámico balanceado (percentil 90 por grilla de 40 px) para que zonas
+      // secundarias también se visualicen claramente sin perder el contraste del foco principal
+      const gridBins = Object.create(null);
+      const points = this.heatmapPoints.map((pt) => {
+        const bx = Math.floor(pt.x / 40);
+        const by = Math.floor(pt.y / 40);
+        const key = `${bx},${by}`;
+        gridBins[key] = (gridBins[key] || 0) + pt.value;
+        return { x: pt.x, y: pt.y, value: pt.value };
+      });
+      const binValues = Object.values(gridBins).sort((a, b) => a - b);
+      const p90Bin = binValues.length > 0
+        ? binValues[Math.min(binValues.length - 1, Math.floor(binValues.length * 0.9))]
+        : 8;
+
+      try {
+        this.heatmapInstance.setData({
+          max: Math.max(8, Math.round(p90Bin * 1.1)),
+          min: 0,
+          data: points
+        });
+      } catch (_) {}
+
+      return host.querySelector('canvas');
+    },
+
+    renderScanpathSvgOverlay() {
+      const svg = document.getElementById('ux-scanpath-layer');
+      if (!svg) return;
+
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+      svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+      svg.setAttribute('width', String(vw));
+      svg.setAttribute('height', String(vh));
+
+      const pts = this.scanpathPoints;
+      const defs = `
+        <defs>
+          ${Object.values(TASK_META).map(tm => `
+            <marker id="ux-arrow-${tm.code}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="${tm.color}"></path>
+            </marker>
+          `).join('')}
+        </defs>
+      `;
+
+      const getRadius = (p) => Math.max(13, Math.min(24, 12 + Math.sqrt((p.duracion_ms || 200) / 50)));
+
+      // Líneas direccionales entre puntos consecutivos
+      let linesHtml = '';
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 4) continue;
+
+        const rA = getRadius(a) + 2;
+        const rB = getRadius(b) + 5;
+        if (dist <= rA + rB) continue;
+
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const x1 = (a.x + ux * rA).toFixed(1);
+        const y1 = (a.y + uy * rA).toFixed(1);
+        const x2 = (b.x - ux * rB).toFixed(1);
+        const y2 = (b.y - uy * rB).toFixed(1);
+        const tm = TASK_META[b.tarea] || TASK_META.T1;
+
+        linesHtml += `
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+            stroke="#0f172a" stroke-opacity="0.55" stroke-width="4.5" stroke-linecap="round" />
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+            stroke="${tm.color}" stroke-opacity="0.92" stroke-width="2.4" stroke-linecap="round"
+            marker-end="url(#ux-arrow-${tm.code})" />
+        `;
+      }
+
+      // Puntos numerados (1, 2, 3...)
+      const circlesHtml = pts.map((p) => {
+        const r = getRadius(p).toFixed(1);
+        const tm = TASK_META[p.tarea] || TASK_META.T1;
+        const tooltip = `#${p.orden} (${p.tarea}) · ${p.zona_ui} · t=${p.timestamp_seg}s · ${p.duracion_ms}ms`;
+        return `
+          <g class="ux-scanpath-node" data-orden="${p.orden}">
+            <title>${escHtml(tooltip)}</title>
+            <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${tm.stroke}" fill-opacity="0.92" stroke="#ffffff" stroke-width="2.4" />
+            <text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="central"
+              fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">${p.orden}</text>
+          </g>
+        `;
+      }).join('');
+
+      svg.innerHTML = `${defs}<g id="ux-scanpath-edges">${linesHtml}</g><g id="ux-scanpath-nodes">${circlesHtml}</g>`;
+    },
+
+    drawLegendBanner(ctx, vw, vh, title, subtitle, showTaskChips) {
+      const boxW = Math.min(440, vw - 28);
+      const boxH = showTaskChips ? 66 : 46;
+      const bx = vw - boxW - 14;
+      const by = Math.max(14, vh - boxH - 14);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 38, 0.92)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(bx, by, boxW, boxH, 10);
+      } else {
+        ctx.rect(bx, by, boxW, boxH);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 12px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.textBaseline = 'top';
+      ctx.fillText(title, bx + 12, by + 9);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 12px "JetBrains Mono", monospace';
+      ctx.fillText(subtitle, bx + 12, by + 26);
+
+      if (showTaskChips) {
+        const items = [
+          { color: '#38bdf8', txt: 'T1 Construcción' },
+          { color: '#fb923c', txt: 'T2 Carga/Ajuste' },
+          { color: '#10b981', txt: 'T3 Ramas' }
+        ];
+        let cx = bx + 12;
+        const cy = by + 46;
+        items.forEach((it) => {
+          ctx.fillStyle = it.color;
+          ctx.beginPath();
+          ctx.arc(cx + 5, cy + 5, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '600 12px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(it.txt, cx + 14, cy - 1);
+          cx += ctx.measureText(it.txt).width + 26;
+        });
+      }
+      ctx.restore();
+    },
+
+    drawScanpathOnCanvas(ctx, vw, vh) {
+      const pts = this.scanpathPoints;
+      const getRadius = (p) => Math.max(13, Math.min(24, 12 + Math.sqrt((p.duracion_ms || 200) / 50)));
+
+      // Conexiones direccionales con punta de flecha
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 4) continue;
+
+        const rA = getRadius(a) + 2;
+        const rB = getRadius(b) + 4;
+        if (dist <= rA + rB) continue;
+
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const x1 = a.x + ux * rA;
+        const y1 = a.y + uy * rA;
+        const x2 = b.x - ux * rB;
+        const y2 = b.y - uy * rB;
+        const tm = TASK_META[b.tarea] || TASK_META.T1;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.58)';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = tm.color;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Punta de flecha direccional
+        const angle = Math.atan2(dy, dx);
+        const headLen = 9;
+        ctx.fillStyle = tm.color;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Círculos numerados 1, 2, 3...
+      pts.forEach((p) => {
+        const r = getRadius(p);
+        const tm = TASK_META[p.tarea] || TASK_META.T1;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = tm.stroke;
+        ctx.globalAlpha = 0.94;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(p.orden), p.x, p.y + 0.5);
+        ctx.restore();
+      });
+
+      this.drawLegendBanner(
+        ctx,
+        vw,
+        vh,
+        `DATAFORGE · Recorrido Visual (Scanpath) — ${this.participantId}`,
+        `${pts.length} puntos · modo: ${this.trackingMode}`,
+        true
+      );
+    },
+
+    async captureBaseScreenshotCanvas(vw, vh) {
+      const bg = getComputedStyle(document.body).backgroundColor || '#05080f';
+
+      if (typeof window.html2canvas === 'function') {
+        try {
+          const canvas = await Promise.race([
+            window.html2canvas(document.body, {
+              width: vw,
+              height: vh,
+              windowWidth: vw,
+              windowHeight: vh,
+              x: 0,
+              y: 0,
+              scrollX: 0,
+              scrollY: 0,
+              scale: 1,
+              useCORS: true,
+              allowTaint: false,
+              logging: false,
+              backgroundColor: bg,
+              ignoreElements: (el) => isTelemetryUiElement(el)
+            }),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('html2canvas timeout')), 6500))
+          ]);
+          if (canvas && canvas.width > 0 && canvas.height > 0) {
+            return canvas;
+          }
+        } catch (_) {
+          // Respaldo limpio sin interrumpir la exportación
+        }
+      }
+
+      // Respaldo vectorial en caso de falla en captura DOM
+      const fallback = document.createElement('canvas');
+      fallback.width = vw;
+      fallback.height = vh;
+      const ctx = fallback.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, vw, 54);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 14px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('DATAFORGE — Captura base de interfaz', 20, 32);
+      return fallback;
+    },
+
+    // =========================================================================
+    // FINALIZACIÓN, VISTA PREVIA Y EXPORTACIÓN AUTOMÁTICA EN ZIP (DOBLE GUARDADO)
+    // =========================================================================
+    async finishAndExport(reason) {
+      if (this.state !== 'RUNNING' || this.isFinishing) return null;
+
+      this.isFinishing = true;
+      this.state = 'FINISHING';
+      clearTimeout(this.autoFinishTimer);
+      this.autoFinishTimer = null;
+
+      const finishBtn = document.getElementById('ux-btn-finish-export');
+      if (finishBtn) {
+        finishBtn.disabled = true;
+        finishBtn.innerHTML = '<span>Generando ZIP...</span>';
+      }
+
+      // 1. Detener inmediatamente cronómetros, WebGazer y listeners
+      const endMs = performance.now();
+      this.sessionEndMs = endMs;
+      if (this.activeTaskStartMs !== null) {
+        this.taskDurationsMs[this.activeTask] += Math.max(0, endMs - this.activeTaskStartMs);
+        this.activeTaskStartMs = null;
+      }
+
+      this.commitPendingFixation(endMs);
+      this.recordAction('sesion_finalizada', '-', `Motivo: ${reason || 'manual'}`);
+
+      this.detachLiveListeners();
+      this.stopWebGazerSafely();
+
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+
+      // 2. Preparar mapa de calor (heatmap.js) y recorrido visual SVG
+      const heatmapCanvas = this.syncHeatmapCanvasData();
+      this.renderScanpathSvgOverlay();
+
+      // Ocultar píldora temporalmente para capturar limpia la interfaz base
+      const pill = document.getElementById('ux-eval-pill');
+      if (pill) pill.style.display = 'none';
+
+      const baseCanvas = await this.captureBaseScreenshotCanvas(vw, vh);
+
+      // Generar 01_mapa_calor.png
+      const heatOut = document.createElement('canvas');
+      heatOut.width = vw;
+      heatOut.height = vh;
+      const hCtx = heatOut.getContext('2d');
+      hCtx.drawImage(baseCanvas, 0, 0, vw, vh);
+      if (heatmapCanvas && heatmapCanvas.width > 0 && heatmapCanvas.height > 0) {
+        hCtx.save();
+        hCtx.globalAlpha = 0.92;
+        hCtx.drawImage(heatmapCanvas, 0, 0, vw, vh);
+        hCtx.restore();
+      }
+      this.drawLegendBanner(
+        hCtx,
+        vw,
+        vh,
+        `DATAFORGE · Mapa de Calor — ${this.participantId}`,
+        `${this.heatmapPoints.length} muestras · modo: ${this.trackingMode}`,
+        false
+      );
+      const heatmapPngBase64 = heatOut.toDataURL('image/png').split(',')[1];
+
+      // Generar 02_recorrido_puntos_scanpath.png
+      const scanOut = document.createElement('canvas');
+      scanOut.width = vw;
+      scanOut.height = vh;
+      const sCtx = scanOut.getContext('2d');
+      sCtx.drawImage(baseCanvas, 0, 0, vw, vh);
+      this.drawScanpathOnCanvas(sCtx, vw, vh);
+      const scanpathPngBase64 = scanOut.toDataURL('image/png').split(',')[1];
+
+      // 3. Construir CSVs y JSONs exactamente según especificación
+      const exportDate = new Date();
+      const timestampSlug = formatLocalTimestampFile(exportDate);
+      const fechaHoraStr = formatLocalIsoDisplay(exportDate);
+      const zipFilename = `evaluacion_dataforge_${timestampSlug}.zip`;
+
+      const t1Seg = round2(this.taskDurationsMs.T1 / 1000);
+      const t2Seg = round2(this.taskDurationsMs.T2 / 1000);
+      const t3Seg = round2(this.taskDurationsMs.T3 / 1000);
+      const totalSeg = round2(t1Seg + t2Seg + t3Seg);
+
+      const timesCsv = '\uFEFF' + [
+        ['participante', 'fecha_hora', 'tiempo_T1_seg', 'tiempo_T2_seg', 'tiempo_T3_seg', 'tiempo_total_seg', 'modo_rastreo'].join(','),
+        [
+          csvEscape(this.participantId),
+          csvEscape(fechaHoraStr),
+          t1Seg.toFixed(2),
+          t2Seg.toFixed(2),
+          t3Seg.toFixed(2),
+          totalSeg.toFixed(2),
+          csvEscape(this.trackingMode)
+        ].join(',')
+      ].join('\r\n') + '\r\n';
+
+      const actionsCsvRows = [
+        ['timestamp_seg', 'tarea', 'accion', 'etapa', 'detalle'].join(',')
+      ];
+      this.actions.forEach((a) => {
+        actionsCsvRows.push([
+          Number(a.timestamp_seg).toFixed(2),
+          csvEscape(a.tarea),
+          csvEscape(a.accion),
+          csvEscape(a.etapa),
+          csvEscape(a.detalle)
+        ].join(','));
+      });
+      const actionsCsv = '\uFEFF' + actionsCsvRows.join('\r\n') + '\r\n';
+
+      const actionsJson = JSON.stringify({
+        participante: this.participantId,
+        fecha_hora: fechaHoraStr,
+        modo_rastreo: this.trackingMode,
+        tiempos_tareas_seg: { T1: t1Seg, T2: t2Seg, T3: t3Seg, total: totalSeg },
+        total_acciones: this.actions.length,
+        acciones: this.actions
+      }, null, 2);
+
+      const scanpathJson = JSON.stringify({
+        participante: this.participantId,
+        fecha_hora: fechaHoraStr,
+        modo_rastreo: this.trackingMode,
+        viewport: { width: vw, height: vh },
+        parametros_fijacion: { radio_max_px: FIXATION_RADIUS_PX, duracion_min_ms: FIXATION_MIN_MS },
+        total_puntos: this.scanpathPoints.length,
+        puntos: this.scanpathPoints
+      }, null, 2);
+
+      // 4. Empaquetar con JSZip
+      if (typeof window.JSZip !== 'function') {
+        throw new Error('JSZip no está disponible en js/vendor/jszip.min.js');
+      }
+      const zip = new window.JSZip();
+      zip.file('01_mapa_calor.png', heatmapPngBase64, { base64: true });
+      zip.file('02_recorrido_puntos_scanpath.png', scanpathPngBase64, { base64: true });
+      zip.file('03_tiempos_tareas.csv', timesCsv);
+      zip.file('04_evolucion_temporal_acciones.csv', actionsCsv);
+      zip.file('04_evolucion_temporal_acciones.json', actionsJson);
+      zip.file('05_puntos_fijacion_scanpath.json', scanpathJson);
+
+      const zipBlob = await zip.generateAsync({
+        type: 'blob',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 6 }
+      });
+
+      this.lastZipBlob = zipBlob;
+      this.lastZipFilename = zipFilename;
+
+      // 5. Doble guardado seguro: descarga en navegador + POST /api/save-session
+      this.triggerBlobDownload(zipBlob, zipFilename);
+      const serverSave = await this.uploadZipToLocalServer(zipBlob, zipFilename);
+
+      this.lastExport = {
+        filename: zipFilename,
+        fechaHora: fechaHoraStr,
+        bytes: zipBlob.size,
+        tiempos: { T1: t1Seg, T2: t2Seg, T3: t3Seg, total: totalSeg },
+        actionsCount: this.actions.length,
+        scanpathCount: this.scanpathPoints.length,
+        heatmapCount: this.heatmapPoints.length,
+        serverSaved: serverSave.ok,
+        serverPath: serverSave.path || '',
+        serverError: serverSave.error || ''
+      };
+
+      if (pill) pill.remove();
+      this.state = 'FINISHED';
+      this.isFinishing = false;
+
+      // 6. Mostrar vista previa rápida superpuesta en vivo (Heatmap + Puntos 1 -> 2 -> 3...)
+      this.showLiveResultsPreview();
+
+      if (window.showToast) {
+        const msg = serverSave.ok
+          ? `ZIP exportado y guardado en evaluaciones_usuarios/${zipFilename}`
+          : `ZIP descargado en navegador (${zipFilename}).`;
+        window.showToast(msg, 'success');
+      }
+
+      return this.lastExport;
+    },
+
+    triggerBlobDownload(blob, filename) {
+      try {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      } catch (_) {}
+    },
+
+    async uploadZipToLocalServer(blob, filename) {
+      try {
+        const resp = await fetch(`/api/save-session?filename=${encodeURIComponent(filename)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/zip',
+            'X-Session-Filename': filename
+          },
+          body: blob
+        });
+        if (!resp.ok) {
+          return { ok: false, error: `HTTP ${resp.status}` };
+        }
+        const data = await resp.json().catch(() => ({}));
+        return {
+          ok: Boolean(data && data.ok !== false),
+          path: (data && data.path) || `evaluaciones_usuarios/${filename}`
+        };
+      } catch (err) {
+        return { ok: false, error: err ? String(err.message || err) : 'Sin servidor local' };
+      }
+    },
+
+    // =========================================================================
+    // VISTA PREVIA EN VIVO (HEATMAP + PUNTOS NUMERADOS 1 -> 2 -> 3...)
+    // =========================================================================
+    showLiveResultsPreview() {
+      this.previewMode = 'both';
+      this.applyPreviewLayerVisibility();
+
+      let dock = document.getElementById('ux-results-dock');
+      if (dock) dock.remove();
+
+      const exp = this.lastExport || {};
+      const t = exp.tiempos || { T1: 0, T2: 0, T3: 0, total: 0 };
+      const saveStatusHtml = exp.serverSaved
+        ? `<span class="px-2 py-0.5 rounded badge-success font-mono text-xs">Guardado local ✓</span>`
+        : `<span class="px-2 py-0.5 rounded badge-warn font-mono text-xs">Descargado en navegador</span>`;
+
+      dock = document.createElement('div');
+      dock.id = 'ux-results-dock';
+      dock.setAttribute('data-ux-telemetry-ui', 'true');
+      dock.setAttribute('role', 'region');
+      dock.setAttribute('aria-label', 'Vista previa de resultados UX exportados');
+
+      dock.innerHTML = `
+        <div class="p-3.5 float-surface border-b theme-border flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="text-xs font-extrabold theme-text-primary truncate">
+              Vista Previa — ${escHtml(this.participantId)}
+            </h3>
+            <p class="text-xs font-mono theme-text-secondary truncate" title="${escHtml(exp.filename || '')}">
+              ${escHtml(exp.filename || '')}
+            </p>
+          </div>
+          ${saveStatusHtml}
+        </div>
+
+        <div class="p-3.5 space-y-3">
+          <!-- Tiempos por tarea -->
+          <div class="grid grid-cols-4 gap-1.5 text-center font-mono text-xs">
+            <div class="p-2 rounded-lg surface-2 border theme-border">
+              <span class="block text-xs theme-text-secondary">T1</span>
+              <strong class="theme-text-primary">${t.T1.toFixed(1)}s</strong>
+            </div>
+            <div class="p-2 rounded-lg surface-2 border theme-border">
+              <span class="block text-xs theme-text-secondary">T2</span>
+              <strong class="theme-text-primary">${t.T2.toFixed(1)}s</strong>
+            </div>
+            <div class="p-2 rounded-lg surface-2 border theme-border">
+              <span class="block text-xs theme-text-secondary">T3</span>
+              <strong class="theme-text-primary">${t.T3.toFixed(1)}s</strong>
+            </div>
+            <div class="p-2 rounded-lg badge-brand">
+              <span class="block text-xs">Total</span>
+              <strong>${t.total.toFixed(1)}s</strong>
+            </div>
+          </div>
+
+          <!-- Resumen de capturas -->
+          <div class="flex items-center justify-between gap-2 text-xs font-mono theme-text-secondary flex-wrap">
+            <span>Modo: <strong class="theme-text-primary">${escHtml(this.trackingMode)}</strong></span>
+            <span>Acciones: <strong class="theme-text-primary">${this.actions.length}</strong></span>
+            <span>Puntos: <strong class="theme-text-primary">${this.scanpathPoints.length}</strong></span>
+          </div>
+
+          ${exp.serverSaved ? `
+            <div class="p-2 rounded-lg surface-2 border theme-border text-xs font-mono theme-text-secondary break-all">
+              Carpeta local: <strong class="theme-text-primary">evaluaciones_usuarios/${escHtml(exp.filename || '')}</strong>
+            </div>
+          ` : ''}
+
+          <!-- Selector de capas superpuestas -->
+          <div class="space-y-1.5">
+            <span class="block text-xs font-bold theme-text-primary">Capas superpuestas en pantalla:</span>
+            <div class="flex items-center gap-1.5 flex-wrap" id="ux-preview-layer-btns">
+              <button type="button" class="ux-layer-toggle-btn is-active" data-layer-mode="both">Ambos</button>
+              <button type="button" class="ux-layer-toggle-btn" data-layer-mode="heatmap">Mapa de calor</button>
+              <button type="button" class="ux-layer-toggle-btn" data-layer-mode="scanpath">Puntos (1 → N)</button>
+              <button type="button" class="ux-layer-toggle-btn" data-layer-mode="none">Ocultar</button>
+            </div>
+          </div>
+
+          <!-- Acciones del dock -->
+          <div class="pt-2 border-t theme-border flex items-center justify-between gap-2 flex-wrap">
+            <button type="button" id="ux-btn-redownload-zip" class="btn-secondary px-2.5 py-1.5 text-xs">
+              Descargar ZIP
+            </button>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="ux-btn-new-session" class="btn-secondary px-2.5 py-1.5 text-xs">
+                Nueva sesión
+              </button>
+              <button type="button" id="ux-btn-close-preview" class="btn-brand px-3 py-1.5 text-xs">
+                Cerrar vista previa
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(dock);
+
+      dock.querySelectorAll('[data-layer-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.previewMode = btn.getAttribute('data-layer-mode') || 'both';
+          dock.querySelectorAll('[data-layer-mode]').forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+          });
+          this.applyPreviewLayerVisibility();
+        });
+      });
+
+      const redownloadBtn = dock.querySelector('#ux-btn-redownload-zip');
+      if (redownloadBtn) {
+        redownloadBtn.addEventListener('click', () => {
+          if (this.lastZipBlob && this.lastZipFilename) {
+            this.triggerBlobDownload(this.lastZipBlob, this.lastZipFilename);
+          }
+        });
+      }
+
+      const newBtn = dock.querySelector('#ux-btn-new-session');
+      if (newBtn) {
+        newBtn.addEventListener('click', () => {
+          this.activateEvaluation();
+        });
+      }
+
+      const closeBtn = dock.querySelector('#ux-btn-close-preview');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          this.cleanupPreviewOverlays();
+        });
+      }
+    },
+
+    applyPreviewLayerVisibility() {
+      const heatLayer = document.getElementById('ux-heatmap-layer');
+      const scanSvg = document.getElementById('ux-scanpath-layer');
+
+      const showHeat = this.previewMode === 'both' || this.previewMode === 'heatmap';
+      const showScan = this.previewMode === 'both' || this.previewMode === 'scanpath';
+
+      if (heatLayer) heatLayer.classList.toggle('is-visible', showHeat);
+      if (scanSvg) scanSvg.classList.toggle('is-visible', showScan);
+    },
+
+    // =========================================================================
+    // SNAPSHOT DE DIAGNÓSTICO (SOLO LECTURA)
+    // =========================================================================
+    getSnapshot() {
+      const elapsedMs = this.t0 !== null
+        ? Math.max(0, (this.sessionEndMs || performance.now()) - this.t0)
+        : 0;
+      const tMs = this.getCurrentTaskTimesMs();
+      return {
+        state: this.state,
+        isEvalEnabled: this.isEvalEnabled,
+        participantId: this.participantId,
+        trackingMode: this.trackingMode,
+        calibratedCount: this.getCalibratedDotsCount(),
+        elapsedSec: round2(elapsedMs / 1000),
+        activeTask: this.activeTask,
+        taskTimesSec: {
+          T1: round2(tMs.T1 / 1000),
+          T2: round2(tMs.T2 / 1000),
+          T3: round2(tMs.T3 / 1000)
+        },
+        actionsCount: this.actions.length,
+        scanpathCount: this.scanpathPoints.length,
+        heatmapCount: this.heatmapPoints.length,
+        lastExport: this.lastExport
+      };
+    }
+  };
+
+  window.UXTelemetry = UXTelemetry;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => UXTelemetry.init());
+  } else {
+    UXTelemetry.init();
+  }
+})();

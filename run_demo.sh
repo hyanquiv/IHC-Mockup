@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Script para iniciar el servidor local de DATAFORGE (Usuario: index.html | Diseñador: designer.html)
+# Script para iniciar DATAFORGE con Evaluación Empírica UX (index.html?eval=1) y guardado ZIP local
+set -e
 cd "$(dirname "$0")"
-chmod +x run_demo.py
-echo "Iniciando DATAFORGE (Usuario: /index.html | Diseñador: /designer.html)..."
+chmod +x run_demo.py 2>/dev/null || true
+
+echo "Iniciando DATAFORGE — Evaluación Empírica UX (http://localhost:3000/index.html?eval=1)..."
 if command -v python3 &>/dev/null; then
-    python3 run_demo.py
-elif command -v deno &>/dev/null; then
-    deno serve --port 3000 index.html
+    python3 run_demo.py "$@"
+elif command -v python &>/dev/null; then
+    python run_demo.py "$@"
 else
-    xdg-open index.html
+    echo "Error: Python 3 es necesario para ejecutar el servidor local y guardar los ZIP en evaluaciones_usuarios/."
+    exit 1
 fi
