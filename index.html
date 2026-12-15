@@ -477,6 +477,44 @@
 
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
 
+  <!-- HUD vertical de telemetría UX (oculto antes de pulsar "Empezar") -->
+  <aside id="ux-telemetry-hud" data-ux-telemetry-ui="true" role="region" aria-label="Control de evaluación UX" style="display: none;"></aside>
+
+  <!-- Compuerta temprana de evaluación (?eval=1): bloquea render y chat antes de pulsar "Empezar" -->
+  <script>
+    (function initEarlyEvalGate() {
+      window.__DATAFORGE_EVAL_STARTED__ = false;
+      window.isEvalWaitingStart = function () {
+        if (window.__DATAFORGE_EVAL_STARTED__) return false;
+        try {
+          var params = new URLSearchParams(window.location.search || '');
+          var ev = params.get('eval');
+          if (ev === '1' || ev === 'true') return true;
+        } catch (_) {}
+        return Boolean(window.UXTelemetry && window.UXTelemetry.isEvalEnabled && !window.UXTelemetry.sessionStarted);
+      };
+
+      if (window.isEvalWaitingStart()) {
+        document.body.dataset.evalWaiting = 'true';
+        var thread = document.getElementById('chat-thread');
+        if (thread) thread.innerHTML = '';
+        var sugg = document.getElementById('chat-composer-suggestions');
+        if (sugg) sugg.innerHTML = '';
+        var ta = document.getElementById('chat-input');
+        if (ta) {
+          ta.value = '';
+          ta.disabled = true;
+        }
+        var btnSend = document.getElementById('btn-chat-send');
+        if (btnSend) btnSend.disabled = true;
+        var panel = document.getElementById('artifact-panel');
+        if (panel) panel.classList.add('panel-collapsed-right');
+        var hud = document.getElementById('ux-telemetry-hud');
+        if (hud) hud.style.display = 'none';
+      }
+    })();
+  </script>
+
   <script src="js/code-templates.js"></script>
   <script src="js/pipeline-simulator.js"></script>
   <script src="js/state.js"></script>

@@ -12,6 +12,18 @@ let _isArtifactPeeking = false;
 window.isArtifactUserPinned = false;
 const ARTIFACT_PEEK_DURATION_MS = 3500;
 
+if (typeof window.isEvalWaitingStart !== 'function') {
+  window.isEvalWaitingStart = function() {
+    if (window.__DATAFORGE_EVAL_STARTED__) return false;
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const ev = params.get('eval');
+      if (ev === '1' || ev === 'true') return true;
+    } catch (_) {}
+    return Boolean(window.UXTelemetry && window.UXTelemetry.isEvalEnabled && !window.UXTelemetry.sessionStarted);
+  };
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   let savedTheme = 'dark';
   try {
@@ -46,6 +58,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   AppState.loadScenario('lab-bigdata-pipeline');
   StepwiseWorkbench.init();
+
+  if (window.isEvalWaitingStart()) {
+    collapseArtifactPanel();
+    const ta = document.getElementById('chat-input');
+    if (ta) {
+      ta.value = '';
+      ta.disabled = true;
+    }
+    const btnSend = document.getElementById('btn-chat-send');
+    if (btnSend) btnSend.disabled = true;
+    const hud = document.getElementById('ux-telemetry-hud');
+    if (hud) {
+      hud.classList.remove('is-active');
+      hud.style.display = 'none';
+    }
+  }
 
   syncArtifactEdgeUI();
   bindArtifactPanelPinInteractions();
@@ -197,6 +225,7 @@ window.toggleArtifactPanel = function() {
 };
 
 window.openArtifactPanel = function(options = {}) {
+  if (window.isEvalWaitingStart && window.isEvalWaitingStart()) return;
   const panel = document.getElementById('artifact-panel');
   if (!panel) return;
   const shouldPin = options && options.pin === false ? false : true;
@@ -209,6 +238,7 @@ window.openArtifactPanel = function(options = {}) {
 };
 
 window.peekArtifactPanel = function(durationMs = ARTIFACT_PEEK_DURATION_MS) {
+  if (window.isEvalWaitingStart && window.isEvalWaitingStart()) return;
   const panel = document.getElementById('artifact-panel');
   if (!panel) return;
 

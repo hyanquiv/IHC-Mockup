@@ -1624,156 +1624,75 @@ body.ux-webgazer-hidden #webgazerGazeDot {
   display: block;
 }
 
-/* HUD vertical discreto en el borde superior derecho (nunca tapa #chat-input ni la pestaña Artefacto) */
-#ux-eval-pill {
+/* HUD vertical estrecho en el borde derecho (oculto por defecto antes de pulsar "Empezar") */
+#ux-telemetry-hud {
   position: fixed;
-  top: 64px;
+  top: 74px;
   right: 10px;
-  bottom: auto;
   left: auto;
-  z-index: 75;
-  display: flex;
+  bottom: auto;
+  width: 46px;
+  max-width: 46px;
+  display: none;
   flex-direction: column;
-  align-items: stretch;
-  width: 74px;
-  padding: 7px 6px;
+  align-items: center;
+  gap: 8px;
+  z-index: 45;
+  padding: 8px 4px;
   border-radius: 14px;
   background-color: var(--float-bg);
   border: 1px solid var(--float-border);
   color: var(--text-primary);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
   font-size: 12px;
-  transition: top 0.2s ease, width 0.18s ease, padding 0.18s ease, border-radius 0.18s ease, opacity 0.18s ease;
+  box-sizing: border-box;
+  transition: top 0.2s ease;
 }
 
-/* Cuando el panel de Artefacto está expandido, despejar la cabecera superior derecha del Artefacto */
-body.is-artifact-expanded #ux-eval-pill {
+#ux-telemetry-hud.is-active {
+  display: flex;
+}
+
+/* Despejar la cabecera del Artefacto cuando el panel lateral derecho está abierto */
+body.is-artifact-expanded #ux-telemetry-hud.is-active {
   top: 146px;
 }
 
-#ux-eval-pill .ux-hud-mini-trigger {
-  display: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 9999px;
-  border: none;
-  background: transparent;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-#ux-eval-pill .ux-hud-expanded-body {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-}
-
-#ux-eval-pill.is-minimized {
-  width: 34px;
-  height: 34px;
-  padding: 2px;
-  border-radius: 9999px;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.82;
-}
-
-#ux-eval-pill.is-minimized:hover {
-  opacity: 1;
-}
-
-#ux-eval-pill.is-minimized .ux-hud-expanded-body {
-  display: none;
-}
-
-#ux-eval-pill.is-minimized .ux-hud-mini-trigger {
-  display: inline-flex;
-}
-
-.ux-hud-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 0 2px;
-}
-
-.ux-hud-min-btn {
-  width: 22px;
-  height: 20px;
-  border-radius: 6px;
-  border: 1px solid var(--btn-sec-border);
-  background-color: var(--btn-sec-bg);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.ux-hud-min-btn:hover {
-  color: var(--text-primary);
-  background-color: var(--btn-sec-hover);
-}
-
-.ux-hud-timer {
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--text-primary);
-}
-
-.ux-hud-meta {
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .ux-rec-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 9999px;
   background-color: #10b981;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28);
   flex-shrink: 0;
 }
 
-.ux-task-seg {
-  display: inline-flex;
-  align-items: center;
+.ux-task-seg-vertical {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 36px;
   border-radius: 8px;
   padding: 2px;
   background-color: var(--surface-2);
   border: 1px solid var(--border-color);
   gap: 2px;
-}
-
-.ux-task-seg-vertical {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: 100%;
+  box-sizing: border-box;
 }
 
 .ux-task-btn {
-  padding: 4px 6px;
+  width: 100%;
+  padding: 4px 0;
   border-radius: 6px;
   font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--text-secondary);
   background: transparent;
   border: none;
   cursor: pointer;
   text-align: center;
+  line-height: 1.1;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
@@ -1791,13 +1710,57 @@ body.is-artifact-expanded #ux-eval-pill {
   color: #ffffff;
 }
 
-.ux-btn-finish-vertical {
+.ux-hud-clock-btn {
+  width: 34px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--btn-sec-border);
+  background-color: var(--btn-sec-bg);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.ux-hud-clock-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--btn-sec-hover);
+}
+
+#ux-telemetry-hud.show-clock .ux-hud-clock-btn {
+  border-color: #6366f1;
+  color: var(--text-primary);
+}
+
+/* Reloj oculto por defecto para no distraer al participante */
+#ux-hud-timer {
+  display: none;
   width: 100%;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+#ux-telemetry-hud.show-clock #ux-hud-timer {
+  display: block;
+}
+
+.ux-btn-finish-vertical {
+  width: 36px;
+  min-width: 36px;
+  height: 28px;
+  padding: 0;
   justify-content: center;
   text-align: center;
-  padding: 6px 4px;
-  font-size: 12px;
-  line-height: 1.15;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  box-sizing: border-box;
 }
 
 /* Panel flotante de vista previa de resultados (sobre Heatmap + Scanpath) */

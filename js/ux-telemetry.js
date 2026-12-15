@@ -80,6 +80,13 @@
     return String(Math.floor(Math.abs(n))).padStart(2, '0');
   }
 
+  function formatClockMMSS(elapsedSec) {
+    const total = Math.max(0, Math.floor(Number(elapsedSec) || 0));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${pad2(mins)}:${pad2(secs)}`;
+  }
+
   function formatLocalTimestampFile(date) {
     const d = date instanceof Date ? date : new Date();
     return (
@@ -208,7 +215,7 @@
     isEvalEnabled: false,
     sessionStarted: false,
     isFinishing: false,
-    hudMinimized: false,
+    clockVisible: false,
 
     // Configuración de sesión
     participantId: 'Usuario_01',
@@ -293,11 +300,13 @@
     activateEvaluation() {
       this.isEvalEnabled = true;
       this.sessionStarted = false;
+      window.__DATAFORGE_EVAL_STARTED__ = false;
       this.cleanupPreviewOverlays();
       this.resetTelemetryBuffers();
       this.state = 'WAITING_START';
 
       this.ensureOverlayLayers();
+      this.hideTelemetryHud();
       this.ensureStartModal();
       this.showStartModal();
 
@@ -316,7 +325,7 @@
 
     resetTelemetryBuffers() {
       this.isFinishing = false;
-      this.hudMinimized = false;
+      this.clockVisible = false;
       this.t0 = null;
       this.sessionStartDate = null;
       this.sessionEndMs = null;
@@ -387,8 +396,30 @@
       const dock = document.getElementById('ux-results-dock');
       if (dock) dock.remove();
 
-      const pill = document.getElementById('ux-eval-pill');
-      if (pill) pill.remove();
+      this.hideTelemetryHud();
+    },
+
+    ensureTelemetryHudElement() {
+      let hud = document.getElementById('ux-telemetry-hud');
+      if (!hud) {
+        hud = document.createElement('aside');
+        hud.id = 'ux-telemetry-hud';
+        hud.setAttribute('data-ux-telemetry-ui', 'true');
+        hud.setAttribute('role', 'region');
+        hud.setAttribute('aria-label', 'Control de evaluación UX');
+        hud.style.display = 'none';
+        document.body.appendChild(hud);
+      }
+      return hud;
+    },
+
+    hideTelemetryHud() {
+      const hud = document.getElementById('ux-telemetry-hud');
+      if (hud) {
+        hud.classList.remove('is-active', 'show-clock');
+        hud.style.display = 'none';
+        hud.innerHTML = '';
+      }
     },
 
     // =========================================================================
@@ -796,8 +827,9 @@
 
       // Fijar t0 exactamente al pulsar Empezar
       const now = performance.now();
+      window.__DATAFORGE_EVAL_STARTED__ = true;
       this.sessionStarted = true;
-      this.hudMinimized = false;
+      this.clockVisible = false;
       this.t0 = now;
       this.sessionStartDate = new Date();
       this.sessionEndMs = null;
@@ -876,93 +908,67 @@
     },
 
     // =========================================================================
-    // HUD FLOTANTE VERTICAL DISCRETO EN EL BORDE DERECHO (CON MODO MINIMIZADO)
+    // HUD VERTICAL ESTRECHO EN EL BORDE DERECHO (46 PX, RELOJ OCULTO POR DEFECTO)
     // =========================================================================
     renderFloatingPill() {
-      let pill = document.getElementById('ux-eval-pill');
-      if (pill) pill.remove();
+      const hud = this.ensureTelemetryHudElement();
+      hud.className = this.clockVisible ? 'is-active show-clock' : 'is-active';
+      hud.style.display = '';
+      hud.setAttribute('data-ux-telemetry-ui', 'true');
+      hud.setAttribute('data-clock-visible', this.clockVisible ? 'true' : 'false');
 
-      pill = document.createElement('div');
-      pill.id = 'ux-eval-pill';
-      pill.className = `ux-hud-vertical${this.hudMinimized ? ' is-minimized' : ''}`;
-      pill.setAttribute('data-ux-telemetry-ui', 'true');
-      pill.setAttribute('role', 'region');
-      pill.setAttribute('aria-label', 'Control de evaluación UX en curso');
+      hud.innerHTML = `
+        <span class="ux-rec-dot" title="Evaluación UX en curso" aria-hidden="true"></span>
 
-      pill.innerHTML = `
+        <div class="ux-task-seg-vertical" role="group" aria-label="Tarea HTA activa (T1 o T2)">
+          <button
+            type="button"
+            class="ux-task-btn is-active"
+            data-ux-task="T1"
+            title="${escHtml(TASK_META.T1.label)}"
+          >T1</button>
+          <button
+            type="button"
+            class="ux-task-btn"
+            data-ux-task="T2"
+            title="${escHtml(TASK_META.T2.label)}"
+          >T2</button>
+        </div>
+
         <button
-          id="ux-btn-restore-hud"
+          id="ux-btn-toggle-clock"
           type="button"
-          class="ux-hud-mini-trigger"
-          title="Mostrar control UX y botón Finalizar ZIP"
-          aria-label="Mostrar reloj y control de evaluación UX"
+          class="ux-hud-clock-btn"
+          aria-pressed="${this.clockVisible ? 'true' : 'false'}"
+          aria-label="Mostrar u ocultar reloj de evaluación"
+          title="Mostrar u ocultar el cronómetro"
         >
-          <span class="ux-rec-dot" aria-hidden="true"></span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15.5 14"></polyline>
+          </svg>
         </button>
 
-        <div class="ux-hud-expanded-body">
-          <div class="ux-hud-top-row">
-            <span class="ux-rec-dot" aria-hidden="true"></span>
-            <button
-              id="ux-btn-toggle-hud"
-              type="button"
-              class="ux-hud-min-btn"
-              title="Ocultar reloj (minimizar a un punto)"
-              aria-label="Ocultar reloj y minimizar panel UX"
-            >—</button>
-          </div>
+        <span id="ux-hud-timer" class="ux-hud-timer font-mono font-bold tabular-nums" title="Tiempo transcurrido">00:00</span>
 
-          <span id="ux-pill-timer" class="ux-hud-timer font-mono font-bold tabular-nums" title="Tiempo transcurrido">0.0s</span>
-
-          <div class="ux-task-seg ux-task-seg-vertical" role="group" aria-label="Tarea HTA activa (T1 o T2)">
-            <button
-              type="button"
-              class="ux-task-btn is-active"
-              data-ux-task="T1"
-              title="${escHtml(TASK_META.T1.label)}"
-            >T1</button>
-            <button
-              type="button"
-              class="ux-task-btn"
-              data-ux-task="T2"
-              title="${escHtml(TASK_META.T2.label)}"
-            >T2</button>
-          </div>
-
-          <span id="ux-pill-meta" class="ux-hud-meta font-mono theme-text-secondary" title="Subtarea HTA activa y puntos de fijación de la tarea actual">
-            1.1 · 0p
-          </span>
-
-          <button
-            id="ux-btn-finish-export"
-            type="button"
-            class="ux-btn-finish ux-btn-finish-vertical"
-            title="Finalizar evaluación y exportar ZIP"
-          >
-            <span>Finalizar<br>ZIP</span>
-          </button>
-        </div>
+        <button
+          id="ux-btn-finish-export"
+          type="button"
+          class="ux-btn-finish ux-btn-finish-vertical"
+          title="Finalizar evaluación y exportar ZIP"
+          aria-label="Finalizar evaluación y exportar ZIP"
+        >ZIP</button>
       `;
 
-      document.body.appendChild(pill);
-
-      const minBtn = pill.querySelector('#ux-btn-toggle-hud');
-      if (minBtn) {
-        minBtn.addEventListener('click', (e) => {
+      const clockBtn = hud.querySelector('#ux-btn-toggle-clock');
+      if (clockBtn) {
+        clockBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          this.setHudMinimized(true);
+          this.setClockVisible(!this.clockVisible);
         });
       }
 
-      const restoreBtn = pill.querySelector('#ux-btn-restore-hud');
-      if (restoreBtn) {
-        restoreBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.setHudMinimized(false);
-        });
-      }
-
-      pill.querySelectorAll('[data-ux-task]').forEach((btn) => {
+      hud.querySelectorAll('[data-ux-task]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const t = btn.getAttribute('data-ux-task');
@@ -972,7 +978,7 @@
         });
       });
 
-      const finishBtn = pill.querySelector('#ux-btn-finish-export');
+      const finishBtn = hud.querySelector('#ux-btn-finish-export');
       if (finishBtn) {
         finishBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -983,40 +989,39 @@
       this.updateFloatingPillUI();
     },
 
-    setHudMinimized(minimized) {
-      this.hudMinimized = Boolean(minimized);
-      const pill = document.getElementById('ux-eval-pill');
-      if (pill) {
-        pill.classList.toggle('is-minimized', this.hudMinimized);
-        pill.setAttribute('data-hud-minimized', this.hudMinimized ? 'true' : 'false');
+    setClockVisible(visible) {
+      this.clockVisible = Boolean(visible);
+      const hud = document.getElementById('ux-telemetry-hud');
+      if (hud) {
+        hud.classList.toggle('show-clock', this.clockVisible);
+        hud.setAttribute('data-clock-visible', this.clockVisible ? 'true' : 'false');
+        const btn = hud.querySelector('#ux-btn-toggle-clock');
+        if (btn) btn.setAttribute('aria-pressed', this.clockVisible ? 'true' : 'false');
       }
       this.updateFloatingPillUI();
     },
 
     updateFloatingPillUI() {
-      const timerEl = document.getElementById('ux-pill-timer');
+      const timerEl = document.getElementById('ux-hud-timer');
       if (timerEl && this.t0 !== null) {
-        const elapsed = ((performance.now() - this.t0) / 1000).toFixed(1);
-        timerEl.textContent = `${elapsed}s`;
+        const elapsedSec = (performance.now() - this.t0) / 1000;
+        timerEl.textContent = formatClockMMSS(elapsedSec);
       }
 
-      const pill = document.getElementById('ux-eval-pill');
-      if (pill) {
-        pill.classList.toggle('is-minimized', this.hudMinimized);
-        pill.setAttribute('data-hud-minimized', this.hudMinimized ? 'true' : 'false');
-        pill.querySelectorAll('[data-ux-task]').forEach((btn) => {
+      const hud = document.getElementById('ux-telemetry-hud');
+      if (hud) {
+        hud.classList.toggle('show-clock', this.clockVisible);
+        hud.setAttribute('data-clock-visible', this.clockVisible ? 'true' : 'false');
+        hud.querySelectorAll('[data-ux-task]').forEach((btn) => {
           const t = btn.getAttribute('data-ux-task');
           const isAct = t === this.activeTask;
           btn.classList.toggle('is-active', isAct);
           btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
         });
-      }
-
-      const metaEl = document.getElementById('ux-pill-meta');
-      if (metaEl) {
         const taskPts = (this.scanpathByTask[this.activeTask] || []).length;
-        metaEl.textContent = `${this.activeSubtask} · ${taskPts}p`;
-        metaEl.title = `${getSubtaskLabel(this.activeSubtask)} · ${taskPts} puntos en ${this.activeTask}`;
+        hud.setAttribute('data-active-task', this.activeTask);
+        hud.setAttribute('data-active-subtask', this.activeSubtask);
+        hud.setAttribute('data-task-points', String(taskPts));
       }
     },
 
@@ -2182,9 +2187,8 @@
       const vw = window.innerWidth || 1280;
       const vh = window.innerHeight || 720;
 
-      // 2. Ocultar HUD temporalmente para capturar limpia la interfaz base
-      const pill = document.getElementById('ux-eval-pill');
-      if (pill) pill.style.display = 'none';
+      // 2. Ocultar HUD para capturar limpia la interfaz base
+      this.hideTelemetryHud();
 
       const baseCanvas = await this.captureBaseScreenshotCanvas(vw, vh);
 
@@ -2343,7 +2347,7 @@
         serverError: serverSave.error || ''
       };
 
-      if (pill) pill.remove();
+      this.hideTelemetryHud();
       this.state = 'FINISHED';
       this.isFinishing = false;
 
@@ -2585,7 +2589,7 @@
         state: this.state,
         isEvalEnabled: this.isEvalEnabled,
         sessionStarted: this.sessionStarted,
-        hudMinimized: this.hudMinimized,
+        clockVisible: this.clockVisible,
         participantId: this.participantId,
         trackingMode: this.trackingMode,
         calibratedCount: this.getCalibratedDotsCount(),

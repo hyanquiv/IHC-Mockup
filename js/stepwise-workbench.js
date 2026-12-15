@@ -36,16 +36,12 @@ const StepwiseWorkbench = {
   },
 
   isBlockedByEvalGate() {
+    if (typeof window.isEvalWaitingStart === 'function' && window.isEvalWaitingStart()) {
+      return true;
+    }
     if (window.UXTelemetry && window.UXTelemetry.isEvalEnabled && !window.UXTelemetry.sessionStarted) {
       return true;
     }
-    try {
-      const params = new URLSearchParams(window.location.search || '');
-      const ev = params.get('eval');
-      if ((ev === '1' || ev === 'true') && (!window.UXTelemetry || !window.UXTelemetry.sessionStarted)) {
-        return true;
-      }
-    } catch (_) {}
     return false;
   },
 
@@ -54,6 +50,10 @@ const StepwiseWorkbench = {
     this._introPhase = 'frozen';
     this._prefilledStageId = null;
     this.cancelAllSequences({ cancelIntro: true, cancelAutoType: true, clearInput: true });
+
+    if (document.body) {
+      document.body.dataset.evalWaiting = 'true';
+    }
 
     const threadEl = document.getElementById('chat-thread');
     if (threadEl) threadEl.innerHTML = '';
@@ -64,7 +64,17 @@ const StepwiseWorkbench = {
     const ta = document.getElementById('chat-input');
     if (ta) {
       ta.value = '';
+      ta.disabled = true;
       this.autoResizeTextarea(ta);
+    }
+
+    const sendBtn = document.getElementById('btn-chat-send');
+    if (sendBtn) sendBtn.disabled = true;
+
+    const hud = document.getElementById('ux-telemetry-hud');
+    if (hud) {
+      hud.classList.remove('is-active');
+      hud.style.display = 'none';
     }
 
     if (window.AppState && window.AppState.activeScenario) {
@@ -80,6 +90,13 @@ const StepwiseWorkbench = {
 
   startAfterEvalGate() {
     this._frozenForEval = false;
+    if (document.body) {
+      delete document.body.dataset.evalWaiting;
+    }
+    const ta = document.getElementById('chat-input');
+    if (ta) ta.disabled = false;
+    const sendBtn = document.getElementById('btn-chat-send');
+    if (sendBtn) sendBtn.disabled = false;
     this.startOpeningSequence({ focusPrompt: true });
   },
 
@@ -1057,58 +1074,10 @@ const StepwiseWorkbench = {
       </div>
     ` : '';
 
-    // Estado inicial tras pulsar "Empezar": vista previa de la consigna esperando Enter o Enviar
-    if (this._introPhase === 'ready_to_start' && AppState.getUnlockedCount() === 0) {
-      return `
-        <section id="seed-consigna-preview-card" class="chat-opening-sequence space-y-3" aria-label="Consigna del proyecto lista para iniciar">
-          <div class="seed-plan-card rounded-2xl p-4 space-y-3 shadow-sm">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-2">
-                <img src="icono_sin_texto.jpeg" alt="" class="w-7 h-7 rounded-lg object-cover border border-slate-500/30 shrink-0">
-                <div>
-                  <span class="text-xs font-extrabold theme-text-primary block">Consigna del proyecto · Pipeline de Datos</span>
-                  <span class="text-xs theme-text-secondary block">Haz clic en la imagen para ampliarla antes o durante el diseño</span>
-                </div>
-              </div>
-              <span class="text-xs font-mono font-bold px-2 py-0.5 rounded badge-brand">Listo para comenzar</span>
-            </div>
-
-            <button
-              id="btn-open-consigna-preview"
-              type="button"
-              data-action="open-consigna-modal"
-              class="seed-consigna-trigger"
-              aria-label="Ampliar imagen de la consigna del proyecto"
-              title="Haz clic para ampliar la imagen de la consigna"
-            >
-              <div class="seed-consigna-img-wrap">
-                <img
-                  id="seed-consigna-img"
-                  src="${this.CONSIGNA_IMAGE_PATH}"
-                  alt="Imagen de la consigna del proyecto: plataforma de pipeline de datos con productores, consumidores, streaming, HDFS, tiempo real y batch"
-                  class="seed-consigna-img"
-                >
-              </div>
-              <div class="seed-consigna-caption">
-                <span class="font-mono font-semibold truncate">docs/tarea_alvaro.png</span>
-                <span class="seed-consigna-caption-action">
-                  <i data-lucide="maximize-2" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
-                  <span>Ampliar imagen</span>
-                </span>
-              </div>
-            </button>
-
-            <p class="text-xs theme-text-secondary leading-relaxed">
-              El requerimiento inicial ya está prellenado en la caja de texto inferior. <strong class="theme-text-primary">Presiona Enter o haz clic en Enviar</strong> para comenzar a construir el pipeline etapa por etapa.
-            </p>
-
-            ${generalQaHtml}
-          </div>
-        </section>
-      `;
-    }
-
-    const showAiPlan = this._introPhase === 'plan_shown' || AppState.getUnlockedCount() > 0;
+    // Al pulsar "Empezar" (ready_to_start) o en adelante: mostrar ÚNICAMENTE
+    // la burbuja inicial con docs/tarea_alvaro.png y la respuesta breve de bienvenida/planificación
+    // (sin crear ni renderizar todavía la tarjeta de Etapa 01 hasta que el usuario envíe).
+    const showAiPlan = this._introPhase === 'ready_to_start' || this._introPhase === 'plan_shown' || AppState.getUnlockedCount() > 0;
     const overviewStages = [
       { id: '01', name: 'Ingesta' },
       { id: '02', name: 'Mensajería/Streaming' },
