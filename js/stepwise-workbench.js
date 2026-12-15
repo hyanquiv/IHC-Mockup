@@ -1560,15 +1560,8 @@ const StepwiseWorkbench = {
 
     // ESTADO 3: Cambios sin verificar (tras editar asunción o código después de verificar)
     if (vState === 'unverified_changes' || vState === 'stale') {
-      const hintText = vState === 'stale'
-        ? 'Un cambio en una etapa previa afecta esta configuración. Vuelve a comprobar para sincronizar.'
-        : 'Ajustaste una asunción o editaste el código después de verificar. Comprueba nuevamente para validar el resultado.';
       return `
-        <div class="verify-cta-bar is-reverify space-y-2" data-verify-bar="${st.id}" data-verify-state="${vState}">
-          <div class="verify-recheck-hint flex items-start gap-2 text-xs leading-snug">
-            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
-            <span>${this.esc(hintText)}</span>
-          </div>
+        <div class="verify-cta-bar is-reverify" data-verify-bar="${st.id}" data-verify-state="${vState}">
           <button
             id="btn-verify-stage-${st.id}"
             type="button"
@@ -1583,7 +1576,7 @@ const StepwiseWorkbench = {
       `;
     }
 
-    // ESTADO 2: Verificada -> Panel de Resultado Pedagógico + Cierre calmado
+    // ESTADO 2: Verificada -> Confirmación minimalista de 1 línea (métricas delegadas al panel Artefacto)
     const res = st.executionResult || PipelineSimulator.evaluateStage(
       st.id,
       st.params,
@@ -1591,134 +1584,73 @@ const StepwiseWorkbench = {
       st.customAssumptions,
       AppState.getUpstreamContext()
     );
-    const isHealthy = res.status === 'healthy';
-    const healthLabel = res.healthLabel || (isHealthy
-      ? 'Óptimo'
-      : (res.loadRate >= 10000 ? 'Requiere ajuste bajo carga alta' : 'Requiere ajuste en configuración'));
-    const healthBadgeCls = isHealthy
-      ? 'badge-success'
-      : (res.status === 'bottleneck' ? 'badge-error' : 'badge-warn');
-    const healthIcon = isHealthy
-      ? 'shield-check'
-      : (res.status === 'bottleneck' ? 'alert-octagon' : 'alert-triangle');
+    const hasBottleneck = Boolean(res && (res.status === 'bottleneck' || (res.status === 'degraded' && res.optimalFix)));
 
-    const checks = Array.isArray(res.checks) && res.checks.length > 0
-      ? res.checks.slice(0, 3)
-      : [
-          {
-            status: isHealthy ? 'ok' : 'warn',
-            text: `Latencia estimada: ${res.latencyMs} ms bajo ${PipelineSimulator.formatRateShort(res.loadRate)} (objetivo ≤ ${res.slaTargetMs} ms)`
-          }
-        ];
-
-    const bottleneckHtml = (res.issues && res.issues.length > 0) ? `
-      <div class="p-3 rounded-xl ${res.status === 'bottleneck' ? 'badge-error' : 'badge-warn'} space-y-2 animate-attention-once" role="alert">
-        <div class="flex items-start gap-2">
-          <i data-lucide="${res.status === 'bottleneck' ? 'alert-octagon' : 'alert-triangle'}" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
-          <div class="space-y-1 text-xs">
-            <strong class="font-bold block">Diagnóstico en ${PipelineSimulator.formatInt(res.loadRate)} ev/s:</strong>
-            <ul class="list-disc pl-4 space-y-0.5 leading-snug">
-              ${res.issues.map(msg => `<li>${this.esc(msg)}</li>`).join('')}
-            </ul>
-          </div>
-        </div>
-        ${res.optimalFix ? `
-          <div class="flex items-center gap-2 flex-wrap pt-1">
-            <button type="button" data-action="apply-optimal-fix" data-stage-id="${st.id}" class="btn-primary px-3 py-1.5 text-xs">
-              <i data-lucide="zap" class="w-3.5 h-3.5" aria-hidden="true"></i>
-              <span>${this.esc(res.optimalFix.label)}</span>
+    // Excepción compacta de 1 línea ante saturación / cuello de botella (ej. 15k ev/s)
+    if (hasBottleneck) {
+      const alertText = res.loadRate >= 10000
+        ? 'Saturación bajo carga alta'
+        : 'Cuello de botella detectado';
+      return `
+        <div
+          class="verify-inline-bar is-bottleneck verify-result-enter"
+          data-verify-bar="${st.id}"
+          data-verify-state="verified"
+          data-verify-health="${this.esc(res.status)}"
+          role="alert"
+        >
+          <span class="verify-inline-warn inline-flex items-center gap-1.5">
+            <span class="verify-check-icon-warn font-mono shrink-0" aria-hidden="true">⚠</span>
+            <span class="truncate">${this.esc(alertText)}</span>
+          </span>
+          ${res.optimalFix ? `
+            <button
+              id="btn-apply-fix-${st.id}"
+              type="button"
+              data-action="apply-optimal-fix"
+              data-stage-id="${st.id}"
+              title="${this.esc(res.optimalFix.label)}"
+              class="btn-verify-fix shrink-0"
+            >
+              <span>Aplicar mejora</span>
             </button>
-            ${AppState.isStageDirty(st.id) ? `
-              <button type="button" data-action="reset-stage" data-stage-id="${st.id}" class="btn-ghost-action px-2.5 py-1.5 text-xs">
-                <i data-lucide="history" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                <span>Restablecer</span>
-              </button>
-            ` : ''}
-          </div>
-        ` : ''}
-      </div>
-    ` : '';
-
-    return `
-      <div
-        class="verify-result-card ${isHealthy ? 'is-optimal' : 'is-needs-adjust'} verify-result-enter"
-        data-verify-bar="${st.id}"
-        data-verify-state="verified"
-        data-exec-panel="${st.id}"
-        role="region"
-        aria-label="Resultado de verificación de la Etapa ${st.id}"
-      >
-        <!-- Encabezado calmado (Cierre Gestalt): reemplaza el CTA primario por estado sereno + enlace discreto -->
-        <div class="verify-result-header flex items-center justify-between gap-2.5 flex-wrap">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="verify-result-title inline-flex items-center gap-1.5 text-xs font-extrabold theme-text-primary">
-              <span class="verify-check-icon-ok font-mono text-sm leading-none" aria-hidden="true">✓</span>
-              <span>Etapa verificada</span>
-            </span>
-            <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${healthBadgeCls}" data-verify-health="${st.id}">
-              <i data-lucide="${healthIcon}" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
-              <span>${this.esc(healthLabel)}</span>
-            </span>
-          </div>
-
-          <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <span class="text-xs font-mono theme-text-secondary">✓ Verificada · ${this.esc(res.executedAt)}</span>
+          ` : `
             <button
               id="btn-verify-stage-${st.id}"
               type="button"
               data-action="verify-stage"
               data-stage-id="${st.id}"
-              class="btn-verify-rerun text-xs"
+              class="btn-verify-rerun shrink-0"
             >
-              <i data-lucide="rotate-cw" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
-              <span>Volver a ejecutar</span>
+              <span>Volver a verificar</span>
             </button>
-          </div>
+          `}
         </div>
+      `;
+    }
 
-        <!-- 2–3 comprobaciones concretas en lenguaje natural derivadas de las asunciones activas -->
-        <ul class="verify-checks-list space-y-1.5" data-verify-checks="${st.id}" aria-label="Comprobaciones validadas en Etapa ${st.id}">
-          ${checks.map(chk => {
-            const iconName = chk.status === 'ok' ? 'check' : (chk.status === 'warn' ? 'alert-triangle' : 'x-circle');
-            return `
-              <li class="verify-check-item flex items-start gap-2 text-xs leading-snug">
-                <i data-lucide="${iconName}" class="w-3.5 h-3.5 shrink-0 mt-0.5 verify-check-icon-${chk.status}" aria-hidden="true"></i>
-                <span class="theme-text-primary">${this.esc(chk.text)}</span>
-              </li>
-            `;
-          }).join('')}
-        </ul>
-
-        <!-- Métricas técnicas en grilla simétrica -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div class="p-2.5 rounded-xl surface-1 space-y-0.5">
-            <span class="theme-text-secondary block">Carga simulada</span>
-            <strong class="font-mono theme-text-primary block">${PipelineSimulator.formatInt(res.processedPerSec)} ev/s</strong>
-          </div>
-          <div class="p-2.5 rounded-xl surface-1 space-y-0.5">
-            <span class="theme-text-secondary block">Latencia estimada</span>
-            <strong class="font-mono theme-text-primary block">${res.latencyMs} ms <span class="font-normal theme-text-secondary">/ ${res.slaTargetMs}</span></strong>
-          </div>
-          <div class="p-2.5 rounded-xl surface-1 space-y-0.5">
-            <span class="theme-text-secondary block">HDFS (x${res.hdfsReplication})</span>
-            <strong class="font-mono theme-text-primary block">${res.hdfsGbPerHour} GB/h</strong>
-          </div>
-          <div class="p-2.5 rounded-xl surface-1 space-y-0.5">
-            <span class="theme-text-secondary block">Salud técnica</span>
-            <strong class="font-mono theme-text-primary block">${isHealthy ? 'Óptimo' : (res.status === 'bottleneck' ? 'Saturado' : 'Ajustable')}</strong>
-          </div>
-        </div>
-
-        ${bottleneckHtml}
-
-        <!-- Muestra de salida ejecutable -->
-        <div class="rounded-xl code-surface overflow-hidden">
-          <div class="px-3 py-1.5 code-header-surface flex items-center justify-between gap-2 text-xs">
-            <span class="font-mono font-bold code-header-text">${this.esc(res.previewTitle)}</span>
-            <span class="font-mono code-muted-text">${this.esc(PipelineSimulator.formatRateShort(res.loadRate))}</span>
-          </div>
-          <pre class="p-3 font-mono text-xs leading-relaxed overflow-x-auto code-output-text">${this.esc(res.previewLines.join('\n'))}</pre>
-        </div>
+    return `
+      <div
+        class="verify-inline-bar is-verified verify-result-enter"
+        data-verify-bar="${st.id}"
+        data-verify-state="verified"
+        data-verify-health="ok"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="verify-inline-status inline-flex items-center gap-1.5">
+          <span class="verify-check-icon-ok font-mono shrink-0" aria-hidden="true">✓</span>
+          <span>Etapa verificada</span>
+        </span>
+        <button
+          id="btn-verify-stage-${st.id}"
+          type="button"
+          data-action="verify-stage"
+          data-stage-id="${st.id}"
+          class="btn-verify-rerun shrink-0"
+        >
+          <span>Volver a verificar</span>
+        </button>
       </div>
     `;
   },
