@@ -184,7 +184,7 @@ const PipelineSimulator = {
       const upstreamParts = parseInt(upstreamContext.partitions || '3', 10) || 3;
 
       const effectiveParallel = Math.min(shuffle, Math.max(shuffle, upstreamParts));
-      const capacity = effectiveParallel * 2400 * (hasWatermark ? 1.0 : 0.45) * customBoost;
+      const capacity = effectiveParallel * 2600 * (hasWatermark ? 1.0 : 0.45) * customBoost;
       const ratio = rate / Math.max(1200, capacity);
       latencyMs = Math.round(46 * (ratio > 1.0 ? Math.pow(ratio, 1.9) * 3.4 : Math.max(0.55, ratio)));
 

@@ -852,6 +852,9 @@ const AppState = {
     st.lastAffectedLines = generated.affectedLines;
     st.lastFlashToken = this.flashSeq;
     st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
+    if (st.executionResult && st.executionResult.status === 'healthy') {
+      st.staleUpstream = null;
+    }
 
     if (changedKeys.length > 0) {
       const propResult = this.propagateUpstreamChange(stageId, changedKeys, summaries.join('; '));
@@ -950,6 +953,9 @@ const AppState = {
 
     if (st.executionResult || st.verified) {
       st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
+      if (st.executionResult && st.executionResult.status === 'healthy') {
+        st.staleUpstream = null;
+      }
     }
 
     const schemaItem = (CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || []).find(item => item.key === key);
@@ -1013,6 +1019,9 @@ const AppState = {
     st.lastAffectedLines = generated.affectedLines;
     st.lastFlashToken = this.flashSeq;
     st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
+    if (st.executionResult && st.executionResult.status === 'healthy') {
+      st.staleUpstream = null;
+    }
 
     const propResult = this.propagateUpstreamChange(stageId, changedKeys, summaries.join('; '));
 
@@ -1288,6 +1297,7 @@ const AppState = {
     this.globalLoadRate = parsed;
     const upstream = this.getUpstreamContext();
     const bottleneckStages = [];
+    const degradedStages = [];
 
     CodeTemplates.STAGE_ORDER.forEach(id => {
       const st = this.stages[id];
@@ -1297,6 +1307,8 @@ const AppState = {
         st.executionResult = PipelineSimulator.evaluateStage(id, st.params, parsed, st.customAssumptions, upstream);
         if (st.executionResult.status === 'bottleneck') {
           bottleneckStages.push(id);
+        } else if (st.executionResult.status === 'degraded') {
+          degradedStages.push(id);
         }
       }
     });
@@ -1306,8 +1318,8 @@ const AppState = {
       : `Plan 2.2 · Carga global ${PipelineSimulator.formatInt(parsed)} ev/s evaluada (pipeline saludable)`;
     this.syncActiveBranchState();
 
-    this.notify('global_load_changed', { rate: parsed, bottleneckStages });
-    return { rate: parsed, bottleneckStages };
+    this.notify('global_load_changed', { rate: parsed, bottleneckStages, degradedStages });
+    return { rate: parsed, bottleneckStages, degradedStages };
   },
 
   setStageLoadRate(stageId, rate) {
@@ -1326,11 +1338,13 @@ const AppState = {
     st.staleUpstream = null;
     st.autoSyncNotice = null;
 
+    const prevVerifiedCount = this.getVerifiedCount();
     const wasVerified = st.verified;
     st.verified = true;
     this.activeStageId = stageId;
 
     const verifiedCount = this.getVerifiedCount();
+    const justCompletedPipeline = prevVerifiedCount < 5 && verifiedCount >= 5;
     const nextAvail = this.getNextAvailableStageIds();
 
     if (verifiedCount >= 5 && !this.chatTurns.some(t => t.type === 'complete')) {
@@ -1363,7 +1377,8 @@ const AppState = {
       stageId,
       result,
       newlyUnlockedNext: !wasVerified ? nextAvail : [],
-      autoOpenArtifact: verifiedCount >= 5
+      autoOpenArtifact: verifiedCount >= 5,
+      justCompletedPipeline
     });
     return result;
   },
@@ -1506,7 +1521,7 @@ const AppState = {
     this.lastActionHtaPlan = 'Plan 1.4 · 5/5 etapas verificadas (acelerador evaluador)';
     this.syncActiveBranchState();
     if (window.showToast) window.showToast('Las 5 etapas fueron verificadas y el artefacto está completo.', 'success');
-    this.notify('all_verified', { autoOpenArtifact: true });
+    this.notify('all_verified', { autoOpenArtifact: true, justCompletedPipeline: true });
   },
 
   // ============================================================================

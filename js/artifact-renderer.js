@@ -1,11 +1,55 @@
 /**
- * DATAFORGE — Motor de Artefacto Visual Dinámico ("Artefacto: Mapa del Pipeline")
- * Genera una lámina arquitectónica vectorial SVG dual-theme (WCAG AA >= 4.5:1, fuentes >= 12px)
- * sincronizada en vivo con las etapas, asunciones, cuellos de botella y ramas del chat.
+ * DATAFORGE — Motor de Artefacto Visual Dinámico Progresivo ("Artefacto: Mapa del Pipeline")
+ * - Generación progresiva capa por capa sincronizada con el chat (0/5 → 01 → 02 → [03 ∥ 04] → 05)
+ * - Actualización quirúrgica in-place del SVG sin reconstruir todo el DOM ante ediciones posteriores
+ * - Contraste WCAG 2.1 AA (>= 4.5:1) en Modo Oscuro y Claro, fuentes >= 12 px, cero animaciones infinitas
+ * - Respeta @media (prefers-reduced-motion: reduce) con actualización instantánea (0 ms)
  */
 
 const ArtifactRenderer = {
-  _pulseTimer: null,
+  LAYOUT: {
+    W: 1124,
+    H: 560,
+    nodeW: 206,
+    nodeH: 132,
+    pos: {
+      '01': { x: 16,  y: 212 },
+      '02': { x: 300, y: 212 },
+      '04': { x: 618, y: 92 },
+      '03': { x: 618, y: 334 },
+      '05': { x: 900, y: 334 }
+    },
+    lanes: {
+      rt:    { x: 602, y: 54,  w: 508, h: 186, title: 'Ruta Tiempo Real · trazo continuo (grupo-tiempo-real)', dashed: false },
+      batch: { x: 602, y: 296, w: 508, h: 192, title: 'Ruta HDFS + Batch · trazo segmentado (grupo-hdfs → Spark Batch)', dashed: true }
+    }
+  },
+
+  STAGE_TECH: {
+    '01': 'Python · KafkaProducer',
+    '02': 'Apache Kafka',
+    '03': 'Hadoop HDFS',
+    '04': 'Spark Streaming',
+    '05': 'Apache Spark Batch'
+  },
+
+  STAGE_DISPLAY_NAME: {
+    '01': 'Ingesta de eventos',
+    '02': 'Mensajería / Streaming',
+    '03': 'Almacenamiento HDFS',
+    '04': 'Análisis Tiempo Real',
+    '05': 'Análisis Batch'
+  },
+
+  _timers: [],
+  _pulseTimers: {},
+  _genToken: 0,
+  _generatingStageId: null,
+  _lastEdgeStatus: {},
+
+  prefersReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  },
 
   escXml(str) {
     return String(str || '')
@@ -15,11 +59,73 @@ const ArtifactRenderer = {
       .replace(/"/g, '&quot;');
   },
 
+  scheduleTimer(delayMs, fn) {
+    const token = this._genToken;
+    const id = setTimeout(() => {
+      this._timers = this._timers.filter(t => t !== id);
+      if (token !== this._genToken) return;
+      fn();
+    }, delayMs);
+    this._timers.push(id);
+    return id;
+  },
+
+  cancelPendingAnimations() {
+    this._genToken += 1;
+    this._timers.forEach(id => clearTimeout(id));
+    this._timers = [];
+    Object.keys(this._pulseTimers).forEach(k => {
+      clearTimeout(this._pulseTimers[k]);
+      delete this._pulseTimers[k];
+    });
+    this._generatingStageId = null;
+    this.setGeneratingStatus(null);
+
+    const svg = document.getElementById('artifact-pipeline-svg');
+    if (svg) {
+      svg.dataset.generating = 'false';
+      svg.querySelectorAll('.artifact-node-materialize, .artifact-node-pulse, .artifact-node-update-pulse, .artifact-node-reforge-pulse, .artifact-complete-finish').forEach(el => {
+        el.classList.remove('artifact-node-materialize', 'artifact-node-pulse', 'artifact-node-update-pulse', 'artifact-node-reforge-pulse', 'artifact-complete-finish');
+      });
+      svg.querySelectorAll('.artifact-edge-draw-path').forEach(el => {
+        el.classList.remove('artifact-edge-draw-path');
+        el.style.removeProperty('--edge-len');
+      });
+      svg.querySelectorAll('.artifact-edge-meta-enter').forEach(el => el.classList.remove('artifact-edge-meta-enter'));
+      svg.querySelectorAll('.artifact-particle-surge').forEach(el => el.classList.remove('artifact-particle-surge'));
+      svg.querySelectorAll('[data-edge-path]').forEach(el => el.removeAttribute('mask'));
+    }
+  },
+
+  setGeneratingStatus(stageId) {
+    const el = document.getElementById('artifact-gen-status');
+    if (!el) return;
+    if (!stageId) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      el.removeAttribute('data-generating-stage');
+      return;
+    }
+    const st = AppState.stages[stageId];
+    const pal = AppState.getStagePalette(stageId);
+    const label = st ? `Generando bloque ${stageId} (${st.railTitle}) en el mapa...` : `Generando bloque ${stageId} en el mapa...`;
+    el.setAttribute('data-generating-stage', stageId);
+    el.classList.remove('hidden');
+    el.innerHTML = `
+      <span class="artifact-gen-pill badge-brand w-full" style="border-color: ${pal.border};">
+        <span class="artifact-gen-dot" style="color: ${pal.accent};" aria-hidden="true"></span>
+        <span class="truncate">${this.escXml(label)}</span>
+      </span>
+    `;
+  },
+
   getThemeColors() {
     const isLight = AppState.theme === 'light';
     if (isLight) {
       return {
         bg: '#f8fafc',
+        gridStroke: '#cbd5e1',
+        gridOpacity: '0.55',
         plateBorder: '#cbd5e1',
         laneRtBg: '#eff6ff',
         laneRtBorder: '#2563eb',
@@ -28,7 +134,11 @@ const ArtifactRenderer = {
         laneBatchBorder: '#0f766e',
         laneBatchText: '#115e59',
         cardBg: '#ffffff',
+        cardBottleneckBg: '#fff1f2',
+        cardWarnBg: '#fffbeb',
         cardSubBg: '#f1f5f9',
+        cardSubBottleneckBg: '#ffe4e6',
+        cardSubWarnBg: '#fef3c7',
         cardLockedBg: '#f1f5f9',
         cardLockedBorder: '#94a3b8',
         textPrimary: '#0f172a',
@@ -50,6 +160,8 @@ const ArtifactRenderer = {
     }
     return {
       bg: '#060a13',
+      gridStroke: '#1e293b',
+      gridOpacity: '0.55',
       plateBorder: '#273449',
       laneRtBg: '#0c1936',
       laneRtBorder: '#60a5fa',
@@ -58,7 +170,11 @@ const ArtifactRenderer = {
       laneBatchBorder: '#2dd4bf',
       laneBatchText: '#99f6e4',
       cardBg: '#0f172a',
+      cardBottleneckBg: '#240b16',
+      cardWarnBg: '#231607',
       cardSubBg: '#162238',
+      cardSubBottleneckBg: '#3b1022',
+      cardSubWarnBg: '#36210a',
       cardLockedBg: '#0b1220',
       cardLockedBorder: '#475569',
       textPrimary: '#f8fafc',
@@ -82,7 +198,6 @@ const ArtifactRenderer = {
   // Iconografía arquitectónica SVG limpia por capa (trazo uniforme, silueta diferenciada)
   getStageIconPaths(stageId, strokeColor) {
     if (stageId === '01') {
-      // Múltiples sensores / productores
       return `
         <circle cx="6" cy="7" r="2.2" fill="none" stroke="${strokeColor}" stroke-width="1.8"/>
         <circle cx="6" cy="15" r="2.2" fill="none" stroke="${strokeColor}" stroke-width="1.8"/>
@@ -90,7 +205,6 @@ const ArtifactRenderer = {
       `;
     }
     if (stageId === '02') {
-      // Apache Kafka: carriles / particiones paralelas
       return `
         <rect x="3" y="4" width="16" height="4" rx="1.5" fill="none" stroke="${strokeColor}" stroke-width="1.7"/>
         <rect x="3" y="10" width="16" height="4" rx="1.5" fill="none" stroke="${strokeColor}" stroke-width="1.7"/>
@@ -98,7 +212,6 @@ const ArtifactRenderer = {
       `;
     }
     if (stageId === '03') {
-      // HDFS: bloques distribuidos en cilindro
       return `
         <ellipse cx="11" cy="5.5" rx="7" ry="2.6" fill="none" stroke="${strokeColor}" stroke-width="1.8"/>
         <path d="M4 5.5v10c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-10" fill="none" stroke="${strokeColor}" stroke-width="1.8"/>
@@ -106,12 +219,10 @@ const ArtifactRenderer = {
       `;
     }
     if (stageId === '04') {
-      // Tiempo Real: pulso / ventana activa
       return `
         <path d="M2.5 11.5h3.5l2.2-6 3.6 11 2.3-5h5.4" fill="none" stroke="${strokeColor}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
       `;
     }
-    // Batch: barras agregadas históricas
     return `
       <path d="M3.5 18.5h15" stroke="${strokeColor}" stroke-width="1.8" stroke-linecap="round"/>
       <rect x="5" y="11" width="3" height="7.5" rx="0.8" fill="${strokeColor}"/>
@@ -120,28 +231,43 @@ const ArtifactRenderer = {
     `;
   },
 
-  // Resumen compacto de parámetros vigentes de cada etapa para mostrar dentro del nodo
+  // Resumen compacto y fiel de parámetros activos para mostrar dentro de cada nodo
   getNodeParamSummary(stage) {
-    const p = stage.params || {};
+    const p = (stage && stage.params) || {};
     if (stage.id === '01') {
+      const prod = parseInt(p.producers, 10) || 2;
       const fmt = (p.format || 'json').toUpperCase();
-      const comp = p.compression && p.compression !== 'none' ? ` · ${p.compression.toUpperCase()}` : '';
-      return `${p.producers || 2} prod · ${fmt}${comp}`;
+      if (p.compression && p.compression !== 'none') {
+        return `${prod} ftes · ${fmt} · ${p.compression.toUpperCase()}`;
+      }
+      return `${prod} ${prod === 1 ? 'fuente' : 'fuentes'} · ${fmt}`;
     }
     if (stage.id === '02') {
       const grp = p.consumerGroups === '2_independent' ? '2 grp' : '1 grp';
-      return `${p.partitions || 3} part · x${p.replication || 1} · ${grp}`;
+      return `${p.partitions || 3} part · RF ${p.replication || 1} · ${grp}`;
     }
     if (stage.id === '03') {
-      const fmt = (p.fileFormat || 'parquet').toUpperCase();
-      return `${fmt} · ${p.compression || 'snappy'} · x${p.hdfsReplication || 3}`;
+      const fmtMap = { parquet: 'Parquet', orc: 'ORC', csv: 'CSV' };
+      const fmt = fmtMap[p.fileFormat] || 'Parquet';
+      const repl = p.hdfsReplication || 3;
+      if (p.compression && p.compression !== 'none') {
+        return `${fmt} · ${p.compression} · x${repl}`;
+      }
+      return `${fmt} · x${repl}`;
     }
     if (stage.id === '04') {
-      const wm = p.watermark === 'none' ? 'sin wm' : `wm ${p.watermark.replace(' seconds', 's')}`;
-      return `win ${(p.windowDuration || '5s').replace(' seconds', 's')} · ${wm}`;
+      const winSec = String(p.windowDuration || '5 seconds').replace(/\s*seconds?/i, 's');
+      const wm = p.watermark === 'none'
+        ? 'sin wm'
+        : `wm ${String(p.watermark || '10 seconds').replace(/\s*seconds?/i, 's')}`;
+      const sh = p.shufflePartitions || 3;
+      return `Ventana ${winSec} · ${wm} · ${sh}t`;
     }
     const aqe = p.aqeEnabled === 'true' ? 'AQE ON' : 'AQE OFF';
-    return `${aqe} · ${(p.outputFormat || 'parquet').toUpperCase()}`;
+    const prune = p.partitionPruning === 'date_range' ? 'Fecha' : 'Full';
+    const outMap = { parquet: 'Parquet', json: 'JSON', csv: 'CSV' };
+    const outFmt = outMap[p.outputFormat] || 'Parquet';
+    return `${aqe} · ${prune} · ${outFmt}`;
   },
 
   isStageVisuallyUnlocked(stageId) {
@@ -152,220 +278,834 @@ const ArtifactRenderer = {
     return true;
   },
 
-  // Construye el SVG completo (reutilizable en el panel lateral, modal ampliado y descarga PNG/SVG)
-  buildSvgMarkup({ svgId = 'artifact-pipeline-svg', interactive = true, pulseStageId = null } = {}) {
-    const c = this.getThemeColors();
-    const verifiedCount = AppState.getVerifiedCount();
-    const total = AppState.getTotalStages();
-    const activeBranch = AppState.getActiveBranch();
-    const isComplete = verifiedCount >= total;
+  getEdgesDefinition() {
+    const repl03 = (AppState.stages['03'] && AppState.stages['03'].params && AppState.stages['03'].params.hdfsReplication) || 3;
+    return [
+      { id: '01-02', source: '01', target: '02', label: 'Eventos',     dashed: false, labelDy: -22 },
+      { id: '02-04', source: '02', target: '04', label: 'Tiempo Real', dashed: false, labelDy: -22 },
+      { id: '02-03', source: '02', target: '03', label: 'Ruta HDFS',   dashed: true,  labelDy: 24  },
+      { id: '03-05', source: '03', target: '05', label: `HDFS x${repl03}`, dashed: true, labelDy: -22 }
+    ];
+  },
 
-    // Geometría simétrica izquierda → derecha con márgenes holgados (cero colisiones de etiquetas)
-    const W = 1080;
-    const H = 540;
-    const nodeW = 206;
-    const nodeH = 118;
+  getEdgeGeometry(edge) {
+    const { pos, nodeW, nodeH } = this.LAYOUT;
+    const s = pos[edge.source];
+    const t = pos[edge.target];
+    const x1 = s.x + nodeW;
+    const y1 = s.y + nodeH / 2;
+    const x2 = t.x;
+    const y2 = t.y + nodeH / 2;
+    const dx = Math.max(28, Math.abs(x2 - x1) * 0.46);
+    const cx1 = x1 + dx;
+    const cy1 = y1;
+    const cx2 = x2 - dx;
+    const cy2 = y2;
+    const d = `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`;
+    const midX = (x1 + x2) / 2;
+    const midY = (y1 + y2) / 2 + (edge.labelDy || -20);
 
-    const pos = {
-      '01': { x: 20,  y: 212 },
-      '02': { x: 290, y: 212 },
-      '04': { x: 586, y: 94 },
-      '03': { x: 586, y: 334 },
-      '05': { x: 854, y: 334 }
+    const samplePoint = (u) => {
+      const m = 1 - u;
+      const x = (m * m * m * x1) + (3 * m * m * u * cx1) + (3 * m * u * u * cx2) + (u * u * u * x2);
+      const y = (m * m * m * y1) + (3 * m * m * u * cy1) + (3 * m * u * u * cy2) + (u * u * u * y2);
+      return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
     };
 
-    const edges = [
-      { source: '01', target: '02', label: 'Eventos', dashed: false, labelDy: -18 },
-      { source: '02', target: '04', label: 'Tiempo Real', dashed: false, labelDy: -22 },
-      { source: '02', target: '03', label: 'Ruta HDFS', dashed: true, labelDy: 24 },
-      { source: '03', target: '05', label: 'HDFS x3', dashed: true, labelDy: -18 }
-    ];
+    return { x1, y1, cx1, cy1, cx2, cy2, x2, y2, d, midX, midY, samplePoint };
+  },
 
-    const edgeSvg = edges.map(e => {
-      const s = pos[e.source];
-      const t = pos[e.target];
-      const stS = AppState.stages[e.source];
-      const stT = AppState.stages[e.target];
-      const bothUnlocked = this.isStageVisuallyUnlocked(e.source) && this.isStageVisuallyUnlocked(e.target);
-      const bothVerified = this.isStageVisuallyUnlocked(e.source) && this.isStageVisuallyUnlocked(e.target) && AppState.isStageVerified(e.source) && AppState.isStageVerified(e.target);
-      const hasBottleneck = Boolean(
-        (stS && stS.executionResult && stS.executionResult.status === 'bottleneck') ||
-        (stT && stT.executionResult && stT.executionResult.status === 'bottleneck')
+  // Evalúa en vivo el snapshot completo de etapas y conexiones para consistencia 100% nodo ↔ flecha ↔ métricas
+  computePipelineSnapshot() {
+    const liveUpstream = AppState.getUpstreamContext();
+    const evals = {};
+    const unlockedIds = [];
+
+    CodeTemplates.STAGE_ORDER.forEach(id => {
+      const st = AppState.stages[id];
+      const unlocked = this.isStageVisuallyUnlocked(id);
+      if (unlocked && st) {
+        unlockedIds.push(id);
+        evals[id] = PipelineSimulator.evaluateStage(id, st.params, AppState.globalLoadRate, st.customAssumptions, liveUpstream);
+      } else {
+        evals[id] = null;
+      }
+    });
+
+    const verifiedCount = AppState.getVerifiedCount();
+    const total = AppState.getTotalStages();
+    const isComplete = verifiedCount >= total && unlockedIds.length >= total;
+    const activeBranch = AppState.getActiveBranch();
+
+    return {
+      evals,
+      unlockedIds,
+      unlockedCount: unlockedIds.length,
+      verifiedCount,
+      total,
+      isComplete,
+      activeBranch,
+      rtLaneActive: unlockedIds.includes('04'),
+      batchLaneActive: unlockedIds.includes('03') || unlockedIds.includes('05')
+    };
+  },
+
+  setSvgContent(targetEl, innerSvgMarkup) {
+    if (!targetEl) return;
+    try {
+      const doc = new DOMParser().parseFromString(
+        `<svg xmlns="http://www.w3.org/2000/svg">${innerSvgMarkup}</svg>`,
+        'image/svg+xml'
       );
-      const isStale = Boolean(stT && stT.staleUpstream);
+      const root = doc.documentElement;
+      if (root && !root.querySelector('parsererror')) {
+        const frag = document.createDocumentFragment();
+        Array.from(root.childNodes).forEach(child => {
+          frag.appendChild(document.importNode(child, true));
+        });
+        targetEl.replaceChildren(frag);
+        return;
+      }
+    } catch (_) {}
+    targetEl.innerHTML = innerSvgMarkup;
+  },
 
-      let stroke = c.edgeIdle;
-      let strokeW = 2.4;
-      if (bothUnlocked) {
-        stroke = hasBottleneck
-          ? c.edgeBottleneck
-          : (isStale ? c.edgeWarn : (bothVerified ? c.edgeHealthy : AppState.getStagePalette(e.source).accent));
-        strokeW = 3.2;
+  buildEmptyGuideInnerMarkup(c) {
+    return `
+      <rect x="222" y="188" width="680" height="176" rx="18"
+            fill="${c.cardBg}" stroke="${c.laneRtBorder}" stroke-width="1.6"/>
+      <rect x="372" y="206" width="380" height="26" rx="8" fill="${c.pillBrandBg}"/>
+      <text x="562" y="223" fill="${c.pillBrandText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">
+        Lienzo arquitectónico listo · 0/5 etapas
+      </text>
+      <text x="562" y="264" fill="${c.textPrimary}" font-size="15" font-weight="800" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif">
+        Envía tu primera etapa en el chat para comenzar a generar el mapa del pipeline
+      </text>
+      <text x="562" y="292" fill="${c.textSecondary}" font-size="12" font-weight="500" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif">
+        Cada fase dibujará su bloque, tecnología, parámetros activos y conexiones en vivo.
+      </text>
+      <rect x="272" y="314" width="580" height="30" rx="8" fill="${c.cardSubBg}"/>
+      <text x="562" y="333" fill="${c.textSecondary}" font-size="12" font-weight="600" text-anchor="middle" font-family="JetBrains Mono, monospace">
+        ● 01 Ingesta → ■ 02 Kafka → [ ▲ 04 Tiempo Real ∥ ◆ 03 HDFS ] → ★ 05 Batch
+      </text>
+    `;
+  },
+
+  buildEdgeInnerMarkup(edge, c, snapshot, { svgId = 'artifact-pipeline-svg', animateDraw = false, animateSurge = false, forExport = false } = {}) {
+    const bothUnlocked = snapshot.unlockedIds.includes(edge.source) && snapshot.unlockedIds.includes(edge.target);
+    if (!bothUnlocked) {
+      return { visible: false, status: 'hidden', sig: 'hidden', markup: '' };
+    }
+
+    const stT = AppState.stages[edge.target];
+    const evS = snapshot.evals[edge.source];
+    const evT = snapshot.evals[edge.target];
+    const bothVerified = AppState.isStageVerified(edge.source) && AppState.isStageVerified(edge.target);
+    const hasBottleneck = Boolean((evS && evS.status === 'bottleneck') || (evT && evT.status === 'bottleneck'));
+    const hasDegraded = Boolean((evS && evS.status === 'degraded') || (evT && evT.status === 'degraded'));
+    const isStale = Boolean(stT && stT.staleUpstream);
+
+    let status = 'active';
+    let stroke = AppState.getStagePalette(edge.source).accent;
+    let strokeW = 3.0;
+    let pillBg = c.cardBg;
+    let pillText = c.textPrimary;
+    let displayLabel = edge.label;
+
+    if (hasBottleneck) {
+      status = 'bottleneck';
+      stroke = c.edgeBottleneck;
+      strokeW = 3.5;
+      pillBg = c.pillErrorBg;
+      pillText = c.pillErrorText;
+      displayLabel = `✕ ${edge.label}`;
+    } else if (isStale || hasDegraded) {
+      status = 'degraded';
+      stroke = c.edgeWarn;
+      strokeW = 3.3;
+      pillBg = c.pillWarnBg;
+      pillText = c.pillWarnText;
+      displayLabel = `▲ ${edge.label}`;
+    } else if (bothVerified) {
+      status = 'healthy';
+      stroke = c.edgeHealthy;
+      strokeW = 3.2;
+    }
+
+    const geom = this.getEdgeGeometry(edge);
+    const dashAttr = edge.dashed ? 'stroke-dasharray="7 5"' : '';
+    const maskAttr = (!forExport && animateDraw && edge.dashed) ? `mask="url(#${svgId}-mask-${edge.id})"` : '';
+    const pathAnimCls = (!forExport && animateDraw && !edge.dashed) ? 'artifact-edge-draw-path' : '';
+    const metaAnimCls = (!forExport && animateDraw) ? 'artifact-edge-meta-enter' : '';
+    const pillW = Math.min(108, Math.max(66, Math.round(displayLabel.length * 7.2 + 16)));
+
+    // Partículas/flujos de saturación a lo largo de la curva mientras exista cuello de botella o degradación
+    let particlesMarkup = '';
+    if (status === 'bottleneck' || status === 'degraded') {
+      const pts = [0.22, 0.5, 0.78].map(u => geom.samplePoint(u));
+      const surgeCls = (!forExport && animateSurge) ? 'artifact-particle-surge' : '';
+      particlesMarkup = `
+        <g class="artifact-edge-particles" data-saturation-particles="true" data-edge-saturation="${status}">
+          ${pts.map((pt, i) => `
+            <g class="${surgeCls} ${i === 1 ? 'p-delay-1' : (i === 2 ? 'p-delay-2' : '')}">
+              <circle cx="${pt.x}" cy="${pt.y}" r="6.4" fill="none" stroke="${stroke}" stroke-width="1.3" stroke-opacity="0.5"/>
+              <circle cx="${pt.x}" cy="${pt.y}" r="3.8" fill="${stroke}" stroke="${c.cardBg}" stroke-width="1.4"/>
+            </g>
+          `).join('')}
+        </g>
+      `;
+    }
+
+    const sig = `${AppState.theme}|${status}|${stroke}|${displayLabel}|${edge.dashed}`;
+    const markup = `
+      <path data-edge-path="${edge.id}" d="${geom.d}"
+            class="${pathAnimCls}"
+            fill="none" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round" ${dashAttr} ${maskAttr}/>
+      ${particlesMarkup}
+      <g class="${metaAnimCls}" data-edge-meta="${edge.id}">
+        <polygon points="${geom.x2},${geom.y2} ${geom.x2 - 10},${geom.y2 - 5.5} ${geom.x2 - 10},${geom.y2 + 5.5}" fill="${stroke}"/>
+        <rect x="${geom.midX - pillW / 2}" y="${geom.midY - 12}" width="${pillW}" height="22" rx="6" fill="${pillBg}" stroke="${stroke}" stroke-width="1.1"/>
+        <text x="${geom.midX}" y="${geom.midY + 3}" fill="${pillText}" font-size="12" font-weight="700" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif">${this.escXml(displayLabel)}</text>
+      </g>
+    `;
+
+    return { visible: true, status, sig, markup };
+  },
+
+  buildNodeInnerMarkup(stageId, c, snapshot, { interactive = true } = {}) {
+    const { pos, nodeW, nodeH } = this.LAYOUT;
+    const p = pos[stageId];
+    const st = AppState.stages[stageId];
+    const pal = AppState.getStagePalette(stageId);
+    const unlocked = snapshot.unlockedIds.includes(stageId);
+    const hasAnyUnlocked = snapshot.unlockedCount > 0;
+    const displayName = this.STAGE_DISPLAY_NAME[stageId] || st.railTitle;
+    const techName = this.STAGE_TECH[stageId] || st.langLabel;
+
+    if (!unlocked) {
+      // En estado inicial 0/5, mostrar silueta punteada minimalista de cierre sin competir con la guía central
+      if (!hasAnyUnlocked) {
+        const sig = `${AppState.theme}|slot-empty|${stageId}`;
+        const markup = `
+          <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
+                fill="${c.cardLockedBg}" fill-opacity="0.45" stroke="${c.cardLockedBorder}" stroke-width="1.4" stroke-dasharray="6 5" stroke-opacity="0.55"/>
+          <text x="${p.x + 14}" y="${p.y + 26}" fill="${c.textMuted}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
+            ${this.escXml(`${pal.symbol} ${stageId}`)}
+          </text>
+        `;
+        return { unlocked: false, status: 'empty-slot', sig, markup, accent: pal.accent };
       }
 
-      const x1 = s.x + nodeW;
-      const y1 = s.y + nodeH / 2;
-      const x2 = t.x;
-      const y2 = t.y + nodeH / 2;
-      const dx = Math.max(30, Math.abs(x2 - x1) * 0.46);
+      // Silueta de Cierre (Gestalt Closure): muestra estructura futura sin ruido visual
+      const sig = `${AppState.theme}|locked|${stageId}`;
+      const markup = `
+        <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
+              fill="${c.cardLockedBg}" stroke="${c.cardLockedBorder}" stroke-width="1.6" stroke-dasharray="6 4"/>
+        <text x="${p.x + 14}" y="${p.y + 28}" fill="${c.textMuted}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
+          ${this.escXml(`${pal.symbol} Etapa ${stageId}`)}
+        </text>
+        <text x="${p.x + 14}" y="${p.y + 56}" fill="${c.textSecondary}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
+          ${this.escXml(displayName)}
+        </text>
+        <text x="${p.x + 14}" y="${p.y + 80}" fill="${c.textMuted}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">
+          ${this.escXml(techName)}
+        </text>
+        <text x="${p.x + 14}" y="${p.y + 108}" fill="${c.textMuted}" font-size="12" font-family="Plus Jakarta Sans, sans-serif">
+          Pendiente en el chat
+        </text>
+      `;
+      return { unlocked: false, status: 'locked', sig, markup, accent: pal.accent };
+    }
 
-      const dashAttr = e.dashed ? 'stroke-dasharray="7 5"' : (bothUnlocked ? '' : 'stroke-dasharray="4 4"');
-      const midX = (x1 + x2) / 2;
-      const midY = (y1 + y2) / 2 + (e.labelDy || -16);
-      const pillW = Math.max(66, e.label.length * 7.6 + 14);
+    const verified = AppState.isStageVerified(stageId);
+    const isStale = Boolean(st.staleUpstream);
+    const res = snapshot.evals[stageId];
+    const isBottleneck = Boolean(res && res.status === 'bottleneck');
+    const isDegraded = Boolean(res && res.status === 'degraded');
 
+    let nodeStatus = verified ? 'healthy' : 'active';
+    let cardFill = c.cardBg;
+    let subBg = c.cardSubBg;
+    let subText = c.textSecondary;
+    let borderColor = pal.border;
+    let strokeW = 2.2;
+    let pillBg = c.pillBrandBg;
+    let pillText = c.pillBrandText;
+    let pillLabel = 'En curso';
+
+    if (isStale) {
+      nodeStatus = 'stale';
+      cardFill = c.cardWarnBg;
+      subBg = c.cardSubWarnBg;
+      subText = c.pillWarnText;
+      borderColor = c.edgeWarn;
+      strokeW = 2.6;
+      pillBg = c.pillWarnBg;
+      pillText = c.pillWarnText;
+      pillLabel = '↻ Conflicto';
+    } else if (isBottleneck) {
+      nodeStatus = 'bottleneck';
+      cardFill = c.cardBottleneckBg;
+      subBg = c.cardSubBottleneckBg;
+      subText = c.pillErrorText;
+      borderColor = c.edgeBottleneck;
+      strokeW = 2.9;
+      pillBg = c.pillErrorBg;
+      pillText = c.pillErrorText;
+      pillLabel = `✕ ${res.latencyMs} ms`;
+    } else if (isDegraded) {
+      nodeStatus = 'degraded';
+      cardFill = c.cardWarnBg;
+      subBg = c.cardSubWarnBg;
+      subText = c.pillWarnText;
+      borderColor = c.edgeWarn;
+      strokeW = 2.6;
+      pillBg = c.pillWarnBg;
+      pillText = c.pillWarnText;
+      pillLabel = `▲ ${res.latencyMs} ms`;
+    } else if (verified) {
+      nodeStatus = 'healthy';
+      pillBg = c.pillHealthyBg;
+      pillText = c.pillHealthyText;
+      pillLabel = res ? `✓ ${res.latencyMs} ms` : '✓ Lista';
+    }
+
+    const paramLine = this.getNodeParamSummary(st);
+    const sig = `${AppState.theme}|active|${nodeStatus}|${pillLabel}|${paramLine}|${interactive}`;
+
+    const markup = `
+      <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
+            fill="${cardFill}" stroke="${borderColor}" stroke-width="${strokeW}"/>
+      <rect x="${p.x}" y="${p.y}" width="6" height="${nodeH}" rx="3" fill="${borderColor}"/>
+
+      <!-- Icono arquitectónico -->
+      <g transform="translate(${p.x + 14}, ${p.y + 12})">
+        <rect width="26" height="26" rx="7" fill="${pal.badgeBg}" stroke="${pal.border}" stroke-width="1"/>
+        <g transform="translate(2, 2)">
+          ${this.getStageIconPaths(stageId, pal.badgeText)}
+        </g>
+      </g>
+
+      <!-- Identificador y estado -->
+      <text x="${p.x + 47}" y="${p.y + 29}" fill="${pal.badgeText}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
+        ${this.escXml(`${pal.symbol} ${stageId}`)}
+      </text>
+      <rect x="${p.x + nodeW - 94}" y="${p.y + 13}" width="84" height="23" rx="6" fill="${pillBg}"/>
+      <text x="${p.x + nodeW - 52}" y="${p.y + 29}" fill="${pillText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace" data-node-pill="${stageId}">
+        ${this.escXml(pillLabel)}
+      </text>
+
+      <!-- Nombre de etapa y tecnología -->
+      <text x="${p.x + 14}" y="${p.y + 57}" fill="${c.textPrimary}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
+        ${this.escXml(displayName)}
+      </text>
+      <text x="${p.x + 14}" y="${p.y + 76}" fill="${c.textSecondary}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">
+        ${this.escXml(techName)}
+      </text>
+
+      <!-- Parámetros activos en vivo -->
+      <rect x="${p.x + 11}" y="${p.y + 89}" width="${nodeW - 20}" height="30" rx="7" fill="${subBg}"/>
+      <text x="${p.x + 18}" y="${p.y + 108}" fill="${subText}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif" data-node-params="${stageId}">
+        ${this.escXml(paramLine)}
+      </text>
+    `;
+
+    return { unlocked: true, status: nodeStatus, sig, markup, accent: pal.accent };
+  },
+
+  buildLaneInnerMarkup(laneKey, c) {
+    const lane = this.LAYOUT.lanes[laneKey];
+    const isRt = laneKey === 'rt';
+    const fill = isRt ? c.laneRtBg : c.laneBatchBg;
+    const stroke = isRt ? c.laneRtBorder : c.laneBatchBorder;
+    const textFill = isRt ? c.laneRtText : c.laneBatchText;
+    const dashAttr = lane.dashed ? 'stroke-dasharray="7 5"' : '';
+    return `
+      <rect x="${lane.x}" y="${lane.y}" width="${lane.w}" height="${lane.h}" rx="14"
+            fill="${fill}" stroke="${stroke}" stroke-width="1.4" ${dashAttr}/>
+      <text x="${lane.x + 16}" y="${lane.y + 23}" fill="${textFill}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
+        ${this.escXml(lane.title)}
+      </text>
+    `;
+  },
+
+  buildHeaderTexts(snapshot) {
+    const branchLabel = snapshot.activeBranch ? snapshot.activeBranch.shortName : 'Rama A · Base';
+    let title = 'Arquitectura Lambda · Lienzo listo (0/5)';
+    if (snapshot.isComplete) {
+      title = 'Arquitectura Lambda Completa · 5/5';
+    } else if (snapshot.unlockedCount > 0) {
+      title = `Arquitectura Lambda en evolución · ${snapshot.verifiedCount}/${snapshot.total}`;
+    }
+    const meta = `${branchLabel} · ${PipelineSimulator.formatInt(AppState.globalLoadRate)} ev/s`;
+    return { title, meta };
+  },
+
+  // Construye el SVG completo (usado para montaje inicial, modal zoom y descarga PNG/SVG)
+  buildSvgMarkup({ svgId = 'artifact-pipeline-svg', interactive = true, forExport = false } = {}) {
+    const c = this.getThemeColors();
+    const snapshot = this.computePipelineSnapshot();
+    const { W, H, pos } = this.LAYOUT;
+    const { title, meta } = this.buildHeaderTexts(snapshot);
+    const edges = this.getEdgesDefinition();
+    const hasAnyUnlocked = snapshot.unlockedCount > 0;
+    const sizeAttrs = forExport ? `width="${W}" height="${H}"` : '';
+
+    // Máscaras SVG para trazado progresivo stroke-dashoffset en flechas discontinuas (02 ⇢ 03 ⇢ 05)
+    const masksMarkup = forExport ? '' : edges.filter(e => e.dashed).map(e => {
+      const geom = this.getEdgeGeometry(e);
       return `
-        <g class="artifact-edge" data-edge="${e.source}-${e.target}">
-          <path d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}"
-                fill="none" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round" ${dashAttr}/>
-          <polygon points="${x2},${y2} ${x2 - 10},${y2 - 5.5} ${x2 - 10},${y2 + 5.5}" fill="${stroke}"/>
-          <rect x="${midX - pillW / 2}" y="${midY - 12}" width="${pillW}" height="21" rx="6" fill="${c.cardBg}" stroke="${stroke}" stroke-width="1"/>
-          <text x="${midX}" y="${midY + 2}" fill="${c.textPrimary}" font-size="12" font-weight="600" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif">${this.escXml(e.label)}</text>
+        <mask id="${svgId}-mask-${e.id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">
+          <path data-mask-path="${e.id}" d="${geom.d}" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round"/>
+        </mask>
+      `;
+    }).join('');
+
+    const edgesMarkup = edges.map(edge => {
+      const built = this.buildEdgeInnerMarkup(edge, c, snapshot, { svgId, forExport });
+      return `
+        <g class="artifact-edge ${built.visible ? 'is-drawn' : 'is-hidden'}"
+           data-edge="${edge.id}"
+           data-edge-dashed="${edge.dashed ? 'true' : 'false'}"
+           data-edge-status="${built.status}"
+           data-state-sig="${this.escXml(built.sig)}"
+           ${built.visible ? '' : 'style="display:none;"'}>
+          ${built.markup}
         </g>
       `;
     }).join('');
 
-    const nodesSvg = CodeTemplates.STAGE_ORDER.map(id => {
+    const nodesMarkup = CodeTemplates.STAGE_ORDER.map(id => {
       const p = pos[id];
       const st = AppState.stages[id];
-      const pal = AppState.getStagePalette(id);
-      const unlocked = this.isStageVisuallyUnlocked(id);
-      const verified = unlocked && AppState.isStageVerified(id);
-      const isStale = Boolean(st.staleUpstream);
-      const res = unlocked
-        ? PipelineSimulator.evaluateStage(id, st.params, AppState.globalLoadRate, st.customAssumptions, AppState.getUpstreamContext())
-        : null;
-      const isBottleneck = Boolean(res && res.status === 'bottleneck');
-      const isDegraded = Boolean(res && res.status === 'degraded');
-      const isPulsing = pulseStageId === id;
-
-      const cursorAttr = interactive ? 'style="cursor:pointer;"' : '';
-      const clickAttr = interactive ? `data-action="artifact-node-click" data-stage-id="${id}" tabindex="0" role="button" aria-label="${this.escXml(st.shortTitle)}"` : '';
-
-      if (!unlocked) {
-        // Silueta de Cierre (Gestalt Closure): muestra estructura futura sin ruido visual
-        return `
-          <g class="artifact-node is-locked" data-artifact-node="${id}" data-x="${p.x}" data-y="${p.y}" ${clickAttr} ${cursorAttr}>
-            <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
-                  fill="${c.cardLockedBg}" stroke="${c.cardLockedBorder}" stroke-width="1.8" stroke-dasharray="6 4"/>
-            <text x="${p.x + 14}" y="${p.y + 28}" fill="${c.textMuted}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
-              ${this.escXml(`${pal.symbol} Etapa ${id}`)}
-            </text>
-            <text x="${p.x + 14}" y="${p.y + 54}" fill="${c.textSecondary}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
-              ${this.escXml(st.railTitle)}
-            </text>
-            <text x="${p.x + 14}" y="${p.y + 78}" fill="${c.textMuted}" font-size="12" font-family="JetBrains Mono, monospace">
-              ${this.escXml(st.filename)}
-            </text>
-            <text x="${p.x + 14}" y="${p.y + 98}" fill="${c.textMuted}" font-size="12" font-family="Plus Jakarta Sans, sans-serif">
-              Pendiente en el chat
-            </text>
-          </g>
-        `;
-      }
-
-      const borderColor = isBottleneck ? c.edgeBottleneck : ((isStale || isDegraded) ? c.edgeWarn : pal.border);
-      let pillBg = c.pillBrandBg;
-      let pillText = c.pillBrandText;
-      let pillLabel = 'En curso';
-
-      if (isStale) {
-        pillBg = c.pillWarnBg;
-        pillText = c.pillWarnText;
-        pillLabel = '↻ Conflicto';
-      } else if (isBottleneck) {
-        pillBg = c.pillErrorBg;
-        pillText = c.pillErrorText;
-        pillLabel = `✕ ${res.latencyMs} ms`;
-      } else if (isDegraded) {
-        pillBg = c.pillWarnBg;
-        pillText = c.pillWarnText;
-        pillLabel = `▲ ${res.latencyMs} ms`;
-      } else if (verified) {
-        pillBg = c.pillHealthyBg;
-        pillText = c.pillHealthyText;
-        pillLabel = res ? `✓ ${res.latencyMs} ms` : '✓ Lista';
-      }
-
-      const paramLine = this.getNodeParamSummary(st);
+      const built = this.buildNodeInnerMarkup(id, c, snapshot, { interactive });
+      const cursorStyle = interactive ? `cursor:pointer;--stage-accent:${built.accent};` : `--stage-accent:${built.accent};`;
+      const clickAttrs = interactive
+        ? `data-action="artifact-node-click" data-stage-id="${id}" tabindex="0" role="button" aria-label="${this.escXml(st.shortTitle)}"`
+        : '';
+      const cls = `artifact-node ${built.unlocked ? 'is-active' : 'is-locked'} ${built.status === 'bottleneck' ? 'is-bottleneck' : (built.status === 'degraded' ? 'is-degraded' : '')}`;
 
       return `
-        <g class="artifact-node is-active ${isPulsing ? 'artifact-node-pulse' : ''}" data-artifact-node="${id}" data-x="${p.x}" data-y="${p.y}" ${clickAttr} ${cursorAttr}>
-          <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
-                fill="${c.cardBg}" stroke="${borderColor}" stroke-width="${isBottleneck ? 2.8 : 2.2}"/>
-          <rect x="${p.x}" y="${p.y}" width="6" height="${nodeH}" rx="3" fill="${borderColor}"/>
-
-          <!-- Icono arquitectónico -->
-          <g transform="translate(${p.x + 14}, ${p.y + 13})">
-            <rect width="26" height="26" rx="7" fill="${pal.badgeBg}" stroke="${pal.border}" stroke-width="1"/>
-            <g transform="translate(2, 2)">
-              ${this.getStageIconPaths(id, pal.badgeText)}
-            </g>
-          </g>
-
-          <!-- Identificador y estado -->
-          <text x="${p.x + 48}" y="${p.y + 30}" fill="${pal.badgeText}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
-            ${this.escXml(`${pal.symbol} ${id}`)}
-          </text>
-          <rect x="${p.x + nodeW - 96}" y="${p.y + 14}" width="84" height="23" rx="6" fill="${pillBg}"/>
-          <text x="${p.x + nodeW - 54}" y="${p.y + 29}" fill="${pillText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">
-            ${this.escXml(pillLabel)}
-          </text>
-
-          <!-- Título de capa -->
-          <text x="${p.x + 14}" y="${p.y + 64}" fill="${c.textPrimary}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
-            ${this.escXml(st.railTitle)}
-          </text>
-
-          <!-- Parámetros activos en vivo -->
-          <rect x="${p.x + 14}" y="${p.y + 76}" width="${nodeW - 26}" height="29" rx="7" fill="${c.cardSubBg}"/>
-          <text x="${p.x + 22}" y="${p.y + 95}" fill="${c.textSecondary}" font-size="12" font-weight="600" font-family="JetBrains Mono, monospace">
-            ${this.escXml(paramLine)}
-          </text>
+        <g class="${cls.trim()}"
+           data-artifact-node="${id}"
+           data-node-status="${built.status}"
+           data-x="${p.x}"
+           data-y="${p.y}"
+           data-state-sig="${this.escXml(built.sig)}"
+           style="${cursorStyle}"
+           ${clickAttrs}>
+          ${built.markup}
         </g>
       `;
     }).join('');
 
-    const branchLabel = activeBranch ? activeBranch.shortName : 'Rama A · Base';
-    const headerStatus = isComplete ? 'Arquitectura Lambda Completa' : 'Arquitectura Lambda en evolución';
+    const rtLaneStyle = hasAnyUnlocked ? (forExport ? `style="opacity:${snapshot.rtLaneActive ? '1' : '0.42'};"` : '') : 'style="display:none;"';
+    const batchLaneStyle = hasAnyUnlocked ? (forExport ? `style="opacity:${snapshot.batchLaneActive ? '1' : '0.42'};"` : '') : 'style="display:none;"';
+    const rtLaneCls = `artifact-lane-group ${snapshot.rtLaneActive ? 'is-lane-active' : 'is-lane-idle'}`;
+    const batchLaneCls = `artifact-lane-group ${snapshot.batchLaneActive ? 'is-lane-active' : 'is-lane-idle'}`;
 
     return `
-      <svg id="${svgId}" viewBox="0 0 ${W} ${H}" class="w-full h-auto block rounded-xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa visual del pipeline de datos">
-        <rect width="${W}" height="${H}" rx="16" fill="${c.bg}" stroke="${c.plateBorder}" stroke-width="1.2"/>
+      <svg id="${svgId}" ${sizeAttrs} viewBox="0 0 ${W} ${H}" data-theme="${AppState.theme}" data-unlocked-count="${snapshot.unlockedCount}" data-verified-count="${snapshot.verifiedCount}" data-generating="false" class="w-full h-auto block rounded-xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa visual del pipeline de datos">
+        <defs>
+          <pattern id="${svgId}-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="${c.gridStroke}" stroke-width="0.7" stroke-opacity="${c.gridOpacity}"/>
+          </pattern>
+          ${masksMarkup}
+        </defs>
 
-        <!-- Encabezado de lámina -->
-        <text x="24" y="34" fill="${c.textPrimary}" font-size="15" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">
-          ${this.escXml(headerStatus)}
+        <!-- Lámina base + retícula técnica sutil en el área de diagrama (sin texto encima) -->
+        <rect data-svg-plate="true" width="${W}" height="${H}" rx="16" fill="${c.bg}" stroke="${snapshot.isComplete ? c.edgeHealthy : c.plateBorder}" stroke-width="${snapshot.isComplete ? '1.8' : '1.2'}"/>
+        <rect data-svg-grid-rect="true" x="10" y="48" width="${W - 20}" height="${H - 92}" rx="10" fill="url(#${svgId}-grid)"/>
+
+        <!-- Franja superior sólida (Figura/Fondo limpio para encabezado) -->
+        <rect data-svg-header-bg="true" x="2" y="2" width="${W - 4}" height="46" rx="14" fill="${c.bg}"/>
+        <text data-svg-header-title="true" x="22" y="32" fill="${c.textPrimary}" font-size="15" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">
+          ${this.escXml(title)}
         </text>
-        <text x="${W - 24}" y="34" fill="${c.textSecondary}" font-size="12" font-weight="600" text-anchor="end" font-family="JetBrains Mono, monospace">
-          ${this.escXml(`${branchLabel} · ${PipelineSimulator.formatInt(AppState.globalLoadRate)} ev/s`)}
+        <g data-svg-complete-badge="true" ${snapshot.isComplete ? '' : 'style="display:none;"'}>
+          <rect x="358" y="14" width="114" height="24" rx="7" fill="${c.pillHealthyBg}"/>
+          <text x="415" y="30" fill="${c.pillHealthyText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">✓ Verificado</text>
+        </g>
+        <text data-svg-header-meta="true" x="${W - 22}" y="32" fill="${c.textSecondary}" font-size="12" font-weight="600" text-anchor="end" font-family="JetBrains Mono, monospace">
+          ${this.escXml(meta)}
         </text>
 
-        <!-- Carril superior: Tiempo Real (trazo continuo) -->
-        <rect x="568" y="56" width="496" height="176" rx="14" fill="${c.laneRtBg}" stroke="${c.laneRtBorder}" stroke-width="1.4"/>
-        <text x="586" y="79" fill="${c.laneRtText}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
-          Ruta Tiempo Real · trazo continuo (grupo-tiempo-real)
-        </text>
+        <!-- Carriles paralelos Lambda (04 Tiempo Real ∥ 03 HDFS → 05 Batch) -->
+        <g data-lane="rt" class="${rtLaneCls}" ${rtLaneStyle}>
+          ${this.buildLaneInnerMarkup('rt', c)}
+        </g>
+        <g data-lane="batch" class="${batchLaneCls}" ${batchLaneStyle}>
+          ${this.buildLaneInnerMarkup('batch', c)}
+        </g>
 
-        <!-- Carril inferior: Almacenamiento HDFS + Batch (trazo segmentado) -->
-        <rect x="568" y="294" width="500" height="180" rx="14" fill="${c.laneBatchBg}" stroke="${c.laneBatchBorder}" stroke-width="1.4" stroke-dasharray="7 5"/>
-        <text x="586" y="317" fill="${c.laneBatchText}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
-          Ruta HDFS + Batch · trazo segmentado (grupo-hdfs → Spark Batch)
-        </text>
+        <!-- Conexiones vectoriales progresivas -->
+        <g data-svg-edges-layer="true">
+          ${edgesMarkup}
+        </g>
 
-        ${edgeSvg}
-        ${nodesSvg}
+        <!-- Bloques de arquitectura por etapa -->
+        <g data-svg-nodes-layer="true">
+          ${nodesMarkup}
+        </g>
 
-        <!-- Pie de lámina -->
-        <text x="24" y="${H - 20}" fill="${c.textSecondary}" font-size="12" font-family="Plus Jakarta Sans, sans-serif">
+        <!-- Guía visual de estado inicial (0/5) sobre fondo opaco limpio -->
+        <g data-artifact-empty-guide="true" ${hasAnyUnlocked ? 'style="display:none;"' : ''}>
+          ${this.buildEmptyGuideInnerMarkup(c)}
+        </g>
+
+        <!-- Franja inferior sólida (Figura/Fondo limpio para pie de lámina) -->
+        <rect data-svg-footer-bg="true" x="2" y="${H - 42}" width="${W - 4}" height="40" rx="14" fill="${c.bg}"/>
+        <text data-svg-footer-text="true" x="22" y="${H - 18}" fill="${c.textSecondary}" font-size="12" font-family="Plus Jakarta Sans, sans-serif">
           DATAFORGE · Ingesta (01) → Streaming (02) → Tiempo Real (04) ∥ HDFS (03) → Batch (05)
         </text>
       </svg>
     `;
   },
 
-  render(pulseStageId = null) {
+  ensureLiveSvgMounted() {
     const host = document.getElementById('artifact-svg-host');
+    if (!host) return null;
+    let svg = document.getElementById('artifact-pipeline-svg');
+    if (!svg || !host.contains(svg)) {
+      host.innerHTML = this.buildSvgMarkup({ svgId: 'artifact-pipeline-svg', interactive: true });
+      svg = document.getElementById('artifact-pipeline-svg');
+      this._lastEdgeStatus = {};
+    }
+    return svg;
+  },
+
+  // Actualización quirúrgica in-place del SVG montado (sin destruir el nodo <svg>)
+  syncLiveSvg({
+    pulseStageIds = [],
+    reforgeStageId = null,
+    highlightSaturation = false,
+    celebrateComplete = false,
+    instant = false,
+    skipStageIds = []
+  } = {}) {
+    const svg = this.ensureLiveSvgMounted();
+    if (!svg) return;
+
+    const c = this.getThemeColors();
+    const snapshot = this.computePipelineSnapshot();
+    const { title, meta } = this.buildHeaderTexts(snapshot);
+    const hasAnyUnlocked = snapshot.unlockedCount > 0;
+    const reduced = instant || this.prefersReducedMotion();
+    const themeChanged = svg.dataset.theme !== AppState.theme;
+
+    svg.dataset.theme = AppState.theme;
+    svg.dataset.unlockedCount = String(snapshot.unlockedCount);
+    svg.dataset.verifiedCount = String(snapshot.verifiedCount);
+
+    // 1. Placa base, retícula y franjas sólidas de encabezado/pie
+    const plate = svg.querySelector('[data-svg-plate]');
+    if (plate) {
+      plate.setAttribute('fill', c.bg);
+      plate.setAttribute('stroke', snapshot.isComplete ? c.edgeHealthy : c.plateBorder);
+      plate.setAttribute('stroke-width', snapshot.isComplete ? '1.8' : '1.2');
+    }
+    const gridPath = svg.querySelector(`#artifact-pipeline-svg-grid path`);
+    if (gridPath) {
+      gridPath.setAttribute('stroke', c.gridStroke);
+      gridPath.setAttribute('stroke-opacity', c.gridOpacity);
+    }
+    const headerBg = svg.querySelector('[data-svg-header-bg]');
+    if (headerBg) headerBg.setAttribute('fill', c.bg);
+    const footerBg = svg.querySelector('[data-svg-footer-bg]');
+    if (footerBg) footerBg.setAttribute('fill', c.bg);
+
+    const headerTitle = svg.querySelector('[data-svg-header-title]');
+    if (headerTitle) {
+      headerTitle.setAttribute('fill', c.textPrimary);
+      headerTitle.textContent = title;
+    }
+    const headerMeta = svg.querySelector('[data-svg-header-meta]');
+    if (headerMeta) {
+      headerMeta.setAttribute('fill', c.textSecondary);
+      headerMeta.textContent = meta;
+    }
+    const footerText = svg.querySelector('[data-svg-footer-text]');
+    if (footerText) footerText.setAttribute('fill', c.textSecondary);
+
+    const completeBadge = svg.querySelector('[data-svg-complete-badge]');
+    if (completeBadge) {
+      completeBadge.style.display = snapshot.isComplete ? '' : 'none';
+      const badgeRect = completeBadge.querySelector('rect');
+      const badgeText = completeBadge.querySelector('text');
+      if (badgeRect) badgeRect.setAttribute('fill', c.pillHealthyBg);
+      if (badgeText) badgeText.setAttribute('fill', c.pillHealthyText);
+    }
+
+    // 2. Guía de estado inicial (0/5)
+    const emptyGuide = svg.querySelector('[data-artifact-empty-guide]');
+    if (emptyGuide) {
+      emptyGuide.style.display = hasAnyUnlocked ? 'none' : '';
+      if (themeChanged || (!hasAnyUnlocked && !emptyGuide.firstElementChild)) {
+        this.setSvgContent(emptyGuide, this.buildEmptyGuideInnerMarkup(c));
+      }
+    }
+
+    // 3. Carriles paralelos (Tiempo Real y HDFS + Batch)
+    const rtLane = svg.querySelector('[data-lane="rt"]');
+    if (rtLane) {
+      rtLane.style.display = hasAnyUnlocked ? '' : 'none';
+      rtLane.classList.toggle('is-lane-active', snapshot.rtLaneActive);
+      rtLane.classList.toggle('is-lane-idle', !snapshot.rtLaneActive);
+      if (themeChanged) this.setSvgContent(rtLane, this.buildLaneInnerMarkup('rt', c));
+    }
+    const batchLane = svg.querySelector('[data-lane="batch"]');
+    if (batchLane) {
+      batchLane.style.display = hasAnyUnlocked ? '' : 'none';
+      batchLane.classList.toggle('is-lane-active', snapshot.batchLaneActive);
+      batchLane.classList.toggle('is-lane-idle', !snapshot.batchLaneActive);
+      if (themeChanged) this.setSvgContent(batchLane, this.buildLaneInnerMarkup('batch', c));
+    }
+
+    // 4. Conexiones (solo actualiza en sitio las conexiones cuyo estado cambió)
+    const skipSet = new Set(skipStageIds || []);
+    const edges = this.getEdgesDefinition();
+    edges.forEach(edge => {
+      if (skipSet.has(edge.target)) return;
+      const edgeEl = svg.querySelector(`[data-edge="${edge.id}"]`);
+      if (!edgeEl) return;
+
+      const prevStatus = this._lastEdgeStatus[edge.id] || 'hidden';
+      const built = this.buildEdgeInnerMarkup(edge, c, snapshot, {
+        svgId: 'artifact-pipeline-svg',
+        animateDraw: false,
+        animateSurge: !reduced && highlightSaturation
+      });
+
+      const becameSaturated = (built.status === 'bottleneck' || built.status === 'degraded') && prevStatus !== built.status;
+      const needsPatch = edgeEl.dataset.stateSig !== built.sig || (highlightSaturation && (built.status === 'bottleneck' || built.status === 'degraded'));
+
+      edgeEl.style.display = built.visible ? '' : 'none';
+      edgeEl.classList.toggle('is-drawn', built.visible);
+      edgeEl.classList.toggle('is-hidden', !built.visible);
+      edgeEl.dataset.edgeStatus = built.status;
+      this._lastEdgeStatus[edge.id] = built.status;
+
+      if (needsPatch) {
+        const finalBuilt = (!reduced && (highlightSaturation || becameSaturated))
+          ? this.buildEdgeInnerMarkup(edge, c, snapshot, { svgId: 'artifact-pipeline-svg', animateDraw: false, animateSurge: true })
+          : built;
+        this.setSvgContent(edgeEl, finalBuilt.markup);
+        edgeEl.dataset.stateSig = finalBuilt.sig;
+      }
+    });
+
+    // 5. Bloques de etapa (solo parchea in-place los nodos cuyo estado o parámetros cambiaron)
+    CodeTemplates.STAGE_ORDER.forEach(id => {
+      if (skipSet.has(id)) return;
+      const nodeEl = svg.querySelector(`[data-artifact-node="${id}"]`);
+      if (!nodeEl) return;
+
+      const built = this.buildNodeInnerMarkup(id, c, snapshot, { interactive: true });
+      nodeEl.style.setProperty('--stage-accent', built.accent);
+      nodeEl.dataset.nodeStatus = built.status;
+      nodeEl.classList.toggle('is-active', built.unlocked);
+      nodeEl.classList.toggle('is-locked', !built.unlocked);
+      nodeEl.classList.toggle('is-bottleneck', built.status === 'bottleneck');
+      nodeEl.classList.toggle('is-degraded', built.status === 'degraded');
+
+      if (nodeEl.dataset.stateSig !== built.sig) {
+        this.setSvgContent(nodeEl, built.markup);
+        nodeEl.dataset.stateSig = built.sig;
+      }
+    });
+
+    // 6. Pulsos finitos de atención localizada (<= 480 ms, 1 ejecución, omitidos en reduced-motion)
+    if (!reduced) {
+      if (reforgeStageId) {
+        this.applySingleShotClass(svg.querySelector(`[data-artifact-node="${reforgeStageId}"]`), 'artifact-node-reforge-pulse', `reforge-${reforgeStageId}`, 470);
+      }
+      (pulseStageIds || []).forEach(id => {
+        if (!id || id === reforgeStageId) return;
+        this.applySingleShotClass(svg.querySelector(`[data-artifact-node="${id}"]`), 'artifact-node-update-pulse', `pulse-${id}`, 420);
+      });
+      if (celebrateComplete && snapshot.isComplete) {
+        this.applySingleShotClass(plate, 'artifact-complete-finish', 'complete-finish', 500);
+      }
+    }
+  },
+
+  applySingleShotClass(el, className, timerKey, durationMs = 440) {
+    if (!el) return;
+    clearTimeout(this._pulseTimers[timerKey]);
+    el.classList.remove(className);
+    // Forzar reflow para reiniciar animación de 1 sola ejecución si se vuelve a editar rápido
+    void el.getBoundingClientRect();
+    el.classList.add(className);
+    this._pulseTimers[timerKey] = setTimeout(() => {
+      el.classList.remove(className);
+      delete this._pulseTimers[timerKey];
+    }, durationMs);
+  },
+
+  // ============================================================================
+  // SECUENCIA DE GENERACIÓN PROGRESIVA DE CAPA (~550 ms) SINCRONIZADA CON EL CHAT
+  // ============================================================================
+  animateStageGeneration(stageId, { onDone = null, instant = false } = {}) {
+    this.cancelPendingAnimations();
+    const reduced = instant || this.prefersReducedMotion();
+
+    if (reduced) {
+      this.render(null, { instant: true });
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+
+    const svg = this.ensureLiveSvgMounted();
+    if (!svg) {
+      this.render(stageId, { instant: true });
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+
+    this._generatingStageId = stageId;
+    svg.dataset.generating = 'true';
+    this.setGeneratingStatus(stageId);
+
+    const c = this.getThemeColors();
+    const snapshot = this.computePipelineSnapshot();
+    const edges = this.getEdgesDefinition();
+    const incomingEdges = edges.filter(e => e.target === stageId && snapshot.unlockedIds.includes(e.source));
+
+    // Sincronizar contexto (guía inicial, carriles, otros nodos) manteniendo el nodo nuevo pendiente de materializar
+    this.syncLiveSvg({ instant: true, skipStageIds: [stageId] });
+
+    // Paso A (t = 0 ms): Trazado progresivo de flechas SVG entrantes (stroke-dashoffset 380 ms)
+    incomingEdges.forEach(edge => {
+      const edgeEl = svg.querySelector(`[data-edge="${edge.id}"]`);
+      if (!edgeEl) return;
+
+      const built = this.buildEdgeInnerMarkup(edge, c, snapshot, {
+        svgId: 'artifact-pipeline-svg',
+        animateDraw: true,
+        animateSurge: false
+      });
+
+      edgeEl.style.display = built.visible ? '' : 'none';
+      edgeEl.classList.toggle('is-drawn', built.visible);
+      edgeEl.classList.toggle('is-hidden', !built.visible);
+      edgeEl.dataset.edgeStatus = built.status;
+      edgeEl.dataset.stateSig = built.sig;
+      this._lastEdgeStatus[edge.id] = built.status;
+      this.setSvgContent(edgeEl, built.markup);
+
+      if (edge.dashed) {
+        // En rutas discontinuas (02 ⇢ 03 ⇢ 05) animamos el path sólido de la máscara para conservar stroke-dasharray="7 5"
+        const maskPath = svg.querySelector(`[data-mask-path="${edge.id}"]`);
+        if (maskPath) {
+          let len = 340;
+          try { len = Math.max(40, Math.ceil(maskPath.getTotalLength())); } catch (_) {}
+          maskPath.classList.remove('artifact-edge-draw-path');
+          maskPath.style.setProperty('--edge-len', `${len}`);
+          void svg.getBoundingClientRect();
+          maskPath.classList.add('artifact-edge-draw-path');
+        }
+      } else {
+        // En rutas continuas (01 → 02, 02 → 04) animamos stroke-dashoffset directo sobre el trazo
+        const mainPath = edgeEl.querySelector(`[data-edge-path="${edge.id}"]`);
+        if (mainPath) {
+          let len = 340;
+          try { len = Math.max(40, Math.ceil(mainPath.getTotalLength())); } catch (_) {}
+          mainPath.style.setProperty('--edge-len', `${len}`);
+        }
+      }
+    });
+
+    // Paso B (t = 150 ms si hay flecha entrante, 40 ms en Etapa 01): Materialización limpia del bloque (380 ms)
+    const nodeDelay = incomingEdges.length > 0 ? 150 : 40;
+    this.scheduleTimer(nodeDelay, () => {
+      const liveSvg = document.getElementById('artifact-pipeline-svg');
+      if (!liveSvg) return;
+      const nodeEl = liveSvg.querySelector(`[data-artifact-node="${stageId}"]`);
+      if (!nodeEl) return;
+
+      const freshSnap = this.computePipelineSnapshot();
+      const freshColors = this.getThemeColors();
+      const built = this.buildNodeInnerMarkup(stageId, freshColors, freshSnap, { interactive: true });
+
+      nodeEl.style.setProperty('--stage-accent', built.accent);
+      nodeEl.dataset.nodeStatus = built.status;
+      nodeEl.classList.add('is-active');
+      nodeEl.classList.remove('is-locked');
+      nodeEl.classList.toggle('is-bottleneck', built.status === 'bottleneck');
+      nodeEl.classList.toggle('is-degraded', built.status === 'degraded');
+      this.setSvgContent(nodeEl, built.markup);
+      nodeEl.dataset.stateSig = built.sig;
+
+      nodeEl.classList.remove('artifact-node-materialize');
+      void nodeEl.getBoundingClientRect();
+      nodeEl.classList.add('artifact-node-materialize');
+
+      this.renderAuxiliaryPanels(freshSnap);
+    });
+
+    // Paso C (t = 550 ms): Consolidación limpia, retiro de clases temporales y ocultamiento del indicador
+    this.scheduleTimer(550, () => {
+      const liveSvg = document.getElementById('artifact-pipeline-svg');
+      if (liveSvg) {
+        liveSvg.dataset.generating = 'false';
+        const nodeEl = liveSvg.querySelector(`[data-artifact-node="${stageId}"]`);
+        if (nodeEl) nodeEl.classList.remove('artifact-node-materialize');
+
+        incomingEdges.forEach(edge => {
+          const edgeEl = liveSvg.querySelector(`[data-edge="${edge.id}"]`);
+          if (edgeEl) {
+            const p = edgeEl.querySelector(`[data-edge-path="${edge.id}"]`);
+            if (p) {
+              p.classList.remove('artifact-edge-draw-path');
+              p.style.removeProperty('--edge-len');
+              p.removeAttribute('mask');
+            }
+            const metaG = edgeEl.querySelector(`[data-edge-meta="${edge.id}"]`);
+            if (metaG) metaG.classList.remove('artifact-edge-meta-enter');
+          }
+          const maskPath = liveSvg.querySelector(`[data-mask-path="${edge.id}"]`);
+          if (maskPath) {
+            maskPath.classList.remove('artifact-edge-draw-path');
+            maskPath.style.removeProperty('--edge-len');
+          }
+        });
+      }
+
+      this._generatingStageId = null;
+      this.setGeneratingStatus(null);
+      this.renderAuxiliaryPanels(this.computePipelineSnapshot());
+
+      if (typeof onDone === 'function') onDone();
+    });
+  },
+
+  // Resalte de re-forjado tras el golpe de yunque y martillo en "Refinar prompt"
+  triggerReforgeHighlight(stageId, affectedDownstream = []) {
+    this.render(null, {
+      reforgeStageId: stageId,
+      pulseStageIds: affectedDownstream || []
+    });
+  },
+
+  // Renderizado completo del panel lateral (SVG parcheado in-place + selector carga + métricas + banner final)
+  render(pulseStageId = null, options = {}) {
+    const pulseIds = Array.isArray(options.pulseStageIds)
+      ? options.pulseStageIds
+      : (pulseStageId ? [pulseStageId] : []);
+
+    this.syncLiveSvg({
+      pulseStageIds: pulseIds,
+      reforgeStageId: options.reforgeStageId || null,
+      highlightSaturation: Boolean(options.highlightSaturation),
+      celebrateComplete: Boolean(options.celebrateComplete),
+      instant: Boolean(options.instant)
+    });
+
+    const snapshot = this.computePipelineSnapshot();
+    this.renderAuxiliaryPanels(snapshot);
+  },
+
+  renderAuxiliaryPanels(snapshot) {
     const branchPill = document.getElementById('artifact-branch-pill');
     const branchDeltaHost = document.getElementById('artifact-branch-delta');
     const loadSelectorHost = document.getElementById('artifact-load-selector');
@@ -373,10 +1113,8 @@ const ArtifactRenderer = {
     const metricsHost = document.getElementById('artifact-live-metrics');
     const collapsedLoadPill = document.getElementById('header-collapsed-load-pill');
 
-    const verified = AppState.getVerifiedCount();
-    const total = AppState.getTotalStages();
-    const isComplete = verified >= total;
-    const activeBranch = AppState.getActiveBranch();
+    const activeBranch = snapshot.activeBranch;
+    const isComplete = snapshot.isComplete;
     const isAltBranch = Boolean(activeBranch && activeBranch.id !== 'branch-a' && AppState.branches.length >= 2);
 
     if (collapsedLoadPill) {
@@ -391,7 +1129,7 @@ const ArtifactRenderer = {
         : 'text-xs font-mono theme-text-secondary block truncate';
     }
 
-    // Selector único global de carga (Propuesta 4)
+    // Selector único global de carga (1k – 15k ev/s)
     if (loadSelectorHost) {
       loadSelectorHost.innerHTML = `
         <div class="px-3 py-2 rounded-xl surface-1 border theme-border flex items-center justify-between gap-2 flex-wrap">
@@ -447,71 +1185,64 @@ const ArtifactRenderer = {
       }
     }
 
-    if (host) {
-      host.innerHTML = this.buildSvgMarkup({ svgId: 'artifact-pipeline-svg', interactive: true, pulseStageId });
-      if (pulseStageId) {
-        clearTimeout(this._pulseTimer);
-        this._pulseTimer = setTimeout(() => {
-          host.querySelectorAll('.artifact-node-pulse').forEach(el => el.classList.remove('artifact-node-pulse'));
-        }, 480);
-      }
-    }
-
-    // Calcular métricas agregadas end-to-end para el pie del artefacto
-    const unlockedStages = CodeTemplates.STAGE_ORDER
-      .map(id => AppState.stages[id])
-      .filter(s => s && this.isStageVisuallyUnlocked(s.id));
-
+    // Métricas agregadas end-to-end
     let maxLatency = 0;
     let latestHdfsGb = 0;
     let anyBottleneck = false;
+    let anyDegraded = false;
     let anyStale = false;
-    const liveUpstream = AppState.getUpstreamContext();
 
-    unlockedStages.forEach(s => {
-      if (s.staleUpstream) anyStale = true;
-      const ev = PipelineSimulator.evaluateStage(s.id, s.params, AppState.globalLoadRate, s.customAssumptions, liveUpstream);
-      if (ev.latencyMs > maxLatency) maxLatency = ev.latencyMs;
-      if (s.id === '03' || latestHdfsGb === 0) latestHdfsGb = ev.hdfsGbPerHour;
-      if (ev.status === 'bottleneck') anyBottleneck = true;
+    snapshot.unlockedIds.forEach(id => {
+      const st = AppState.stages[id];
+      const ev = snapshot.evals[id];
+      if (st && st.staleUpstream) anyStale = true;
+      if (ev) {
+        if (ev.latencyMs > maxLatency) maxLatency = ev.latencyMs;
+        if (id === '03' || latestHdfsGb === 0) latestHdfsGb = ev.hdfsGbPerHour;
+        if (ev.status === 'bottleneck') anyBottleneck = true;
+        else if (ev.status === 'degraded') anyDegraded = true;
+      }
     });
 
-    const healthHtml = unlockedStages.length === 0
+    const healthHtml = snapshot.unlockedCount === 0
       ? '<span class="px-2 py-0.5 rounded surface-subtle theme-text-secondary font-mono font-bold text-xs">Sin iniciar</span>'
       : (anyBottleneck
         ? '<span class="px-2 py-0.5 rounded badge-error font-mono font-bold text-xs">✕ Cuello de botella</span>'
         : (anyStale
           ? '<span class="px-2 py-0.5 rounded badge-warn font-mono font-bold text-xs">↻ Re-verificar</span>'
-          : '<span class="px-2 py-0.5 rounded badge-success font-mono font-bold text-xs">✓ Saludable</span>'));
+          : (anyDegraded
+            ? '<span class="px-2 py-0.5 rounded badge-warn font-mono font-bold text-xs">▲ Degradado</span>'
+            : '<span class="px-2 py-0.5 rounded badge-success font-mono font-bold text-xs">✓ Saludable</span>')));
 
+    // Culminación al completar las 5 fases (5/5)
     if (completeBanner) {
       if (isComplete) {
         completeBanner.classList.remove('hidden');
         completeBanner.innerHTML = `
-          <div class="p-3.5 rounded-xl badge-success space-y-2.5 animate-attention-once">
+          <div class="p-3.5 rounded-xl badge-success space-y-2.5 animate-attention-once" data-artifact-complete-card="true">
             <div class="flex items-start justify-between gap-2">
               <div class="space-y-0.5">
-                <strong class="text-xs font-extrabold block">Artefacto Final Completado</strong>
+                <strong class="text-xs font-extrabold block">Artefacto Final Completado · 5/5 Etapas</strong>
                 <p class="text-xs leading-snug">Arquitectura Lambda verificada de punta a punta (${PipelineSimulator.formatInt(AppState.globalLoadRate)} ev/s · pico ${maxLatency} ms · ${latestHdfsGb} GB/h HDFS).</p>
               </div>
               <i data-lucide="award" class="w-5 h-5 shrink-0"></i>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
+              <button id="btn-complete-download-png" type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-brand px-3 py-1.5 text-xs">
+                <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
+                <span>Descargar PNG</span>
+              </button>
+              <button id="btn-complete-download-svg" type="button" onclick="ArtifactRenderer.downloadImage('svg')" class="btn-secondary px-3 py-1.5 text-xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Descargar SVG</span>
+              </button>
+              <button id="btn-complete-export-guide" type="button" onclick="openDeliverableModal()" class="btn-primary px-3 py-1.5 text-xs">
+                <i data-lucide="package-check" class="w-3.5 h-3.5"></i>
+                <span>Exportar Código y Guía</span>
+              </button>
               <button type="button" onclick="openArtifactZoomModal()" class="btn-secondary px-2.5 py-1.5 text-xs">
                 <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
-                <span>Ampliar vista</span>
-              </button>
-              <button type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-secondary px-2.5 py-1.5 text-xs">
-                <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
-                <span>PNG</span>
-              </button>
-              <button type="button" onclick="ArtifactRenderer.downloadImage('svg')" class="btn-secondary px-2.5 py-1.5 text-xs">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                <span>SVG</span>
-              </button>
-              <button type="button" onclick="openDeliverableModal()" class="btn-primary px-3 py-1.5 text-xs">
-                <i data-lucide="package-check" class="w-3.5 h-3.5"></i>
-                <span>Exportar Código + Guía</span>
+                <span>Ampliar</span>
               </button>
             </div>
           </div>
@@ -531,11 +1262,11 @@ const ArtifactRenderer = {
           </div>
           <div class="p-2.5 rounded-xl surface-card border theme-border space-y-0.5">
             <span class="theme-text-secondary block">Latencia pico</span>
-            <strong class="font-mono theme-text-primary block">${unlockedStages.length > 0 ? `${maxLatency} ms` : '—'}</strong>
+            <strong class="font-mono theme-text-primary block">${snapshot.unlockedCount > 0 ? `${maxLatency} ms` : '—'}</strong>
           </div>
           <div class="p-2.5 rounded-xl surface-card border theme-border space-y-0.5">
             <span class="theme-text-secondary block">HDFS (x${AppState.stages['03']?.params?.hdfsReplication || 3})</span>
-            <strong class="font-mono theme-text-primary block">${unlockedStages.length > 0 ? `${latestHdfsGb} GB/h` : '—'}</strong>
+            <strong class="font-mono theme-text-primary block">${snapshot.unlockedCount > 0 ? `${latestHdfsGb} GB/h` : '—'}</strong>
           </div>
         </div>
         <div class="flex items-center justify-between gap-2 flex-wrap pt-1 text-xs">
@@ -548,18 +1279,18 @@ const ArtifactRenderer = {
       `;
     }
 
-    // Si el modal de zoom está abierto, actualizarlo también en vivo
+    // Sincronizar también el modal de zoom si está abierto
     const zoomHost = document.getElementById('artifact-zoom-svg-host');
     const zoomModal = document.getElementById('modal-artifact-zoom');
     if (zoomHost && zoomModal && !zoomModal.classList.contains('hidden')) {
-      zoomHost.innerHTML = this.buildSvgMarkup({ svgId: 'artifact-zoom-svg', interactive: false });
+      zoomHost.innerHTML = this.buildSvgMarkup({ svgId: 'artifact-zoom-svg', interactive: false, forExport: true });
     }
 
     if (window.lucide) lucide.createIcons();
   },
 
   downloadImage(format = 'png') {
-    const svgString = this.buildSvgMarkup({ svgId: 'artifact-export-svg', interactive: false }).trim();
+    const svgString = this.buildSvgMarkup({ svgId: 'artifact-export-svg', interactive: false, forExport: true }).trim();
     const filename = `dataforge_mapa_pipeline.${format}`;
 
     if (format === 'svg') {
@@ -577,8 +1308,8 @@ const ArtifactRenderer = {
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = 1640;
-    canvas.height = 1000;
+    canvas.width = this.LAYOUT.W * 2;
+    canvas.height = this.LAYOUT.H * 2;
     const ctx = canvas.getContext('2d');
     const img = new Image();
     const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
@@ -597,6 +1328,10 @@ const ArtifactRenderer = {
       a.click();
       document.body.removeChild(a);
       if (window.showToast) window.showToast(`Artefacto PNG descargado (${filename}).`, 'success');
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      if (window.showToast) window.showToast('No se pudo renderizar el PNG del artefacto.', 'error');
     };
     img.src = url;
   }

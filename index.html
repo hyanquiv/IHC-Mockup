@@ -231,6 +231,9 @@
             <button type="button" onclick="ArtifactRenderer.downloadImage('svg')" class="btn-secondary px-2 py-1 text-xs font-mono" title="Descargar imagen vectorial SVG">SVG</button>
             <button type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-secondary px-2 py-1 text-xs font-mono" title="Descargar imagen PNG">PNG</button>
           </div>
+
+          <!-- Indicador sutil en vivo al generar un bloque en el mapa -->
+          <div id="artifact-gen-status" class="hidden w-full pt-1.5" role="status" aria-live="polite"></div>
         </div>
 
         <!-- Cuerpo desplazable del Artefacto -->

@@ -135,7 +135,7 @@ function collapseArtifactPanel() {
 window.openArtifactZoomModal = function() {
   const host = document.getElementById('artifact-zoom-svg-host');
   if (host && window.ArtifactRenderer) {
-    host.innerHTML = ArtifactRenderer.buildSvgMarkup({ svgId: 'artifact-zoom-svg', interactive: false });
+    host.innerHTML = ArtifactRenderer.buildSvgMarkup({ svgId: 'artifact-zoom-svg', interactive: false, forExport: true });
   }
   window.openAccessibleModal('modal-artifact-zoom');
 };
@@ -454,7 +454,7 @@ window.openDeliverableModal = function() {
 
   const previewSvg = document.getElementById('deliverable-artifact-preview');
   if (previewSvg && window.ArtifactRenderer) {
-    previewSvg.innerHTML = ArtifactRenderer.buildSvgMarkup({ svgId: 'deliverable-preview-svg', interactive: false });
+    previewSvg.innerHTML = ArtifactRenderer.buildSvgMarkup({ svgId: 'deliverable-preview-svg', interactive: false, forExport: true });
   }
 
   const codeBox = document.getElementById('deliverable-code-text');

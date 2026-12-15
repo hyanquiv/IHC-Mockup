@@ -50,6 +50,9 @@ const StepwiseWorkbench = {
         delete this._flashTimers[k];
       }
     });
+    if (window.ArtifactRenderer && typeof ArtifactRenderer.cancelPendingAnimations === 'function') {
+      ArtifactRenderer.cancelPendingAnimations();
+    }
     if (flushPending) {
       this._buildingStage = null;
       this._refiningAnimStageId = null;
@@ -118,7 +121,11 @@ const StepwiseWorkbench = {
         }
 
         const pulseId = (payload && (payload.stageId || payload.forkedFromStageId)) || null;
-        this.renderAll(pulseId);
+        const artifactOpts = {
+          celebrateComplete: Boolean((event === 'stage_verified' || event === 'all_verified') && payload && payload.justCompletedPipeline),
+          instant: event === 'theme_changed' || event === 'scenario_changed' || event === 'mode_changed'
+        };
+        this.renderAll(pulseId, artifactOpts);
 
         if (event === 'branch_deleted' && payload && payload.removed) {
           this.showBranchUndoBanner(payload.removed, payload.undoDurationMs || 5000);
@@ -164,7 +171,10 @@ const StepwiseWorkbench = {
       } else if (event === 'assumption_updated' && payload) {
         this.patchCardAfterAssumptionChange(payload);
         this.renderWorkspaceBranchBar();
-        if (window.ArtifactRenderer) ArtifactRenderer.render(payload.stageId);
+        if (window.ArtifactRenderer) {
+          const pulseIds = [payload.stageId, ...(payload.impactedDownstream || [])];
+          ArtifactRenderer.render(null, { pulseStageIds: pulseIds, highlightSaturation: true });
+        }
       } else if (event === 'global_load_changed' && payload) {
         this.cancelAllSequences();
         CodeTemplates.STAGE_ORDER.forEach(id => {
@@ -174,10 +184,16 @@ const StepwiseWorkbench = {
         });
         this.renderHeaderSync();
         this.renderWorkspaceBranchBar();
-        if (window.ArtifactRenderer) ArtifactRenderer.render(payload.bottleneckStages && payload.bottleneckStages[0] ? payload.bottleneckStages[0] : null);
+        if (window.ArtifactRenderer) {
+          const impacted = [
+            ...(payload.bottleneckStages || []),
+            ...(payload.degradedStages || [])
+          ];
+          ArtifactRenderer.render(null, { pulseStageIds: impacted, highlightSaturation: true });
+        }
       } else if (event === 'dependents_synced' && payload) {
         this.cancelAllSequences();
-        this.renderAll(payload.stageIds && payload.stageIds[0] ? payload.stageIds[0] : null);
+        this.renderAll(null, { pulseStageIds: payload.stageIds || [] });
         (payload.stageIds || []).forEach(id => {
           const st = AppState.stages[id];
           if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
@@ -188,7 +204,7 @@ const StepwiseWorkbench = {
         this.patchCardExecutionOutput(payload.stageId);
         this.renderHeaderSync();
         this.renderWorkspaceBranchBar();
-        if (window.ArtifactRenderer) ArtifactRenderer.render(payload.stageId);
+        if (window.ArtifactRenderer) ArtifactRenderer.render(payload.stageId, { highlightSaturation: true });
       } else if (event === 'stage_ui_toggled' && payload && payload.stageId) {
         this.rerenderSinglePhaseSection(payload.stageId);
       } else if (event === 'refine_mode_changed' || event === 'asking_mode_changed') {
@@ -223,7 +239,8 @@ const StepwiseWorkbench = {
   },
 
   // ============================================================================
-  // COREOGRAFÍA SECUENCIAL AL ENVIAR PROMPT DE UNA ETAPA (t = 0 ms → 1,050 ms)
+  // COREOGRAFÍA SECUENCIAL AL ENVIAR PROMPT DE UNA ETAPA (t = 0 ms → ~1,450 ms)
+  // Chat progresivo (0–760 ms) + Generación viva en Artefacto SVG (900–1,450 ms)
   // ============================================================================
   startSequentialStageBuild({ stageId, autoOpenArtifact = false }) {
     this.cancelAllSequences();
@@ -232,14 +249,19 @@ const StepwiseWorkbench = {
 
     if (this.prefersReducedMotion()) {
       if (autoOpenArtifact && window.openArtifactPanel) window.openArtifactPanel();
-      this.renderAll(stageId);
+      this.renderAll(null, { instant: true });
       this.scrollToElement(`phase-section-${stageId}`);
       return;
     }
 
     // t = 0 ms: burbuja del usuario + indicador compacto de síntesis (< 100 ms)
+    // En la primera etapa (01), desplegar automáticamente el panel de Artefacto con transición suave
     this._buildingStage = { stageId, step: 0 };
     this._pendingArtifactStages.add(stageId);
+
+    if (autoOpenArtifact && window.openArtifactPanel) {
+      window.openArtifactPanel();
+    }
 
     this.renderHeaderSync();
     this.renderWorkspaceBranchBar();
@@ -248,7 +270,7 @@ const StepwiseWorkbench = {
     this.renderComposerContextBar();
     this.syncChatInputState();
     this.syncDemoTypingUI();
-    if (window.ArtifactRenderer) ArtifactRenderer.render(null);
+    if (window.ArtifactRenderer) ArtifactRenderer.render(null, { instant: true });
     if (window.lucide) lucide.createIcons();
     this.scrollToElement(`phase-section-${stageId}`);
 
@@ -286,8 +308,8 @@ const StepwiseWorkbench = {
       if (thinkText) thinkText.textContent = 'Generando código real reactivo...';
     });
 
-    // t = 780 ms — Paso 3: Código Real Reactivo + Botón Verificar y Ejecutar
-    this.scheduleSeq(780, () => {
+    // t = 760 ms — Paso 3: Código Real Reactivo + Botón Verificar y Ejecutar
+    this.scheduleSeq(760, () => {
       if (!this._buildingStage || this._buildingStage.stageId !== stageId) return;
       this._buildingStage.step = 3;
 
@@ -302,28 +324,33 @@ const StepwiseWorkbench = {
       }
     });
 
-    // t = 1,050 ms — Paso 4: Sincronización del Artefacto + Siguiente Sugerencia
-    this.scheduleSeq(1050, () => {
-      this._buildingStage = null;
+    // t = 900 ms — Paso 4: Generación progresiva de capa en el Artefacto SVG (~550 ms)
+    this.scheduleSeq(900, () => {
+      if (!this._buildingStage || this._buildingStage.stageId !== stageId) return;
+      this._buildingStage.step = 4;
       this._pendingArtifactStages.delete(stageId);
 
-      if (autoOpenArtifact && window.openArtifactPanel) {
-        window.openArtifactPanel();
-      }
-      if (window.ArtifactRenderer) {
-        ArtifactRenderer.render(stageId);
-      }
+      const finishBuild = () => {
+        if (this._buildingStage && this._buildingStage.stageId !== stageId) return;
+        this._buildingStage = null;
+        this.renderHeaderSync();
+        this.renderComposerContextBar();
+        const sugg = document.getElementById('chat-composer-suggestions');
+        if (sugg && !this.prefersReducedMotion()) {
+          sugg.classList.remove('seq-block-enter');
+          void sugg.offsetWidth;
+          sugg.classList.add('seq-block-enter');
+        }
+        this.syncChatInputState();
+        if (window.lucide) lucide.createIcons();
+      };
 
-      this.renderHeaderSync();
-      this.renderComposerContextBar();
-      const sugg = document.getElementById('chat-composer-suggestions');
-      if (sugg) {
-        sugg.classList.remove('seq-block-enter');
-        void sugg.offsetWidth;
-        sugg.classList.add('seq-block-enter');
+      if (window.ArtifactRenderer && typeof ArtifactRenderer.animateStageGeneration === 'function') {
+        ArtifactRenderer.animateStageGeneration(stageId, { onDone: finishBuild });
+      } else {
+        if (window.ArtifactRenderer) ArtifactRenderer.render(stageId);
+        finishBuild();
       }
-      this.syncChatInputState();
-      if (window.lucide) lucide.createIcons();
     });
   },
 
@@ -343,7 +370,7 @@ const StepwiseWorkbench = {
   // ============================================================================
   // RENDERIZADO INTEGRAL (HEADER + BARRA RAMAS + FASES VERTICALES + COMPOSITOR)
   // ============================================================================
-  renderAll(pulseArtifactStageId = null) {
+  renderAll(pulseArtifactStageId = null, artifactOptions = {}) {
     this.renderHeaderSync();
     this.renderWorkspaceBranchBar();
     this.renderChatThread();
@@ -351,7 +378,7 @@ const StepwiseWorkbench = {
     this.renderComposerContextBar();
     this.syncChatInputState();
     this.syncDemoTypingUI();
-    if (window.ArtifactRenderer) ArtifactRenderer.render(pulseArtifactStageId);
+    if (window.ArtifactRenderer) ArtifactRenderer.render(pulseArtifactStageId, artifactOptions);
     if (window.lucide) lucide.createIcons();
   },
 
@@ -974,7 +1001,15 @@ const StepwiseWorkbench = {
     const applyArtifactFinishStep = () => {
       this._refiningAnimStageId = null;
       this.renderWorkspaceBranchBar();
-      if (window.ArtifactRenderer) ArtifactRenderer.render(stageId);
+      if (window.ArtifactRenderer) {
+        if (prefersReduced) {
+          ArtifactRenderer.render(null, { instant: true });
+        } else if (typeof ArtifactRenderer.triggerReforgeHighlight === 'function') {
+          ArtifactRenderer.triggerReforgeHighlight(stageId, impactedDownstream);
+        } else {
+          ArtifactRenderer.render(stageId);
+        }
+      }
       this.renderComposerContextBar();
       this.syncChatInputState();
       this.renderHeaderSync();
