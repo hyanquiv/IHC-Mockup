@@ -1901,6 +1901,51 @@ body.is-artifact-expanded #ux-telemetry-hud.is-active {
   background-color: #c2410c;
   color: #ffffff;
 }
+.ux-task-btn.is-done {
+  background-color: #047857;
+  color: #ffffff;
+}
+
+.ux-hud-status-badge {
+  width: 38px;
+  padding: 3px 2px;
+  border-radius: 7px;
+  font-size: 9.5px;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--text-secondary);
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-color);
+  box-sizing: border-box;
+  word-break: normal;
+  overflow-wrap: break-word;
+  cursor: default;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.ux-hud-status-badge.is-t1-done {
+  background-color: rgba(3, 105, 161, 0.22);
+  border-color: #38bdf8;
+  color: var(--text-primary);
+}
+
+.ux-hud-status-badge.is-complete {
+  background-color: #047857;
+  border-color: #34d399;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+}
+
+#ux-telemetry-hud.is-all-complete .ux-rec-dot {
+  background-color: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.42);
+}
+
+.ux-btn-finish.is-ready {
+  background-color: #059669;
+  border-color: #34d399;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+}
 
 .ux-hud-clock-btn {
   width: 34px;

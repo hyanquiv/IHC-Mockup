@@ -52,14 +52,113 @@
   };
 
   const HTA_SUBTASKS = [
-    { code: '1.1', task: 'T1', label: '1.1 Descomponer el problema inicial' },
-    { code: '1.2', task: 'T1', label: '1.2 Definir un componente de la arquitectura' },
-    { code: '1.3', task: 'T1', label: '1.3 Conectar los componentes de la arquitectura' },
-    { code: '1.4', task: 'T1', label: '1.4 Consolidar el diseño arquitectónico final' },
-    { code: '2.1', task: 'T2', label: '2.1 Aislar el componente bajo revisión' },
-    { code: '2.2', task: 'T2', label: '2.2 Probar el límite operativo del componente' },
-    { code: '2.3', task: 'T2', label: '2.3 Ajustar la configuración del componente en forma directa' },
-    { code: '2.4', task: 'T2', label: '2.4 Confirmar la integración del ajuste en el diseño' }
+    { code: '1.1', task: 'T1', csvCol: 'T1_1_1_seg', label: '1.1 Descomponer el problema inicial' },
+    { code: '1.2', task: 'T1', csvCol: 'T1_1_2_seg', label: '1.2 Definir un componente de la arquitectura' },
+    { code: '1.3', task: 'T1', csvCol: 'T1_1_3_seg', label: '1.3 Conectar los componentes de la arquitectura' },
+    { code: '1.4', task: 'T1', csvCol: 'T1_1_4_seg', label: '1.4 Consolidar el diseño arquitectónico final' },
+    { code: '2.1', task: 'T2', csvCol: 'T2_2_1_seg', label: '2.1 Aislar el componente bajo revisión' },
+    { code: '2.2', task: 'T2', csvCol: 'T2_2_2_seg', label: '2.2 Probar el límite operativo del componente' },
+    { code: '2.3', task: 'T2', csvCol: 'T2_2_3_seg', label: '2.3 Ajustar la configuración del componente en forma directa' },
+    { code: '2.4', task: 'T2', csvCol: 'T2_2_4_seg', label: '2.4 Confirmar la integración del ajuste en el diseño' }
+  ];
+
+  // Catálogo oficial completo (75 nodos) extraído exactamente de docs/HTA_DATAFORGE_arbol.html
+  const HTA_TREE_NODES = [
+    { codigo_hta: '0', nivel: 0, tarea_principal: 'T1+T2', nombre_item: 'Diseñar y refinar una arquitectura de flujo de datos', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+
+    // ==================== TAREA 1 ====================
+    { codigo_hta: '1', nivel: 1, tarea_principal: 'T1', nombre_item: 'Estructurar una arquitectura inicial de flujo de datos', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+
+    // 1.1
+    { codigo_hta: '1.1', nivel: 2, tarea_principal: 'T1', nombre_item: 'Descomponer el problema inicial', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.1.1', nivel: 3, tarea_principal: 'T1', nombre_item: 'Leer el enunciado completo del proyecto', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.1.2', nivel: 3, tarea_principal: 'T1', nombre_item: 'Extraer las necesidades funcionales del enunciado', tipo_ejecucion: 'automatizado_sistema', isLeaf: false },
+    { codigo_hta: '1.1.2.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Subrayar las fuentes de datos de origen', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.1.2.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Listar los tipos de procesamiento sobre los datos', tipo_ejecucion: 'automatizado_sistema', isLeaf: false },
+    { codigo_hta: '1.1.2.2.1', nivel: 5, tarea_principal: 'T1', nombre_item: 'Anotar las necesidades de respuesta inmediata', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.1.2.2.2', nivel: 5, tarea_principal: 'T1', nombre_item: 'Anotar las necesidades de procesamiento histórico', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.1.2.3', nivel: 4, tarea_principal: 'T1', nombre_item: 'Anotar las necesidades de almacenamiento persistente', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.1.2.4', nivel: 4, tarea_principal: 'T1', nombre_item: 'Listar los resultados finales del sistema', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.1.3', nivel: 3, tarea_principal: 'T1', nombre_item: 'Agrupar las restricciones del proyecto', tipo_ejecucion: 'automatizado_sistema', isLeaf: false },
+    { codigo_hta: '1.1.3.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Anotar los límites técnicos y de recursos', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.1.3.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Listar los criterios obligatorios de evaluación', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+
+    // 1.2
+    { codigo_hta: '1.2', nivel: 2, tarea_principal: 'T1', nombre_item: 'Definir un componente de la arquitectura', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.2.1', nivel: 3, tarea_principal: 'T1', nombre_item: 'Redactar una instrucción precisa para la etapa actual', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.2.1.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Elegir una necesidad pendiente de la lista de 1.1.2', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.2.1.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Sintetizar en una frase el propósito del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.2.1.3', nivel: 4, tarea_principal: 'T1', nombre_item: 'Incluir las restricciones de 1.1.3 en la misma instrucción', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.2.2', nivel: 3, tarea_principal: 'T1', nombre_item: 'Revisar la propuesta conceptual del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.2.2.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Leer la función principal del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.2.2.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Cotejar sus datos de entrada frente a la etapa anterior', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.2.2.3', nivel: 4, tarea_principal: 'T1', nombre_item: 'Cotejar sus datos de salida frente a la necesidad de 1.2.1.1', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.2.2.4', nivel: 4, tarea_principal: 'T1', nombre_item: 'Consultar definiciones de términos técnicos desconocidos', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.2.3', nivel: 3, tarea_principal: 'T1', nombre_item: 'Decidir la incorporación del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.2.3.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Aprobar la inclusión del componente en la arquitectura', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.2.3.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Precisar la instrucción actual con el requisito pendiente', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+
+    // 1.3
+    { codigo_hta: '1.3', nivel: 2, tarea_principal: 'T1', nombre_item: 'Conectar los componentes de la arquitectura', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.3.1', nivel: 3, tarea_principal: 'T1', nombre_item: 'Trazar el flujo de datos entre dos componentes', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.3.1.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Emparejar la salida de un componente con la entrada del siguiente', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.3.1.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Bifurcar el recorrido ante objetivos paralelos', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.3.2', nivel: 3, tarea_principal: 'T1', nombre_item: 'Cotejar la coherencia lógica del enlace', tipo_ejecucion: 'automatizado_sistema', isLeaf: false },
+    { codigo_hta: '1.3.2.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Contrastar el orden secuencial entre origen y destino', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.3.2.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Descartar enlaces incompatibles entre etapas', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.3.3', nivel: 3, tarea_principal: 'T1', nombre_item: 'Recorrer la secuencia completa desde el origen hasta las salidas', tipo_ejecucion: 'automatizado_sistema', isLeaf: false },
+    { codigo_hta: '1.3.3.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Localizar componentes aislados sin conexión', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.3.3.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Ordenar la disposición visual de la arquitectura', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+
+    // 1.4
+    { codigo_hta: '1.4', nivel: 2, tarea_principal: 'T1', nombre_item: 'Consolidar el diseño arquitectónico final', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.4.1', nivel: 3, tarea_principal: 'T1', nombre_item: 'Cotejar la arquitectura completa frente al problema inicial', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '1.4.1.1', nivel: 4, tarea_principal: 'T1', nombre_item: 'Tachar cada necesidad de 1.1.2 ya presente en el diseño', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.4.1.2', nivel: 4, tarea_principal: 'T1', nombre_item: 'Contar las etapas con aprobación frente al total de necesidades', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '1.4.2', nivel: 3, tarea_principal: 'T1', nombre_item: 'Generar el diagrama visual de la arquitectura', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '1.4.3', nivel: 3, tarea_principal: 'T1', nombre_item: 'Recopilar la especificación técnica final para el equipo', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+
+    // ==================== TAREA 2 ====================
+    { codigo_hta: '2', nivel: 1, tarea_principal: 'T2', nombre_item: 'Refinar un componente específico de un diseño arquitectónico previo', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+
+    // 2.1
+    { codigo_hta: '2.1', nivel: 2, tarea_principal: 'T2', nombre_item: 'Aislar el componente bajo revisión', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.1.1', nivel: 3, tarea_principal: 'T2', nombre_item: 'Localizar el componente con observaciones dentro del diseño previo', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.1.2', nivel: 3, tarea_principal: 'T2', nombre_item: 'Leer la especificación vigente del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.1.2.1', nivel: 4, tarea_principal: 'T2', nombre_item: 'Listar sus parámetros operativos actuales', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.1.2.2', nivel: 4, tarea_principal: 'T2', nombre_item: 'Leer el fragmento técnico de configuración de referencia', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.1.3', nivel: 3, tarea_principal: 'T2', nombre_item: 'Consultar la función de los parámetros desconocidos', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+
+    // 2.2
+    { codigo_hta: '2.2', nivel: 2, tarea_principal: 'T2', nombre_item: 'Probar el límite operativo del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.2.1', nivel: 3, tarea_principal: 'T2', nombre_item: 'Fijar distintos niveles teóricos de carga de entrada', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.2.1.1', nivel: 4, tarea_principal: 'T2', nombre_item: 'Establecer un volumen de demanda moderada', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.2.1.2', nivel: 4, tarea_principal: 'T2', nombre_item: 'Establecer un volumen de demanda crítica', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.2.2', nivel: 3, tarea_principal: 'T2', nombre_item: 'Registrar las métricas resultantes bajo la carga actual', tipo_ejecucion: 'automatizado_sistema', isLeaf: false },
+    { codigo_hta: '2.2.2.1', nivel: 4, tarea_principal: 'T2', nombre_item: 'Comparar el tiempo de respuesta frente al límite aceptable', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '2.2.2.2', nivel: 4, tarea_principal: 'T2', nombre_item: 'Estimar el consumo de capacidad y almacenamiento', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '2.2.3', nivel: 3, tarea_principal: 'T2', nombre_item: 'Anotar el cuello de botella principal del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+
+    // 2.3
+    { codigo_hta: '2.3', nivel: 2, tarea_principal: 'T2', nombre_item: 'Ajustar la configuración del componente en forma directa', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.3.1', nivel: 3, tarea_principal: 'T2', nombre_item: 'Modificar parámetros operativos puntuales', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.3.1.1', nivel: 4, tarea_principal: 'T2', nombre_item: 'Escribir el parámetro técnico nuevo sobre la lista vigente', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.3.1.2', nivel: 4, tarea_principal: 'T2', nombre_item: 'Cotejar el cambio dentro del fragmento de configuración de referencia', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.3.2', nivel: 3, tarea_principal: 'T2', nombre_item: 'Redefinir el enfoque técnico del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.3.2.1', nivel: 4, tarea_principal: 'T2', nombre_item: 'Seleccionar una alternativa técnica concreta para el problema', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.3.2.2', nivel: 4, tarea_principal: 'T2', nombre_item: 'Contrastar la formulación inicial frente a la especificación nueva', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.3.2.3', nivel: 4, tarea_principal: 'T2', nombre_item: 'Leer la justificación técnica del ajuste sobre el requerimiento original', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+
+    // 2.4
+    { codigo_hta: '2.4', nivel: 2, tarea_principal: 'T2', nombre_item: 'Confirmar la integración del ajuste en el diseño', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.4.1', nivel: 3, tarea_principal: 'T2', nombre_item: 'Cotejar el efecto del cambio sobre los componentes adyacentes', tipo_ejecucion: 'automatizado_sistema', isLeaf: false },
+    { codigo_hta: '2.4.1.1', nivel: 4, tarea_principal: 'T2', nombre_item: 'Comparar la salida nueva con la entrada del componente posterior', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '2.4.1.2', nivel: 4, tarea_principal: 'T2', nombre_item: 'Comparar la entrada nueva con la salida del componente anterior', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '2.4.1.3', nivel: 4, tarea_principal: 'T2', nombre_item: 'Repetir la prueba de 2.2.1 sobre la configuración nueva', tipo_ejecucion: 'automatizado_sistema', isLeaf: true },
+    { codigo_hta: '2.4.2', nivel: 3, tarea_principal: 'T2', nombre_item: 'Decidir la permanencia definitiva del cambio', tipo_ejecucion: 'interaccion_directa', isLeaf: false },
+    { codigo_hta: '2.4.2.1', nivel: 4, tarea_principal: 'T2', nombre_item: 'Aprobar la versión nueva del componente', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.4.2.2', nivel: 4, tarea_principal: 'T2', nombre_item: 'Restaurar la configuración original ante resultados adversos', tipo_ejecucion: 'interaccion_directa', isLeaf: true },
+    { codigo_hta: '2.4.3', nivel: 3, tarea_principal: 'T2', nombre_item: 'Actualizar la especificación y el diagrama del diseño', tipo_ejecucion: 'automatizado_sistema', isLeaf: true }
   ];
 
   const HTA_SUBTASK_MAP = HTA_SUBTASKS.reduce((acc, item) => {
@@ -67,11 +166,69 @@
     return acc;
   }, Object.create(null));
 
+  const HTA_NODE_MAP = HTA_TREE_NODES.reduce((acc, node) => {
+    acc[node.codigo_hta] = node;
+    return acc;
+  }, Object.create(null));
+
+  const HTA_CHILDREN_MAP = (function buildHtaChildrenMap() {
+    const map = Object.create(null);
+    HTA_TREE_NODES.forEach((n) => { map[n.codigo_hta] = []; });
+    HTA_TREE_NODES.forEach((n) => {
+      if (n.codigo_hta === '0') return;
+      const parts = n.codigo_hta.split('.');
+      const parentCode = parts.length === 1 ? '0' : parts.slice(0, -1).join('.');
+      if (map[parentCode]) map[parentCode].push(n.codigo_hta);
+    });
+    return map;
+  })();
+
+  const HTA_SUBTASK_DEFAULT_LEAF = {
+    '1.1': '1.1.1',
+    '1.2': '1.2.2.1',
+    '1.3': '1.3.1.2',
+    '1.4': '1.4.1.2',
+    '2.1': '2.1.1',
+    '2.2': '2.2.3',
+    '2.3': '2.3.1.1',
+    '2.4': '2.4.2.1'
+  };
+
   function createEmptySubtaskDurations() {
     return {
       '1.1': 0, '1.2': 0, '1.3': 0, '1.4': 0,
       '2.1': 0, '2.2': 0, '2.3': 0, '2.4': 0
     };
+  }
+
+  function createEmptyHtaNodeStats() {
+    const stats = Object.create(null);
+    HTA_TREE_NODES.forEach((node) => {
+      stats[node.codigo_hta] = {
+        startMs: null,
+        endMs: null,
+        durationMs: 0,
+        estado: 'pendiente',
+        hits: 0
+      };
+    });
+    return stats;
+  }
+
+  function getSubtaskFromHtaCode(code) {
+    const s = String(code || '');
+    const parts = s.split('.');
+    if (parts.length >= 2) {
+      const sub = `${parts[0]}.${parts[1]}`;
+      if (HTA_SUBTASK_MAP[sub]) return sub;
+    }
+    return null;
+  }
+
+  function getHtaNodeName(code) {
+    if (HTA_NODE_MAP[code]) return HTA_NODE_MAP[code].nombre_item;
+    if (HTA_SUBTASK_MAP[code]) return HTA_SUBTASK_MAP[code].label;
+    return String(code || '');
   }
 
   function getSubtaskLabel(code) {
@@ -423,16 +580,28 @@
     webcamStarting: false,
     calibClicks: { tl: 0, tr: 0, c: 0, bl: 0, br: 0 },
 
-    // Cronómetros HTA (siempre en 0 hasta pulsar "Empezar")
+    // Cronómetros y máquina de estados HTA (siempre en 0 hasta pulsar "Empezar")
     t0: null,
     sessionStartDate: null,
     sessionEndMs: null,
+    t1StartTime: null,
+    t1EndTime: null,
+    estadoT1: 'pendiente', // 'pendiente' | 'en_curso' | 'completada' | 'incompleta'
+    t2StartTime: null,
+    t2EndTime: null,
+    estadoT2: 'pendiente', // 'pendiente' | 'en_curso' | 'completada' | 'incompleta_sin_reconfirmar'
+    modifiedStagesInT2: new Set(),
+    t2CompletedStageId: null,
+    lastT2ModificationMs: null,
     activeTask: 'T1',
     activeTaskStartMs: null,
     taskDurationsMs: { T1: 0, T2: 0 },
     activeSubtask: '1.1',
     activeSubtaskStartMs: null,
     subtaskDurationsMs: createEmptySubtaskDurations(),
+    activeHtaLeafCode: '1.1.1',
+    activeHtaLeafStartMs: null,
+    htaNodeStats: createEmptyHtaNodeStats(),
 
     // Hitos automáticos de las 2 tareas del HTA
     milestones: {
@@ -527,12 +696,24 @@
       this.t0 = null;
       this.sessionStartDate = null;
       this.sessionEndMs = null;
+      this.t1StartTime = null;
+      this.t1EndTime = null;
+      this.estadoT1 = 'pendiente';
+      this.t2StartTime = null;
+      this.t2EndTime = null;
+      this.estadoT2 = 'pendiente';
+      this.modifiedStagesInT2 = new Set();
+      this.t2CompletedStageId = null;
+      this.lastT2ModificationMs = null;
       this.activeTask = 'T1';
       this.activeTaskStartMs = null;
       this.taskDurationsMs = { T1: 0, T2: 0 };
       this.activeSubtask = '1.1';
       this.activeSubtaskStartMs = null;
       this.subtaskDurationsMs = createEmptySubtaskDurations();
+      this.activeHtaLeafCode = '1.1.1';
+      this.activeHtaLeafStartMs = null;
+      this.htaNodeStats = createEmptyHtaNodeStats();
       this.milestones = {
         t1Completed: false,
         t2LoadTested: false,
@@ -1031,12 +1212,27 @@
       this.t0 = now;
       this.sessionStartDate = new Date();
       this.sessionEndMs = null;
+      this.t1StartTime = now;
+      this.t1EndTime = null;
+      this.estadoT1 = 'en_curso';
+      this.t2StartTime = null;
+      this.t2EndTime = null;
+      this.estadoT2 = 'pendiente';
+      this.modifiedStagesInT2 = new Set();
+      this.t2CompletedStageId = null;
+      this.lastT2ModificationMs = null;
       this.activeTask = 'T1';
       this.activeTaskStartMs = now;
       this.taskDurationsMs = { T1: 0, T2: 0 };
       this.activeSubtask = '1.1';
       this.activeSubtaskStartMs = now;
       this.subtaskDurationsMs = createEmptySubtaskDurations();
+      this.activeHtaLeafCode = '1.1.1';
+      this.activeHtaLeafStartMs = now;
+      this.htaNodeStats = createEmptyHtaNodeStats();
+      this.htaNodeStats['1.1.1'].startMs = now;
+      this.htaNodeStats['1.1.1'].endMs = now;
+      this.htaNodeStats['1.1.1'].hits = 1;
       this.actions = [];
       this.actionsLog = this.actions;
       this.heatmapPoints = [];
@@ -1064,7 +1260,7 @@
         'sesion_iniciada',
         '-',
         `Participante ${this.participantId} · Modo ${this.trackingMode}`,
-        '1.1'
+        '1.1.1'
       );
 
       // Liberar el motor del chat justo al pulsar "Empezar" (imagen consigna + prompt prellenado)
@@ -1117,6 +1313,12 @@
 
       hud.innerHTML = `
         <span class="ux-rec-dot" title="Evaluación UX en curso" aria-hidden="true"></span>
+
+        <span
+          id="ux-hud-status-badge"
+          class="ux-hud-status-badge font-mono font-bold"
+          title="Tarea 1 en curso — Estructurar arquitectura inicial"
+        >T1</span>
 
         <div class="ux-task-seg-vertical" role="group" aria-label="Tarea HTA activa (T1 o T2)">
           <button
@@ -1202,56 +1404,223 @@
     updateFloatingPillUI() {
       const timerEl = document.getElementById('ux-hud-timer');
       if (timerEl && this.t0 !== null) {
-        const elapsedSec = (performance.now() - this.t0) / 1000;
+        const refNow = (this.estadoT1 === 'completada' && this.estadoT2 === 'completada' && this.t2EndTime !== null)
+          ? this.t2EndTime
+          : performance.now();
+        const elapsedSec = Math.max(0, (refNow - this.t0) / 1000);
         timerEl.textContent = formatClockMMSS(elapsedSec);
       }
 
       const hud = document.getElementById('ux-telemetry-hud');
       if (hud) {
+        const t1Done = this.estadoT1 === 'completada';
+        const t2Done = this.estadoT2 === 'completada';
+        const allDone = t1Done && t2Done;
+
         hud.classList.toggle('show-clock', this.clockVisible);
+        hud.classList.toggle('is-all-complete', allDone);
         hud.setAttribute('data-clock-visible', this.clockVisible ? 'true' : 'false');
+        hud.setAttribute('data-estado-t1', this.estadoT1);
+        hud.setAttribute('data-estado-t2', this.estadoT2);
+
+        const badgeEl = hud.querySelector('#ux-hud-status-badge');
+        if (badgeEl) {
+          badgeEl.classList.toggle('is-complete', allDone);
+          badgeEl.classList.toggle('is-t1-done', t1Done && !t2Done);
+          if (allDone) {
+            badgeEl.textContent = 'T1 ✓ · T2 ✓';
+            badgeEl.title = 'Tareas completadas — Puedes exportar el ZIP';
+          } else if (t1Done) {
+            badgeEl.textContent = 'T1 ✓ · T2';
+            badgeEl.title = 'Tarea 1 completada — Tarea 2 en curso (re-confirma una fase modificada para completar T2)';
+          } else {
+            badgeEl.textContent = this.activeTask === 'T2' ? 'T2' : 'T1';
+            badgeEl.title = this.activeTask === 'T2'
+              ? 'Tarea 2 en curso — Refinamiento'
+              : 'Tarea 1 en curso — Estructurar arquitectura inicial';
+          }
+        }
+
         hud.querySelectorAll('[data-ux-task]').forEach((btn) => {
           const t = btn.getAttribute('data-ux-task');
-          const isAct = t === this.activeTask;
+          const isAct = t === this.activeTask && !allDone;
+          const isDone = (t === 'T1' && t1Done) || (t === 'T2' && t2Done);
           btn.classList.toggle('is-active', isAct);
-          btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+          btn.classList.toggle('is-done', isDone);
+          btn.textContent = isDone ? `${t}✓` : t;
+          btn.setAttribute('aria-pressed', (t === this.activeTask) ? 'true' : 'false');
         });
+
+        const finishBtn = hud.querySelector('#ux-btn-finish-export');
+        if (finishBtn && !finishBtn.disabled) {
+          finishBtn.classList.toggle('is-ready', allDone);
+          finishBtn.title = allDone
+            ? 'Tareas completadas — Puedes exportar el ZIP'
+            : 'Finalizar evaluación y exportar ZIP';
+        }
+
         const taskPts = (this.scanpathByTask[this.activeTask] || []).length;
         hud.setAttribute('data-active-task', this.activeTask);
         hud.setAttribute('data-active-subtask', this.activeSubtask);
+        hud.setAttribute('data-active-hta-code', this.activeHtaLeafCode || '');
         hud.setAttribute('data-task-points', String(taskPts));
       }
     },
 
     // =========================================================================
-    // CRONÓMETROS Y TRANSICIONES HTA OFICIALES (T1 <-> T2 y SUBTAREAS 1.1–2.4)
+    // MÁQUINA DE ESTADOS HTA (T1 -> T2, modifiedStagesInT2 Y ÁRBOL COMPLETO)
     // =========================================================================
+    isActiveTaskFrozen() {
+      if (this.activeTask === 'T1' && this.estadoT1 === 'completada') return true;
+      if (this.activeTask === 'T2' && this.estadoT2 === 'completada') return true;
+      return false;
+    },
+
     getCurrentTaskTimesMs(refNow) {
       const now = Number.isFinite(refNow) ? refNow : (this.sessionEndMs || performance.now());
-      const totals = {
-        T1: this.taskDurationsMs.T1,
-        T2: this.taskDurationsMs.T2
-      };
-      if (this.state === 'RUNNING' && this.activeTaskStartMs !== null && totals[this.activeTask] !== undefined) {
-        totals[this.activeTask] += Math.max(0, now - this.activeTaskStartMs);
+      let t1Ms = this.taskDurationsMs.T1;
+      let t2Ms = this.taskDurationsMs.T2;
+
+      if (this.estadoT1 === 'completada' && this.t1StartTime !== null && this.t1EndTime !== null) {
+        t1Ms = Math.max(0, this.t1EndTime - this.t1StartTime);
+      } else if (this.state === 'RUNNING' && this.activeTask === 'T1' && this.activeTaskStartMs !== null) {
+        t1Ms += Math.max(0, now - this.activeTaskStartMs);
       }
-      return totals;
+
+      if (this.estadoT2 === 'completada' && this.t2StartTime !== null && this.t2EndTime !== null) {
+        t2Ms = Math.max(0, this.t2EndTime - this.t2StartTime);
+      } else if (this.state === 'RUNNING' && this.activeTask === 'T2' && this.activeTaskStartMs !== null) {
+        t2Ms += Math.max(0, now - this.activeTaskStartMs);
+      }
+
+      return { T1: t1Ms, T2: t2Ms };
     },
 
     getCurrentSubtaskTimesMs(refNow) {
       const now = Number.isFinite(refNow) ? refNow : (this.sessionEndMs || performance.now());
       const totals = { ...this.subtaskDurationsMs };
-      if (this.state === 'RUNNING' && this.activeSubtaskStartMs !== null && totals[this.activeSubtask] !== undefined) {
+      if (
+        this.state === 'RUNNING' &&
+        !this.isActiveTaskFrozen() &&
+        this.activeSubtaskStartMs !== null &&
+        totals[this.activeSubtask] !== undefined
+      ) {
         totals[this.activeSubtask] += Math.max(0, now - this.activeSubtaskStartMs);
       }
       return totals;
     },
 
+    flushActiveHtaTimers(refNow) {
+      const now = Number.isFinite(refNow) ? refNow : performance.now();
+      if (this.isActiveTaskFrozen()) return;
+
+      if (this.activeTaskStartMs !== null && this.taskDurationsMs[this.activeTask] !== undefined) {
+        this.taskDurationsMs[this.activeTask] += Math.max(0, now - this.activeTaskStartMs);
+        this.activeTaskStartMs = now;
+      }
+      if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
+        this.subtaskDurationsMs[this.activeSubtask] += Math.max(0, now - this.activeSubtaskStartMs);
+        this.activeSubtaskStartMs = now;
+      }
+      if (this.activeHtaLeafStartMs !== null && this.activeHtaLeafCode && this.htaNodeStats[this.activeHtaLeafCode]) {
+        const leafStat = this.htaNodeStats[this.activeHtaLeafCode];
+        leafStat.durationMs += Math.max(0, now - this.activeHtaLeafStartMs);
+        if (leafStat.startMs === null) leafStat.startMs = this.activeHtaLeafStartMs;
+        leafStat.endMs = now;
+        this.activeHtaLeafStartMs = now;
+      }
+    },
+
+    switchActiveHtaLeaf(leafCode, refNow, { markPrevDone = false } = {}) {
+      if (this.state !== 'RUNNING' || this.isActiveTaskFrozen()) return;
+      const node = HTA_NODE_MAP[leafCode];
+      if (!node || !node.isLeaf) return;
+      if (node.tarea_principal !== this.activeTask) return;
+
+      const nextSub = getSubtaskFromHtaCode(leafCode);
+      if (!nextSub) return;
+
+      const now = Number.isFinite(refNow) ? refNow : performance.now();
+      const prevLeaf = this.activeHtaLeafCode;
+
+      if (leafCode === prevLeaf && nextSub === this.activeSubtask) {
+        const curStat = this.htaNodeStats[leafCode];
+        if (curStat && curStat.startMs === null) curStat.startMs = now;
+        return;
+      }
+
+      if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
+        this.subtaskDurationsMs[this.activeSubtask] += Math.max(0, now - this.activeSubtaskStartMs);
+      }
+      if (this.activeHtaLeafStartMs !== null && prevLeaf && this.htaNodeStats[prevLeaf]) {
+        const prevStat = this.htaNodeStats[prevLeaf];
+        prevStat.durationMs += Math.max(0, now - this.activeHtaLeafStartMs);
+        if (prevStat.startMs === null) prevStat.startMs = this.activeHtaLeafStartMs;
+        prevStat.endMs = now;
+        if ((markPrevDone || prevStat.durationMs >= 50) && prevLeaf !== '2.4.2.1') {
+          prevStat.estado = 'completada';
+        }
+      }
+
+      this.activeSubtask = nextSub;
+      this.activeSubtaskStartMs = now;
+      this.activeHtaLeafCode = leafCode;
+      this.activeHtaLeafStartMs = now;
+
+      const nextStat = this.htaNodeStats[leafCode];
+      if (nextStat) {
+        if (nextStat.startMs === null) nextStat.startMs = now;
+        nextStat.endMs = now;
+        nextStat.hits += 1;
+      }
+
+      this.updateFloatingPillUI();
+    },
+
+    markHtaLeafCompleted(leafCode, refNow, { onlyIfPending = false } = {}) {
+      const node = HTA_NODE_MAP[leafCode];
+      if (!node) return;
+      const st = this.htaNodeStats[leafCode];
+      if (!st) return;
+      if (onlyIfPending && st.estado === 'completada') return;
+
+      const now = Number.isFinite(refNow) ? refNow : performance.now();
+      if (
+        this.state === 'RUNNING' &&
+        !this.isActiveTaskFrozen() &&
+        leafCode === this.activeHtaLeafCode &&
+        this.activeHtaLeafStartMs !== null
+      ) {
+        const delta = Math.max(0, now - this.activeHtaLeafStartMs);
+        st.durationMs += delta;
+        if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
+          this.subtaskDurationsMs[this.activeSubtask] += Math.max(0, now - this.activeSubtaskStartMs);
+          this.activeSubtaskStartMs = now;
+        }
+        this.activeHtaLeafStartMs = now;
+      }
+      if (st.startMs === null) st.startMs = now;
+      st.endMs = st.endMs !== null ? Math.max(st.endMs, now) : now;
+      st.estado = 'completada';
+      if (st.hits === 0) st.hits = 1;
+    },
+
+    markHtaLeavesCompleted(codes, refNow, opts = {}) {
+      const now = Number.isFinite(refNow) ? refNow : performance.now();
+      (codes || []).forEach((c) => this.markHtaLeafCompleted(c, now, opts));
+    },
+
     switchActiveSubtask(subCode, refNow) {
-      if (this.state !== 'RUNNING') return;
+      if (this.state !== 'RUNNING' || this.isActiveTaskFrozen()) return;
       const meta = HTA_SUBTASK_MAP[subCode];
       if (!meta || meta.task !== this.activeTask) return;
       if (subCode === this.activeSubtask) return;
+
+      const defaultLeaf = HTA_SUBTASK_DEFAULT_LEAF[subCode];
+      if (defaultLeaf) {
+        this.switchActiveHtaLeaf(defaultLeaf, refNow);
+        return;
+      }
 
       const now = Number.isFinite(refNow) ? refNow : performance.now();
       if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
@@ -1262,36 +1631,196 @@
       this.updateFloatingPillUI();
     },
 
+    completeTask1AndStartTask2(refNow, triggerStageId = '05') {
+      if (this.state !== 'RUNNING' || this.estadoT1 === 'completada') return;
+
+      const now = Number.isFinite(refNow) ? refNow : performance.now();
+
+      // Asegurar cierre limpio de T1 y todos los nodos automatizados de consolidación (1.4)
+      // sin sobrescribir timestamps de hojas ya cerradas en etapas previas
+      this.flushActiveHtaTimers(now);
+      this.markHtaLeavesCompleted([
+        '1.1.1', '1.1.2.1', '1.1.2.2.1', '1.1.2.2.2', '1.1.2.3', '1.1.2.4', '1.1.3.1', '1.1.3.2',
+        '1.2.1.1', '1.2.1.2', '1.2.1.3', '1.2.2.1', '1.2.2.2', '1.2.2.3', '1.2.3.1',
+        '1.3.1.1', '1.3.1.2', '1.3.2.1', '1.3.2.2', '1.3.3.1', '1.3.3.2'
+      ], now, { onlyIfPending: true });
+      this.markHtaLeavesCompleted(['1.4.1.1', '1.4.1.2', '1.4.2', '1.4.3'], now);
+
+      this.commitPendingFixation(now);
+
+      this.t1EndTime = now;
+      this.taskDurationsMs.T1 = this.t1StartTime !== null
+        ? Math.max(0, this.t1EndTime - this.t1StartTime)
+        : this.taskDurationsMs.T1;
+      this.estadoT1 = 'completada';
+      this.milestones.t1Completed = true;
+
+      // Arrancar inmediatamente el cronómetro de T2
+      this.t2StartTime = now;
+      this.t2EndTime = null;
+      this.estadoT2 = 'en_curso';
+      this.modifiedStagesInT2 = new Set();
+      this.t2CompletedStageId = null;
+      this.lastT2ModificationMs = null;
+      this.activeTask = 'T2';
+      this.activeTaskStartMs = now;
+      this.activeSubtask = '2.1';
+      this.activeSubtaskStartMs = now;
+      this.activeHtaLeafCode = '2.1.1';
+      this.activeHtaLeafStartMs = now;
+      if (this.htaNodeStats['2.1.1'].startMs === null) {
+        this.htaNodeStats['2.1.1'].startMs = now;
+      }
+      this.htaNodeStats['2.1.1'].endMs = now;
+      this.htaNodeStats['2.1.1'].hits += 1;
+
+      const t1SecStr = (this.taskDurationsMs.T1 / 1000).toFixed(2);
+      this.recordAction(
+        'cambio_tarea_auto',
+        triggerStageId || '05',
+        `T1 -> T2 (Tarea 1 completada 5/5 en ${t1SecStr} s · Inicia cronómetro de Tarea 2)`,
+        '2.1.1'
+      );
+      this.updateFloatingPillUI();
+    },
+
+    markStageModifiedInT2(stageId, refNow) {
+      if (this.state !== 'RUNNING') return;
+      if (this.activeTask !== 'T2' || this.estadoT2 !== 'en_curso') return;
+      const cleanId = String(stageId || '').trim();
+      if (!cleanId || cleanId === '-') return;
+
+      this.modifiedStagesInT2.add(cleanId);
+      this.milestones.t2AdjustmentMade = true;
+      this.lastT2ModificationMs = Number.isFinite(refNow) ? refNow : performance.now();
+    },
+
+    completeTask2(stageId, refNow) {
+      if (this.state !== 'RUNNING') return;
+      if (this.activeTask !== 'T2' || this.estadoT2 !== 'en_curso') return;
+
+      const now = Number.isFinite(refNow) ? refNow : performance.now();
+      this.switchActiveHtaLeaf('2.4.2.1', now, { markPrevDone: true });
+      this.flushActiveHtaTimers(now);
+
+      this.markHtaLeavesCompleted(['2.4.1.1', '2.4.1.2', '2.4.1.3', '2.4.2.1', '2.4.3'], now);
+      this.commitPendingFixation(now);
+
+      this.t2EndTime = now;
+      this.taskDurationsMs.T2 = this.t2StartTime !== null
+        ? Math.max(0, this.t2EndTime - this.t2StartTime)
+        : this.taskDurationsMs.T2;
+      this.estadoT2 = 'completada';
+      this.milestones.t2Reverified = true;
+      this.t2CompletedStageId = String(stageId || '-');
+
+      // Congelar cronómetros activos de T2 para no contaminar tiempo_T2_seg tras completar ambas tareas
+      this.activeTaskStartMs = null;
+      this.activeSubtaskStartMs = null;
+      this.activeHtaLeafStartMs = null;
+
+      const t2SegStr = (this.taskDurationsMs.T2 / 1000).toFixed(2);
+      this.recordAction(
+        'tarea_T2_completada',
+        this.t2CompletedStageId,
+        `Tarea 2 completada al re-confirmar Etapa ${this.t2CompletedStageId} modificada (${t2SegStr} s)`,
+        '2.4.2.1'
+      );
+      this.updateFloatingPillUI();
+    },
+
     switchActiveTask(nextTask, source) {
       if (this.state !== 'RUNNING') return;
       if (!TASK_META[nextTask] || nextTask === this.activeTask) return;
 
       const now = performance.now();
-      // Cerrar cualquier fijación pendiente estrictamente dentro de la tarea anterior
       this.commitPendingFixation(now);
-
-      if (this.activeTaskStartMs !== null && this.taskDurationsMs[this.activeTask] !== undefined) {
-        this.taskDurationsMs[this.activeTask] += Math.max(0, now - this.activeTaskStartMs);
-      }
-      if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
-        this.subtaskDurationsMs[this.activeSubtask] += Math.max(0, now - this.activeSubtaskStartMs);
-      }
+      this.flushActiveHtaTimers(now);
 
       const prevTask = this.activeTask;
       this.activeTask = nextTask;
-      this.activeTaskStartMs = now;
-      this.activeSubtask = nextTask === 'T1'
-        ? (window.AppState && window.AppState.getUnlockedCount() > 0 ? '1.2' : '1.1')
-        : '2.1';
-      this.activeSubtaskStartMs = now;
+
+      if (nextTask === 'T2') {
+        if (this.t2StartTime === null) {
+          this.t2StartTime = now;
+        }
+        if (this.estadoT2 === 'pendiente') {
+          this.estadoT2 = 'en_curso';
+        }
+        this.activeSubtask = '2.1';
+        this.activeHtaLeafCode = '2.1.1';
+        if (this.estadoT2 !== 'completada') {
+          this.activeTaskStartMs = now;
+          this.activeSubtaskStartMs = now;
+          this.activeHtaLeafStartMs = now;
+          if (this.htaNodeStats['2.1.1'].startMs === null) this.htaNodeStats['2.1.1'].startMs = now;
+          this.htaNodeStats['2.1.1'].hits += 1;
+        } else {
+          this.activeTaskStartMs = null;
+          this.activeSubtaskStartMs = null;
+          this.activeHtaLeafStartMs = null;
+        }
+      } else {
+        this.activeSubtask = window.AppState && window.AppState.getUnlockedCount() > 0 ? '1.2' : '1.1';
+        this.activeHtaLeafCode = this.activeSubtask === '1.2' ? '1.2.2.1' : '1.1.1';
+        if (this.estadoT1 !== 'completada') {
+          this.activeTaskStartMs = now;
+          this.activeSubtaskStartMs = now;
+          this.activeHtaLeafStartMs = now;
+        } else {
+          this.activeTaskStartMs = null;
+          this.activeSubtaskStartMs = null;
+          this.activeHtaLeafStartMs = null;
+        }
+      }
 
       this.recordAction(
         source === 'manual' ? 'cambio_tarea_manual' : 'cambio_tarea_auto',
         '-',
         `${prevTask} -> ${nextTask} (${TASK_META[nextTask].label})`,
-        this.activeSubtask
+        this.activeHtaLeafCode
       );
       this.updateFloatingPillUI();
+    },
+
+    handlePointerHtaTransition(targetEl, now) {
+      if (this.state !== 'RUNNING' || this.isActiveTaskFrozen()) return;
+      if (!targetEl || !(targetEl instanceof Element) || isTelemetryUiElement(targetEl)) return;
+
+      if (this.activeTask === 'T1') {
+        if (this.activeSubtask === '1.2') {
+          if (targetEl.closest('[data-verify-bar]') || targetEl.closest('[data-action="verify-stage"]')) {
+            this.switchActiveHtaLeaf('1.2.3.1', now);
+          } else if (targetEl.closest('.code-surface') || targetEl.closest('[data-seq-step="3"]')) {
+            this.switchActiveHtaLeaf('1.2.2.3', now);
+          }
+        }
+        return;
+      }
+
+      // En T2 (Refinamiento): detectar transición natural de foco visual hacia especificación o re-verificación
+      if (this.activeTask === 'T2' && this.estadoT2 === 'en_curso') {
+        if (this.activeSubtask === '2.1') {
+          if (targetEl.closest('[data-core-assumptions]') || targetEl.closest('[data-advanced-assumptions]')) {
+            this.switchActiveHtaLeaf('2.1.2.1', now, { markPrevDone: this.activeHtaLeafCode === '2.1.1' });
+          } else if (targetEl.closest('.code-surface') || targetEl.closest('[data-seq-step="3"]')) {
+            this.switchActiveHtaLeaf('2.1.2.2', now, { markPrevDone: this.activeHtaLeafCode === '2.1.1' });
+          }
+        }
+
+        if (this.modifiedStagesInT2.size > 0 && this.activeSubtask === '2.3') {
+          const spentIn23 = this.lastT2ModificationMs !== null ? (now - this.lastT2ModificationMs) : 0;
+          if (spentIn23 >= 200) {
+            const verifyBar = targetEl.closest('[data-verify-bar], [data-verify-panel], [data-action="verify-stage"]');
+            if (verifyBar) {
+              const stId = inferStageFromElement(verifyBar);
+              if (this.modifiedStagesInT2.has(stId)) {
+                this.switchActiveHtaLeaf('2.4.2.1', now, { markPrevDone: true });
+              }
+            }
+          }
+        }
+      }
     },
 
     // =========================================================================
@@ -1305,7 +1834,9 @@
         if (isTelemetryUiElement(e.target)) return;
         const x = e.clientX;
         const y = e.clientY;
-        this.lastCursorPos = { x, y, target: e.target, time: performance.now() };
+        const now = performance.now();
+        this.lastCursorPos = { x, y, target: e.target, time: now };
+        this.handlePointerHtaTransition(e.target, now);
         if (this.trackingMode === 'cursor') {
           this.handleAttentionSample(x, y, 'cursor', e.target);
         }
@@ -1550,7 +2081,7 @@
     // =========================================================================
     // CLICS RELEVANTES Y EVENTOS SEMÁNTICOS DE DATAFORGE (ETIQUETADOS POR HTA)
     // =========================================================================
-    inferSubtaskForClick(target, zone, actionAttr) {
+    inferHtaLeafForClick(target, zone, actionAttr) {
       if (this.activeTask === 'T1') {
         if (
           target.closest('#header-task-wrapper') ||
@@ -1558,82 +2089,136 @@
           target.closest('#btn-open-consigna-preview') ||
           actionAttr === 'open-consigna-modal'
         ) {
-          return '1.1';
+          return '1.1.1';
         }
         if (
           target.closest('#btn-open-deliverable') ||
           target.closest('#modal-deliverable') ||
-          target.closest('#btn-complete-download-png') ||
-          target.closest('#btn-complete-download-svg') ||
           target.closest('#btn-complete-export-guide')
         ) {
-          return '1.4';
+          return '1.4.3';
+        }
+        if (
+          target.closest('#btn-complete-download-png') ||
+          target.closest('#btn-complete-download-svg')
+        ) {
+          return '1.4.2';
+        }
+        if (target.closest('[data-parallel-choice-bar]')) {
+          return '1.3.1.2';
         }
         if (
           target.closest('#artifact-panel') ||
           target.closest('#btn-edge-artifact') ||
           target.closest('#btn-toggle-artifact-header') ||
-          target.closest('#modal-artifact-zoom') ||
-          target.closest('[data-parallel-choice-bar]')
+          target.closest('#modal-artifact-zoom')
         ) {
-          return '1.3';
+          return '1.3.3.2';
         }
-        if (window.AppState && window.AppState.getUnlockedCount() === 0 && target.closest('#seed-consigna-preview-card')) {
-          return '1.1';
+        if (window.AppState && window.AppState.getUnlockedCount() === 0) {
+          if (target.closest('#seed-consigna-preview-card')) return '1.1.1';
+          if (target.closest('#chat-composer-footer')) return '1.1.1';
         }
-        return '1.2';
+        // Si ya están verificadas 01..04 (o 05 está abierta), cualquier verificación/revisión pertenece a 1.4
+        const stId = inferStageFromElement(target);
+        const s03Done = window.AppState && window.AppState.isStageVerified && window.AppState.isStageVerified('03');
+        const s04Done = window.AppState && window.AppState.isStageVerified && window.AppState.isStageVerified('04');
+        if (stId === '05' || (s03Done && s04Done && target.closest('#chat-composer-footer'))) {
+          return '1.4.1.2';
+        }
+        if (actionAttr === 'verify-stage') {
+          return '1.2.3.1';
+        }
+        if (actionAttr === 'ask-stage' || actionAttr === 'explain-stage' || actionAttr === 'ask-quick-question') {
+          return '1.2.2.4';
+        }
+        if (
+          actionAttr === 'set-assumption-chip' ||
+          actionAttr === 'start-refine' ||
+          actionAttr === 'apply-refine-preset' ||
+          actionAttr === 'toggle-code-edit' ||
+          target.closest('[data-form="add-custom-assumption"]')
+        ) {
+          return '1.2.3.2';
+        }
+        if (target.closest('.code-surface') || target.closest('[data-seq-step="3"]')) {
+          return '1.2.2.3';
+        }
+        if (target.closest('#chat-composer-footer')) {
+          return '1.2.1.2';
+        }
+        return '1.2.2.1';
       }
 
       // En T2 (Refinamiento)
-      // 1. Optimizar en 1 clic desde cabecera de carga -> 2.3 (Ajustar configuración)
       if (actionAttr === 'apply-optimal-fix') {
-        return '2.3';
+        return '2.3.1.1';
       }
-      // 2. Resolución Split Card o verificación -> 2.4 (Confirmar integración)
-      if (
-        actionAttr === 'verify-stage' ||
-        actionAttr === 'sync-reverify' ||
-        actionAttr === 'sync-all-dependents' ||
-        actionAttr === 'reset-stage' ||
-        actionAttr === 'adopt-stage-hypothesis' ||
-        actionAttr === 'discard-stage-hypothesis' ||
-        actionAttr === 'undo-adopt-hypothesis' ||
-        target.closest('#btn-open-deliverable') ||
-        target.closest('#modal-deliverable')
-      ) {
-        return '2.4';
+      if (actionAttr === 'verify-stage') {
+        return '2.4.2.1';
       }
-      // 3. Prueba de carga y lectura de indicador de salud -> 2.2
+      if (actionAttr === 'sync-reverify' || actionAttr === 'sync-all-dependents') {
+        return '2.4.1.1';
+      }
+      if (actionAttr === 'reset-stage' || actionAttr === 'discard-stage-hypothesis' || actionAttr === 'undo-adopt-hypothesis') {
+        return '2.4.2.2';
+      }
+      if (actionAttr === 'adopt-stage-hypothesis') {
+        return '2.3.2.2';
+      }
+      if (target.closest('#btn-open-deliverable') || target.closest('#modal-deliverable')) {
+        return '2.4.3';
+      }
+      if (actionAttr === 'set-global-load-rate' || actionAttr === 'set-load-rate') {
+        const clickable = target.closest('[data-rate]');
+        const rate = clickable ? parseInt(clickable.getAttribute('data-rate'), 10) : 0;
+        return rate >= 10000 ? '2.2.1.2' : '2.2.1.1';
+      }
       if (
         target.closest('#artifact-load-selector') ||
         target.closest('#header-collapsed-load-pill') ||
         target.closest('#artifact-live-metrics') ||
         target.closest('[data-load-health-banner]') ||
-        target.closest('[data-load-health-pill]') ||
-        actionAttr === 'set-global-load-rate' ||
-        actionAttr === 'set-load-rate'
+        target.closest('[data-load-health-pill]')
       ) {
-        return '2.2';
+        return '2.2.3';
       }
-      // 4. Ajuste directo de parámetros / Split Card (Bifurcar, Seleccionar hipótesis, editar) -> 2.3
+      if (
+        actionAttr === 'fork-from-stage' ||
+        actionAttr === 'start-refine' ||
+        actionAttr === 'apply-refine-preset' ||
+        target.closest('#fork-contextual-popover')
+      ) {
+        return '2.3.2.1';
+      }
+      if (actionAttr === 'select-split-side' || target.closest('[data-split-col="hypothesis"]')) {
+        return '2.3.2.2';
+      }
       if (
         actionAttr === 'set-assumption-chip' ||
         actionAttr === 'toggle-advanced-assumptions' ||
         actionAttr === 'remove-custom-assumption' ||
-        actionAttr === 'start-refine' ||
-        actionAttr === 'apply-refine-preset' ||
-        actionAttr === 'toggle-code-edit' ||
-        actionAttr === 'fork-from-stage' ||
-        actionAttr === 'select-split-side' ||
-        target.closest('[data-split-col="hypothesis"]') ||
         target.closest('[data-core-assumptions]') ||
         target.closest('[data-advanced-assumptions]') ||
-        target.closest('[data-manual-code]') ||
-        target.closest('#fork-contextual-popover')
+        target.closest('[data-form="add-custom-assumption"]')
       ) {
-        return '2.3';
+        return '2.3.1.1';
       }
-      return '2.1';
+      if (actionAttr === 'toggle-code-edit' || target.closest('[data-manual-code]')) {
+        return '2.3.1.2';
+      }
+      if (actionAttr === 'ask-stage' || actionAttr === 'explain-stage' || actionAttr === 'ask-quick-question') {
+        return '2.1.3';
+      }
+      if (target.closest('.code-surface') || target.closest('[data-seq-step="3"]')) {
+        return '2.1.2.2';
+      }
+      return '2.1.1';
+    },
+
+    inferSubtaskForClick(target, zone, actionAttr) {
+      const leaf = this.inferHtaLeafForClick(target, zone, actionAttr);
+      return getSubtaskFromHtaCode(leaf) || (this.activeTask === 'T2' ? '2.1' : '1.2');
     },
 
     handleUiClick(e) {
@@ -1649,8 +2234,15 @@
 
       const clickable = target.closest('button, a, [role="button"], input, select, textarea');
       const actionAttr = clickable ? clickable.getAttribute('data-action') : null;
-      const inferredSub = this.inferSubtaskForClick(target, zone, actionAttr);
-      this.switchActiveSubtask(inferredSub, now);
+      const inferredLeaf = this.inferHtaLeafForClick(target, zone, actionAttr);
+      if (!this.isActiveTaskFrozen()) {
+        const shouldClosePrev = Boolean(
+          this.activeHtaLeafCode &&
+          this.activeHtaLeafCode !== inferredLeaf &&
+          this.activeHtaLeafCode !== '2.4.2.1'
+        );
+        this.switchActiveHtaLeaf(inferredLeaf, now, { markPrevDone: shouldClosePrev });
+      }
 
       // Peso mayor en heatmap para clics explícitos (todas las muestras crudas siguen al mapa de calor)
       this.pushHeatmapPoint(x, y, 6, 'clic');
@@ -1681,21 +2273,47 @@
       const cleanLabel = String(labelText || '').replace(/\s+/g, ' ').trim().slice(0, 72);
 
       if (clickable) {
-        this.recordAction('clic_ui', stageId, `${zone}: ${cleanLabel}`, this.activeSubtask);
+        this.recordAction('clic_ui', stageId, `${zone}: ${cleanLabel}`, inferredLeaf);
       }
     },
 
     handleAppStateEvent(event, payload) {
       if (this.state !== 'RUNNING') return;
       const p = payload || {};
+      const now = performance.now();
 
       switch (event) {
         case 'stage_unlocked': {
-          const sub = this.activeTask === 'T1'
-            ? ((p.stageId === '03' || p.stageId === '04') ? '1.3' : '1.2')
-            : '2.1';
-          this.switchActiveSubtask(sub);
-          this.recordAction('etapa_desbloqueada', p.stageId || '-', `Etapa ${p.stageId} desbloqueada`, sub);
+          const stageId = p.stageId || '-';
+          if (this.activeTask === 'T1' && this.estadoT1 !== 'completada') {
+            if (stageId === '01') {
+              // Cierra 1.1.1 (lectura del enunciado) y marca las extracciones automáticas de 1.1.2 / 1.1.3
+              this.markHtaLeavesCompleted([
+                '1.1.1', '1.1.2.1', '1.1.2.2.1', '1.1.2.2.2', '1.1.2.3', '1.1.2.4',
+                '1.1.3.1', '1.1.3.2', '1.2.1.1', '1.2.1.2', '1.2.1.3', '1.2.2.2'
+              ], now);
+              this.switchActiveHtaLeaf('1.2.2.1', now);
+              this.recordAction('etapa_desbloqueada', stageId, `Etapa ${stageId} desbloqueada`, '1.2.1.2');
+            } else if (stageId === '02') {
+              this.markHtaLeavesCompleted(['1.2.1.2', '1.2.1.3', '1.2.2.2', '1.3.1.1', '1.3.2.1'], now);
+              this.switchActiveHtaLeaf('1.2.2.1', now);
+              this.recordAction('etapa_desbloqueada', stageId, `Etapa ${stageId} desbloqueada (enlace automático 01 → 02)`, '1.3.1.1');
+            } else if (stageId === '03' || stageId === '04') {
+              // Cierra 1.3.1.2 (bifurcación paralela) y registra enlaces determinísticos del SVG
+              this.markHtaLeavesCompleted(['1.2.1.1', '1.2.1.2', '1.2.1.3', '1.2.2.2', '1.3.1.1', '1.3.1.2', '1.3.2.1', '1.3.2.2'], now);
+              this.switchActiveHtaLeaf('1.2.2.1', now);
+              this.recordAction('etapa_desbloqueada', stageId, `Etapa paralela ${stageId} desbloqueada (03 ∥ 04)`, '1.3.1.2');
+            } else if (stageId === '05') {
+              this.markHtaLeavesCompleted(['1.2.1.2', '1.2.1.3', '1.2.2.2', '1.3.1.1', '1.3.2.1', '1.3.2.2', '1.3.3.1', '1.3.3.2'], now);
+              this.switchActiveHtaLeaf('1.4.1.2', now);
+              this.recordAction('etapa_desbloqueada', stageId, `Etapa final ${stageId} desbloqueada (consolidación 5/5)`, '1.4.1.2');
+            } else {
+              this.switchActiveHtaLeaf('1.2.2.1', now);
+              this.recordAction('etapa_desbloqueada', stageId, `Etapa ${stageId} desbloqueada`, '1.2.1.2');
+            }
+          } else {
+            this.recordAction('etapa_desbloqueada', stageId, `Etapa ${stageId} desbloqueada`, '2.1.1');
+          }
           break;
         }
 
@@ -1703,222 +2321,393 @@
           const verifiedCount = window.AppState ? window.AppState.getVerifiedCount() : 0;
           const totalStages = window.AppState ? window.AppState.getTotalStages() : 5;
           const status = p.result && p.result.status ? p.result.status : 'ok';
+          const stageId = p.stageId || '-';
 
-          if (this.activeTask === 'T1') {
-            const completesT1 = !this.milestones.t1Completed && (p.justCompletedPipeline || verifiedCount >= totalStages);
-            const sub = completesT1 ? '1.4' : '1.2';
-            this.switchActiveSubtask(sub);
-            this.recordAction(
-              'etapa_verificada',
-              p.stageId || '-',
-              `Etapa ${p.stageId} verificada (${verifiedCount}/${totalStages} · estado: ${status})`,
-              sub
-            );
+          if (this.activeTask === 'T1' && this.estadoT1 !== 'completada') {
+            const completesT1 = Boolean(p.justCompletedPipeline || verifiedCount >= totalStages);
             if (completesT1) {
-              this.milestones.t1Completed = true;
-              this.switchActiveTask('T2', 'auto');
+              this.switchActiveHtaLeaf('1.4.1.2', now, { markPrevDone: true });
+              this.recordAction(
+                'etapa_verificada',
+                stageId,
+                `Etapa ${stageId} verificada (${verifiedCount}/${totalStages} · estado: ${status}) — Cierre T1`,
+                '1.4.1.2'
+              );
+              this.completeTask1AndStartTask2(now, stageId);
+            } else {
+              this.markHtaLeavesCompleted(['1.2.2.1', '1.2.2.3', '1.2.3.1'], now);
+              this.recordAction(
+                'etapa_verificada',
+                stageId,
+                `Etapa ${stageId} verificada (${verifiedCount}/${totalStages} · estado: ${status})`,
+                '1.2.3.1'
+              );
+
+              // Preparar siguiente hoja HTA según las rutas desbloqueadas tras verificar
+              const nextAvail = Array.isArray(p.newlyUnlockedNext) ? p.newlyUnlockedNext : [];
+              const s03Done = window.AppState && window.AppState.isStageVerified('03');
+              const s04Done = window.AppState && window.AppState.isStageVerified('04');
+              if (nextAvail.length > 1) {
+                // Tras Etapa 02 -> bifurcación paralela 03 ∥ 04 (HTA 1.3.1.2)
+                this.switchActiveHtaLeaf('1.3.1.2', now);
+              } else if (nextAvail.includes('05') || (s03Done && s04Done)) {
+                // Tras completar ambas ramas paralelas -> consolidación final en Etapa 05 (HTA 1.4.1.2)
+                this.switchActiveHtaLeaf('1.4.1.2', now);
+              } else if (nextAvail.includes('03') || nextAvail.includes('04')) {
+                this.switchActiveHtaLeaf('1.2.1.1', now);
+              } else {
+                this.switchActiveHtaLeaf('1.2.1.2', now);
+              }
             }
-          } else {
-            this.switchActiveSubtask('2.4');
-            this.milestones.t2Reverified = true;
+          } else if (this.activeTask === 'T2') {
+            const isModifiedStage = this.modifiedStagesInT2.has(String(stageId));
+            const closesT2 = this.estadoT2 === 'en_curso' && isModifiedStage;
+
             this.recordAction(
               'etapa_verificada',
-              p.stageId || '-',
-              `Etapa ${p.stageId} re-verificada en refinamiento (${verifiedCount}/${totalStages} · estado: ${status})`,
-              '2.4'
+              stageId,
+              closesT2
+                ? `Etapa ${stageId} modificada re-confirmada en T2 (${verifiedCount}/${totalStages} · estado: ${status})`
+                : `Etapa ${stageId} verificada en T2 sin modificación previa (${verifiedCount}/${totalStages} · estado: ${status})`,
+              closesT2 ? '2.4.2.1' : '2.4.1.3'
             );
+
+            // DISPARADOR EXACTO DE CIERRE DE T2: re-confirmar una fase presente en modifiedStagesInT2
+            if (closesT2) {
+              this.completeTask2(stageId, now);
+            }
           }
           break;
         }
 
         case 'all_verified':
-          if (this.activeTask === 'T1') {
-            this.switchActiveSubtask('1.4');
-            this.recordAction('pipeline_completado', '05', 'Todas las etapas verificadas (5/5)', '1.4');
-            if (!this.milestones.t1Completed) {
-              this.milestones.t1Completed = true;
-              this.switchActiveTask('T2', 'auto');
-            }
+          if (this.activeTask === 'T1' && this.estadoT1 !== 'completada') {
+            this.switchActiveHtaLeaf('1.4.1.2', now, { markPrevDone: true });
+            this.recordAction('pipeline_completado', '05', 'Todas las etapas verificadas (5/5)', '1.4.1.2');
+            this.completeTask1AndStartTask2(now, '05');
           } else {
-            this.switchActiveSubtask('2.4');
-            this.recordAction('pipeline_completado', '05', 'Todas las etapas verificadas (5/5)', '2.4');
+            this.recordAction('pipeline_completado', '05', 'Todas las etapas verificadas (5/5)', '2.4.3');
           }
           break;
 
         case 'global_load_changed': {
           const rate = p.rate || 0;
-          const bStr = Array.isArray(p.bottleneckStages) && p.bottleneckStages.length
+          const hasBottleneck = Array.isArray(p.bottleneckStages) && p.bottleneckStages.length > 0;
+          const bStr = hasBottleneck
             ? ` · cuellos: ${p.bottleneckStages.join(', ')}`
             : ' · saludable';
-          const sub = this.activeTask === 'T2' ? '2.2' : '1.3';
-          this.switchActiveSubtask(sub);
-          this.recordAction('carga_global_cambiada', '-', `Carga global ${rate} ev/s${bStr}`, sub);
+
           if (this.activeTask === 'T2') {
             this.milestones.t2LoadTested = true;
+            const loadLeaf = rate >= 10000 ? '2.2.1.2' : '2.2.1.1';
+            if (this.estadoT2 === 'en_curso') {
+              // Al evaluar 10k/15k, el nivel moderado base (5k) ya actuó como línea de referencia
+              if (rate >= 10000 && this.htaNodeStats['2.2.1.1'].estado !== 'completada') {
+                this.markHtaLeafCompleted('2.2.1.1', now);
+              }
+              this.switchActiveHtaLeaf(loadLeaf, now, { markPrevDone: true });
+              this.markHtaLeavesCompleted([loadLeaf, '2.2.2.1', '2.2.2.2'], now);
+              if (this.modifiedStagesInT2.size > 0) {
+                this.markHtaLeafCompleted('2.4.1.3', now);
+              }
+              // Tras detectar cuello de botella (o cambio de carga), el participante inspecciona 2.2.3
+              if (hasBottleneck) {
+                this.switchActiveHtaLeaf('2.2.3', now);
+              }
+            }
+            this.recordAction('carga_global_cambiada', '-', `Carga global ${rate} ev/s${bStr}`, loadLeaf);
+          } else {
+            this.recordAction('carga_global_cambiada', '-', `Carga global ${rate} ev/s${bStr}`, '1.3.3.2');
           }
           break;
         }
 
         case 'assumption_updated': {
           const keys = Array.isArray(p.changedKeys) ? p.changedKeys.join(', ') : 'parámetros';
-          const sub = this.activeTask === 'T2' ? '2.3' : '1.2';
-          this.switchActiveSubtask(sub);
+          const stageId = p.stageId || '-';
           const actName = p.isOptimalFix ? 'optimizacion_carga_aplicada' : 'asuncion_editada';
           const detailTxt = p.isOptimalFix
-            ? `Optimización de carga en Etapa ${p.stageId}: ${keys}`
-            : `Ajuste en Etapa ${p.stageId}: ${keys}`;
-          this.recordAction(actName, p.stageId || '-', detailTxt, sub);
+            ? `Optimización de carga en Etapa ${stageId}: ${keys}`
+            : `Ajuste en Etapa ${stageId}: ${keys}`;
+
           if (this.activeTask === 'T2') {
-            this.milestones.t2AdjustmentMade = true;
+            if (this.estadoT2 === 'en_curso') {
+              if (this.activeHtaLeafCode === '2.2.3') {
+                this.markHtaLeafCompleted('2.2.3', now);
+              }
+              this.switchActiveHtaLeaf('2.3.1.1', now, { markPrevDone: true });
+              this.markHtaLeavesCompleted(['2.3.1.1', '2.4.1.1', '2.4.1.2', '2.4.1.3'], now);
+              // Marcar etapa modificada en T2 (NO cierra T2 hasta re-verificar)
+              this.markStageModifiedInT2(stageId, now);
+              // Tras editar el parámetro, el usuario coteja el cambio en el código reactivo (2.3.1.2)
+              this.switchActiveHtaLeaf('2.3.1.2', now);
+            }
+            this.recordAction(actName, stageId, detailTxt, '2.3.1.1');
+          } else {
+            this.switchActiveHtaLeaf('1.2.3.2', now);
+            this.markHtaLeafCompleted('1.2.3.2', now);
+            this.recordAction(actName, stageId, detailTxt, '1.2.3.2');
           }
           break;
         }
 
         case 'hypothesis_updated': {
           const keys = Array.isArray(p.changedKeys) ? p.changedKeys.join(', ') : 'parámetros';
-          const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
-          this.switchActiveSubtask(sub);
+          const stageId = p.stageId || '-';
           const actName = p.isOptimalFix ? 'optimizacion_carga_hipotesis' : 'asuncion_hipotesis_editada';
-          this.recordAction(actName, p.stageId || '-', `Ajuste en hipótesis de Etapa ${p.stageId}: ${keys}`, sub);
+
           if (this.activeTask === 'T2') {
-            this.milestones.t2AdjustmentMade = true;
+            if (this.estadoT2 === 'en_curso') {
+              this.switchActiveHtaLeaf('2.3.1.1', now);
+              this.markHtaLeafCompleted('2.3.1.1', now);
+              this.milestones.t2AdjustmentMade = true;
+            }
+            this.recordAction(actName, stageId, `Ajuste en hipótesis de Etapa ${stageId}: ${keys}`, '2.3.1.1');
+          } else {
+            this.recordAction(actName, stageId, `Ajuste en hipótesis de Etapa ${stageId}: ${keys}`, '1.2.3.2');
+          }
+          break;
+        }
+
+        case 'refine_mode_changed': {
+          if (p.stageId && this.activeTask === 'T2' && this.estadoT2 === 'en_curso') {
+            this.switchActiveHtaLeaf('2.3.2.1', now, { markPrevDone: this.activeHtaLeafCode === '2.2.3' });
           }
           break;
         }
 
         case 'intent_refined': {
-          const sub = this.activeTask === 'T2' ? '2.3' : '1.2';
-          this.switchActiveSubtask(sub);
-          this.recordAction('intencion_refinada', p.stageId || '-', `Prompt refinado en Etapa ${p.stageId}`, sub);
+          const stageId = p.stageId || '-';
           if (this.activeTask === 'T2') {
-            this.milestones.t2AdjustmentMade = true;
+            if (this.estadoT2 === 'en_curso') {
+              this.switchActiveHtaLeaf('2.3.2.2', now, { markPrevDone: true });
+              this.markHtaLeavesCompleted(['2.3.2.1', '2.3.2.2', '2.3.2.3', '2.4.1.1', '2.4.1.2', '2.4.1.3'], now);
+              // Marcar etapa modificada en T2 (NO cierra T2 hasta re-verificar)
+              this.markStageModifiedInT2(stageId, now);
+              this.switchActiveHtaLeaf('2.3.2.3', now);
+            }
+            this.recordAction('intencion_refinada', stageId, `Prompt refinado en Etapa ${stageId}`, '2.3.2.2');
+          } else {
+            this.switchActiveHtaLeaf('1.2.3.2', now);
+            this.markHtaLeafCompleted('1.2.3.2', now);
+            this.recordAction('intencion_refinada', stageId, `Prompt refinado en Etapa ${stageId}`, '1.2.3.2');
           }
           break;
         }
 
         case 'code_edited': {
-          const sub = this.activeTask === 'T2' ? '2.3' : '1.2';
-          this.switchActiveSubtask(sub);
-          this.recordAction('codigo_editado', p.stageId || '-', `Código editado manualmente en Etapa ${p.stageId}`, sub);
+          const stageId = p.stageId || '-';
           if (this.activeTask === 'T2') {
-            this.milestones.t2AdjustmentMade = true;
+            if (this.estadoT2 === 'en_curso') {
+              this.switchActiveHtaLeaf('2.3.1.2', now, { markPrevDone: this.activeHtaLeafCode === '2.2.3' });
+              this.markHtaLeafCompleted('2.3.1.2', now);
+              // Edición manual de código marca etapa como modificada en T2
+              this.markStageModifiedInT2(stageId, now);
+            }
+            this.recordAction('codigo_editado', stageId, `Código editado manualmente en Etapa ${stageId}`, '2.3.1.2');
+          } else {
+            this.switchActiveHtaLeaf('1.2.3.2', now);
+            this.markHtaLeafCompleted('1.2.3.2', now);
+            this.recordAction('codigo_editado', stageId, `Código editado manualmente en Etapa ${stageId}`, '1.2.3.2');
           }
           break;
         }
 
         case 'stage_reset': {
-          const sub = this.activeTask === 'T2' ? '2.4' : '1.2';
-          this.switchActiveSubtask(sub);
-          this.recordAction('etapa_restablecida', p.stageId || '-', `Etapa ${p.stageId} restablecida`, sub);
+          const stageId = p.stageId || '-';
+          if (this.activeTask === 'T2') {
+            if (this.estadoT2 === 'en_curso') {
+              this.switchActiveHtaLeaf('2.4.2.2', now);
+              this.markHtaLeafCompleted('2.4.2.2', now);
+            }
+            this.recordAction('etapa_restablecida', stageId, `Etapa ${stageId} restablecida`, '2.4.2.2');
+          } else {
+            this.recordAction('etapa_restablecida', stageId, `Etapa ${stageId} restablecida`, '1.2.3.2');
+          }
           break;
         }
 
         case 'dependents_synced': {
           const ids = Array.isArray(p.stageIds) ? p.stageIds.join(', ') : '-';
-          const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
-          this.switchActiveSubtask(sub);
-          this.recordAction('dependientes_sincronizados', ids, `Etapas dependientes sincronizadas: ${ids}`, sub);
+          if (this.activeTask === 'T2') {
+            if (this.estadoT2 === 'en_curso') {
+              this.switchActiveHtaLeaf('2.4.1.1', now);
+              this.markHtaLeavesCompleted(['2.4.1.1', '2.4.1.2'], now);
+            }
+            this.recordAction('dependientes_sincronizados', ids, `Etapas dependientes sincronizadas: ${ids}`, '2.4.1.1');
+          } else {
+            this.recordAction('dependientes_sincronizados', ids, `Etapas dependientes sincronizadas: ${ids}`, '1.3.1.1');
+          }
           break;
         }
 
         case 'hypothesis_created': {
-          const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
-          this.switchActiveSubtask(sub);
+          const stageId = p.stageId || p.forkedFromStageId || '-';
           const hypTitle = (p.hypothesis && p.hypothesis.title) || p.title || 'Nueva hipótesis';
-          this.recordAction(
-            p.replaced ? 'hipotesis_reemplazada' : 'hipotesis_creada',
-            p.stageId || p.forkedFromStageId || '-',
-            `Split Card en Etapa ${p.stageId || p.forkedFromStageId || '-'}: ${hypTitle}`,
-            sub
-          );
           if (this.activeTask === 'T2') {
-            this.milestones.t2AdjustmentMade = true;
+            if (this.estadoT2 === 'en_curso') {
+              // Solo abrir bifurcación NO cierra T2 ni cuenta como modificación aplicada en base aún
+              this.switchActiveHtaLeaf('2.3.2.1', now, { markPrevDone: this.activeHtaLeafCode === '2.2.3' });
+              this.markHtaLeafCompleted('2.3.2.1', now);
+              this.milestones.t2AdjustmentMade = true;
+            }
+            this.recordAction(
+              p.replaced ? 'hipotesis_reemplazada' : 'hipotesis_creada',
+              stageId,
+              `Split Card en Etapa ${stageId}: ${hypTitle}`,
+              '2.3.2.1'
+            );
+          } else {
+            this.recordAction(
+              p.replaced ? 'hipotesis_reemplazada' : 'hipotesis_creada',
+              stageId,
+              `Split Card en Etapa ${stageId}: ${hypTitle}`,
+              '1.3.1.2'
+            );
           }
           break;
         }
 
         case 'split_side_selected': {
-          const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
-          this.switchActiveSubtask(sub);
-          this.recordAction(
-            'hipotesis_seleccionada',
-            p.stageId || '-',
-            `Vista activa en mapa: ${p.side === 'hypothesis' ? 'Hipótesis' : 'Base'} (Etapa ${p.stageId || '-'})`,
-            sub
-          );
+          const stageId = p.stageId || '-';
+          if (this.activeTask === 'T2') {
+            if (this.estadoT2 === 'en_curso') {
+              this.switchActiveHtaLeaf('2.3.2.2', now);
+              this.markHtaLeafCompleted('2.3.2.2', now);
+            }
+            this.recordAction(
+              'hipotesis_seleccionada',
+              stageId,
+              `Vista activa en mapa: ${p.side === 'hypothesis' ? 'Hipótesis' : 'Base'} (Etapa ${stageId})`,
+              '2.3.2.2'
+            );
+          } else {
+            this.recordAction(
+              'hipotesis_seleccionada',
+              stageId,
+              `Vista activa en mapa: ${p.side === 'hypothesis' ? 'Hipótesis' : 'Base'} (Etapa ${stageId})`,
+              '1.3.3.2'
+            );
+          }
           break;
         }
 
         case 'hypothesis_adopted': {
-          const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
-          this.switchActiveSubtask(sub);
-          this.recordAction(
-            'hipotesis_adoptada',
-            p.stageId || '-',
-            `${p.adopted ? p.adopted.title : 'Hipótesis'} adoptada en Etapa ${p.stageId || '-'}`,
-            sub
-          );
+          const stageId = p.stageId || '-';
           if (this.activeTask === 'T2') {
-            this.milestones.t2Reverified = true;
+            if (this.estadoT2 === 'en_curso') {
+              // Adoptar hipótesis registra la etapa en modifiedStagesInT2, pero NO cierra T2 hasta re-verificarla
+              this.markStageModifiedInT2(stageId, now);
+              this.markHtaLeavesCompleted(['2.3.2.1', '2.3.2.2', '2.3.2.3', '2.4.1.1', '2.4.1.2', '2.4.1.3'], now);
+              this.switchActiveHtaLeaf('2.4.2.1', now);
+            }
+            this.recordAction(
+              'hipotesis_adoptada',
+              stageId,
+              `${p.adopted ? p.adopted.title : 'Hipótesis'} adoptada en Etapa ${stageId} (pendiente re-confirmar)`,
+              '2.3.2.3'
+            );
+          } else {
+            this.recordAction(
+              'hipotesis_adoptada',
+              stageId,
+              `${p.adopted ? p.adopted.title : 'Hipótesis'} adoptada en Etapa ${stageId}`,
+              '1.2.3.1'
+            );
           }
           break;
         }
 
         case 'hypothesis_discarded': {
-          const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
-          this.switchActiveSubtask(sub);
-          this.recordAction(
-            'hipotesis_descartada',
-            p.stageId || '-',
-            `${p.discarded ? p.discarded.title : 'Hipótesis'} descartada en Etapa ${p.stageId || '-'}`,
-            sub
-          );
+          const stageId = p.stageId || '-';
+          if (this.activeTask === 'T2') {
+            if (this.estadoT2 === 'en_curso') {
+              this.switchActiveHtaLeaf('2.4.2.2', now);
+              this.markHtaLeafCompleted('2.4.2.2', now);
+            }
+            this.recordAction(
+              'hipotesis_descartada',
+              stageId,
+              `${p.discarded ? p.discarded.title : 'Hipótesis'} descartada en Etapa ${stageId}`,
+              '2.4.2.2'
+            );
+          } else {
+            this.recordAction(
+              'hipotesis_descartada',
+              stageId,
+              `${p.discarded ? p.discarded.title : 'Hipótesis'} descartada en Etapa ${stageId}`,
+              '1.2.3.2'
+            );
+          }
           break;
         }
 
         case 'hypothesis_undo_adopted': {
-          const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
-          this.switchActiveSubtask(sub);
-          this.recordAction(
-            'hipotesis_deshecha',
-            p.stageId || '-',
-            `Adopción deshecha en Etapa ${p.stageId || '-'}`,
-            sub
-          );
+          const stageId = p.stageId || '-';
+          if (this.activeTask === 'T2') {
+            if (this.estadoT2 === 'en_curso') {
+              this.switchActiveHtaLeaf('2.4.2.2', now);
+              this.markHtaLeafCompleted('2.4.2.2', now);
+              const baseSt = window.AppState && window.AppState.stages ? window.AppState.stages[stageId] : null;
+              if (!baseSt || !baseSt.unverifiedChanges) {
+                this.modifiedStagesInT2.delete(String(stageId));
+              }
+            }
+            this.recordAction('hipotesis_deshecha', stageId, `Adopción deshecha en Etapa ${stageId}`, '2.4.2.2');
+          } else {
+            this.recordAction('hipotesis_deshecha', stageId, `Adopción deshecha en Etapa ${stageId}`, '1.2.3.2');
+          }
           break;
         }
 
         case 'stage_focused': {
-          const sub = this.activeTask === 'T2' ? '2.1' : '1.3';
-          this.switchActiveSubtask(sub);
-          this.recordAction('etapa_enfocada', p.stageId || '-', `Inspección de Etapa ${p.stageId}`, sub);
+          const stageId = p.stageId || '-';
+          if (this.activeTask === 'T2') {
+            if (this.estadoT2 === 'en_curso') {
+              if (this.activeHtaLeafCode && this.activeHtaLeafCode !== '2.4.2.1') {
+                this.markHtaLeafCompleted(this.activeHtaLeafCode, now);
+              }
+              this.markHtaLeafCompleted('2.1.1', now);
+              this.switchActiveHtaLeaf('2.1.2.1', now, { markPrevDone: true });
+            }
+            this.recordAction('etapa_enfocada', stageId, `Inspección de Etapa ${stageId}`, '2.1.1');
+          } else {
+            this.recordAction('etapa_enfocada', stageId, `Inspección de Etapa ${stageId}`, '1.3.3.2');
+          }
           break;
         }
 
         case 'stage_qa_added': {
-          const sub = this.activeTask === 'T2' ? '2.1' : '1.2';
-          this.switchActiveSubtask(sub);
-          this.recordAction('pregunta_etapa', p.stageId || '-', `Pregunta anidada en Etapa ${p.stageId}`, sub);
+          const stageId = p.stageId || '-';
+          const leaf = this.activeTask === 'T2' ? '2.1.3' : '1.2.2.4';
+          if (!this.isActiveTaskFrozen()) {
+            this.switchActiveHtaLeaf(leaf, now);
+            this.markHtaLeafCompleted(leaf, now);
+          }
+          this.recordAction('pregunta_etapa', stageId, `Pregunta anidada en Etapa ${stageId}`, leaf);
           break;
         }
 
         case 'general_qa_added': {
-          const sub = this.activeTask === 'T1' ? '1.1' : '2.1';
-          this.switchActiveSubtask(sub);
-          this.recordAction('pregunta_general', '-', 'Consulta general enviada al asistente', sub);
+          const leaf = this.activeTask === 'T1' ? '1.2.2.4' : '2.1.3';
+          if (!this.isActiveTaskFrozen()) {
+            this.switchActiveHtaLeaf(leaf, now);
+            this.markHtaLeafCompleted(leaf, now);
+          }
+          this.recordAction('pregunta_general', '-', 'Consulta general enviada al asistente', leaf);
           break;
         }
 
         case 'ephemeral_notice_changed': {
-          if (p && p.message && this.activeTask === 'T1') {
-            this.switchActiveSubtask('1.3');
-            this.recordAction('validacion_flujo_aviso', p.stageId || '-', String(p.message).slice(0, 96), '1.3');
+          if (p && p.message && this.activeTask === 'T1' && this.estadoT1 !== 'completada') {
+            this.markHtaLeafCompleted('1.3.2.2', now);
+            this.recordAction('validacion_flujo_aviso', p.stageId || '-', String(p.message).slice(0, 96), '1.3.2.2');
           }
           break;
         }
 
         case 'theme_changed':
-          this.recordAction('tema_cambiado', '-', `Tema cambiado a ${String(payload)}`, this.activeSubtask);
+          this.recordAction('tema_cambiado', '-', `Tema cambiado a ${String(payload)}`, this.activeHtaLeafCode || this.activeSubtask);
           break;
 
         default:
@@ -1926,19 +2715,141 @@
       }
     },
 
-    recordAction(accion, etapa, detalle, subtaskCode) {
+    recordAction(accion, etapa, detalle, htaCodeOrSubtask) {
       if (this.state !== 'RUNNING' && this.state !== 'FINISHING') return;
       if (this.t0 === null) return;
 
-      const subCode = (subtaskCode && HTA_SUBTASK_MAP[subtaskCode]) ? subtaskCode : this.activeSubtask;
+      const resolvedCode = (htaCodeOrSubtask && HTA_NODE_MAP[htaCodeOrSubtask])
+        ? htaCodeOrSubtask
+        : (HTA_SUBTASK_DEFAULT_LEAF[htaCodeOrSubtask] || this.activeHtaLeafCode || this.activeSubtask);
+      const subCode = getSubtaskFromHtaCode(resolvedCode) || this.activeSubtask;
+      const nodeMeta = HTA_NODE_MAP[resolvedCode];
+      const taskForAction = (nodeMeta && (nodeMeta.tarea_principal === 'T1' || nodeMeta.tarea_principal === 'T2'))
+        ? nodeMeta.tarea_principal
+        : this.activeTask;
       const tsSec = round2(Math.max(0, (performance.now() - this.t0) / 1000));
+
       this.actions.push({
         timestamp_seg: tsSec,
-        tarea: this.activeTask,
+        tarea: taskForAction,
+        codigo_hta: resolvedCode,
+        nombre_item_hta: getHtaNodeName(resolvedCode),
         subtarea_hta: getSubtaskLabel(subCode),
         accion: String(accion || 'evento'),
         etapa: String(etapa || '-'),
         detalle: String(detalle || '')
+      });
+    },
+
+    // =========================================================================
+    // CONSTRUCCIÓN JERÁRQUICA DEL REPORTE COMPLETO DEL ÁRBOL HTA (75 ÍTEMS)
+    // =========================================================================
+    buildHtaTreeReport(endMs, finalEstadoT1, finalEstadoT2, finalT1Ms, finalT2Ms) {
+      const resolved = Object.create(null);
+
+      // 1. Poblar todas las hojas con los tiempos y marcas reales recolectadas
+      HTA_TREE_NODES.forEach((node) => {
+        if (!node.isLeaf) return;
+        const st = this.htaNodeStats[node.codigo_hta] || {
+          startMs: null,
+          endMs: null,
+          durationMs: 0,
+          estado: 'pendiente'
+        };
+        resolved[node.codigo_hta] = {
+          startMs: st.startMs,
+          endMs: st.endMs,
+          durationMs: Math.max(0, Number(st.durationMs) || 0),
+          estado: st.estado === 'completada' ? 'completada' : 'pendiente'
+        };
+      });
+
+      // 2. Agregación recursiva bottom-up para cada nodo padre (L4 -> L3 -> L2 -> L1 -> L0)
+      const computeParent = (code) => {
+        if (resolved[code]) return resolved[code];
+        const children = HTA_CHILDREN_MAP[code] || [];
+        let minStart = null;
+        let maxEnd = null;
+        let sumDur = 0;
+        let anyDone = false;
+
+        children.forEach((childCode) => {
+          const c = computeParent(childCode);
+          if (c.startMs !== null) {
+            minStart = minStart === null ? c.startMs : Math.min(minStart, c.startMs);
+          }
+          if (c.endMs !== null) {
+            maxEnd = maxEnd === null ? c.endMs : Math.max(maxEnd, c.endMs);
+          }
+          sumDur += c.durationMs;
+          if (c.estado === 'completada') anyDone = true;
+        });
+
+        let estado = anyDone ? 'completada' : 'pendiente';
+        let durationMs = sumDur;
+
+        // Alinear exactamente las subtareas L2 con sus cronómetros oficiales
+        if (HTA_SUBTASK_MAP[code]) {
+          const officialSubMs = Math.max(0, Number(this.subtaskDurationsMs[code]) || 0);
+          if (Math.abs(officialSubMs - durationMs) > 0.5) {
+            durationMs = officialSubMs;
+          }
+          if (code === '2.4' && finalEstadoT2 !== 'completada') {
+            const approved = resolved['2.4.2.1'] && resolved['2.4.2.1'].estado === 'completada';
+            const reverted = resolved['2.4.2.2'] && resolved['2.4.2.2'].estado === 'completada';
+            estado = (approved || reverted) ? 'completada' : 'pendiente';
+          }
+        } else if (code === '1') {
+          minStart = this.t1StartTime !== null ? this.t1StartTime : minStart;
+          maxEnd = this.t1EndTime !== null ? this.t1EndTime : (this.t1StartTime !== null ? endMs : maxEnd);
+          durationMs = finalT1Ms;
+          estado = finalEstadoT1;
+        } else if (code === '2') {
+          minStart = this.t2StartTime !== null ? this.t2StartTime : minStart;
+          maxEnd = this.t2EndTime !== null ? this.t2EndTime : (this.t2StartTime !== null ? endMs : maxEnd);
+          durationMs = finalT2Ms;
+          estado = finalEstadoT2;
+        } else if (code === '0') {
+          minStart = this.t1StartTime !== null ? this.t1StartTime : minStart;
+          maxEnd = this.t2EndTime !== null ? this.t2EndTime : endMs;
+          durationMs = finalT1Ms + finalT2Ms;
+          estado = (finalEstadoT1 === 'completada' && finalEstadoT2 === 'completada')
+            ? 'completada'
+            : (finalEstadoT1 === 'completada' ? finalEstadoT2 : finalEstadoT1);
+        }
+
+        resolved[code] = {
+          startMs: minStart,
+          endMs: maxEnd,
+          durationMs: Math.max(0, durationMs),
+          estado
+        };
+        return resolved[code];
+      };
+
+      HTA_TREE_NODES.forEach((node) => computeParent(node.codigo_hta));
+
+      return HTA_TREE_NODES.map((node) => {
+        const r = resolved[node.codigo_hta] || { startMs: null, endMs: null, durationMs: 0, estado: 'pendiente' };
+        const startSec = (r.startMs !== null && this.t0 !== null)
+          ? Math.max(0, (r.startMs - this.t0) / 1000).toFixed(2)
+          : '';
+        const endSec = (r.endMs !== null && this.t0 !== null)
+          ? Math.max(0, (r.endMs - this.t0) / 1000).toFixed(2)
+          : '';
+        const durSec = (Math.max(0, r.durationMs) / 1000).toFixed(2);
+        return {
+          participante: this.participantId,
+          codigo_hta: node.codigo_hta,
+          nivel: node.nivel,
+          tarea_principal: node.tarea_principal,
+          nombre_item: node.nombre_item,
+          tipo_ejecucion: node.tipo_ejecucion,
+          timestamp_inicio_seg: startSec,
+          timestamp_fin_seg: endSec,
+          tiempo_seg: durSec,
+          estado: r.estado
+        };
       });
     },
 
@@ -2434,17 +3345,52 @@
       // 1. Detener inmediatamente cronómetros, WebGazer y listeners
       const endMs = performance.now();
       this.sessionEndMs = endMs;
-      if (this.activeTaskStartMs !== null && this.taskDurationsMs[this.activeTask] !== undefined) {
-        this.taskDurationsMs[this.activeTask] += Math.max(0, endMs - this.activeTaskStartMs);
-        this.activeTaskStartMs = null;
+
+      if (!this.isActiveTaskFrozen()) {
+        this.flushActiveHtaTimers(endMs);
       }
-      if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
-        this.subtaskDurationsMs[this.activeSubtask] += Math.max(0, endMs - this.activeSubtaskStartMs);
-        this.activeSubtaskStartMs = null;
+      this.activeTaskStartMs = null;
+      this.activeSubtaskStartMs = null;
+      this.activeHtaLeafStartMs = null;
+
+      // Resolver estados y tiempos definitivos (respetando tiempos congelados al completar T1 y T2)
+      let finalEstadoT1 = this.estadoT1;
+      let finalT1Ms = this.taskDurationsMs.T1;
+      if (finalEstadoT1 === 'completada' && this.t1StartTime !== null && this.t1EndTime !== null) {
+        finalT1Ms = Math.max(0, this.t1EndTime - this.t1StartTime);
+      } else if (this.t1StartTime !== null) {
+        finalEstadoT1 = 'incompleta';
+        finalT1Ms = Math.max(finalT1Ms, endMs - this.t1StartTime);
+      } else {
+        finalEstadoT1 = 'pendiente';
+        finalT1Ms = 0;
       }
 
+      let finalEstadoT2 = this.estadoT2;
+      let finalT2Ms = this.taskDurationsMs.T2;
+      if (finalEstadoT2 === 'completada' && this.t2StartTime !== null && this.t2EndTime !== null) {
+        finalT2Ms = Math.max(0, this.t2EndTime - this.t2StartTime);
+      } else if (this.t2StartTime !== null) {
+        // Caso borde: exportado antes de re-confirmar una fase modificada en T2
+        finalEstadoT2 = 'incompleta_sin_reconfirmar';
+        finalT2Ms = Math.max(finalT2Ms, endMs - this.t2StartTime);
+      } else {
+        finalEstadoT2 = 'incompleta_sin_reconfirmar';
+        finalT2Ms = 0;
+      }
+
+      this.estadoT1 = finalEstadoT1;
+      this.estadoT2 = finalEstadoT2;
+      this.taskDurationsMs.T1 = finalT1Ms;
+      this.taskDurationsMs.T2 = finalT2Ms;
+
       this.commitPendingFixation(endMs);
-      this.recordAction('sesion_finalizada', '-', `Motivo: ${reason || 'manual'}`, this.activeSubtask);
+      this.recordAction(
+        'sesion_finalizada',
+        '-',
+        `Motivo: ${reason || 'manual'} · T1=${finalEstadoT1} · T2=${finalEstadoT2}`,
+        this.activeHtaLeafCode || this.activeSubtask
+      );
 
       // Consolidar y comprimir los recorridos de T1 y T2 a máximo 16 puntos clave numerados 1..N
       this.scanpathByTask.T1 = compressScanpathPoints(this.scanpathByTask.T1, SCANPATH_MAX_POINTS);
@@ -2493,14 +3439,14 @@
       const scanT1PngBase64 = this.buildScanpathPngBase64(baseCanvas, vw, vh, 'T1');
       const scanT2PngBase64 = this.buildScanpathPngBase64(baseCanvas, vw, vh, 'T2');
 
-      // 3. Construir CSVs y JSONs exactamente alineados al HTA oficial (2 tareas + 8 subtareas)
+      // 3. Construir CSVs (UTF-8 con BOM para Excel) y JSONs alineados al 100% con docs/HTA_DATAFORGE_arbol.html
       const exportDate = new Date();
       const timestampSlug = formatLocalTimestampFile(exportDate);
       const fechaHoraStr = formatLocalIsoDisplay(exportDate);
       const zipFilename = `evaluacion_dataforge_${timestampSlug}.zip`;
 
-      const t1Seg = round2(this.taskDurationsMs.T1 / 1000);
-      const t2Seg = round2(this.taskDurationsMs.T2 / 1000);
+      const t1Seg = round2(finalT1Ms / 1000);
+      const t2Seg = round2(finalT2Ms / 1000);
       const totalSeg = round2(t1Seg + t2Seg);
 
       const subSegs = {};
@@ -2508,34 +3454,72 @@
         subSegs[st.code] = round2((this.subtaskDurationsMs[st.code] || 0) / 1000);
       });
 
-      const timesCsvHeaders = [
+      // CSV 03: Resumen por participante (1 fila)
+      const resumenHeaders = [
         'participante',
         'fecha_hora',
+        'modo_rastreo',
+        'estado_T1',
         'tiempo_T1_seg',
+        'estado_T2',
         'tiempo_T2_seg',
         'tiempo_total_seg',
-        'modo_rastreo',
-        ...HTA_SUBTASKS.map((st) => `subtarea_${st.code.replace('.', '_')}_seg`)
+        ...HTA_SUBTASKS.map((st) => st.csvCol)
       ];
-      const timesCsvValues = [
+      const resumenValues = [
         csvEscape(this.participantId),
         csvEscape(fechaHoraStr),
+        csvEscape(this.trackingMode),
+        csvEscape(finalEstadoT1),
         t1Seg.toFixed(2),
+        csvEscape(finalEstadoT2),
         t2Seg.toFixed(2),
         totalSeg.toFixed(2),
-        csvEscape(this.trackingMode),
         ...HTA_SUBTASKS.map((st) => subSegs[st.code].toFixed(2))
       ];
-      const timesCsv = '\uFEFF' + [timesCsvHeaders.join(','), timesCsvValues.join(',')].join('\r\n') + '\r\n';
+      const resumenCsv = '\uFEFF' + [resumenHeaders.join(','), resumenValues.join(',')].join('\r\n') + '\r\n';
 
+      // CSV 03b: Todos los ítems del árbol jerárquico docs/HTA_DATAFORGE_arbol.html (75 filas en orden jerárquico)
+      const htaTreeRows = this.buildHtaTreeReport(endMs, finalEstadoT1, finalEstadoT2, finalT1Ms, finalT2Ms);
+      const htaTreeHeaders = [
+        'participante',
+        'codigo_hta',
+        'nivel',
+        'tarea_principal',
+        'nombre_item',
+        'tipo_ejecucion',
+        'timestamp_inicio_seg',
+        'timestamp_fin_seg',
+        'tiempo_seg',
+        'estado'
+      ];
+      const htaTreeCsvLines = [htaTreeHeaders.join(',')];
+      htaTreeRows.forEach((row) => {
+        htaTreeCsvLines.push([
+          csvEscape(row.participante),
+          csvEscape(row.codigo_hta),
+          String(row.nivel),
+          csvEscape(row.tarea_principal),
+          csvEscape(row.nombre_item),
+          csvEscape(row.tipo_ejecucion),
+          csvEscape(row.timestamp_inicio_seg),
+          csvEscape(row.timestamp_fin_seg),
+          csvEscape(row.tiempo_seg),
+          csvEscape(row.estado)
+        ].join(','));
+      });
+      const htaTreeCsv = '\uFEFF' + htaTreeCsvLines.join('\r\n') + '\r\n';
+
+      // CSV 04: Cronología completa de acciones
       const actionsCsvRows = [
-        ['timestamp_seg', 'tarea', 'subtarea_hta', 'accion', 'etapa', 'detalle'].join(',')
+        ['timestamp_seg', 'tarea', 'codigo_hta', 'nombre_item_hta', 'accion', 'etapa', 'detalle'].join(',')
       ];
       this.actions.forEach((a) => {
         actionsCsvRows.push([
           Number(a.timestamp_seg).toFixed(2),
           csvEscape(a.tarea),
-          csvEscape(a.subtarea_hta || ''),
+          csvEscape(a.codigo_hta || ''),
+          csvEscape(a.nombre_item_hta || ''),
           csvEscape(a.accion),
           csvEscape(a.etapa),
           csvEscape(a.detalle)
@@ -2547,12 +3531,17 @@
         participante: this.participantId,
         fecha_hora: fechaHoraStr,
         modo_rastreo: this.trackingMode,
+        estado_T1: finalEstadoT1,
+        estado_T2: finalEstadoT2,
+        etapas_modificadas_T2: Array.from(this.modifiedStagesInT2),
+        etapa_cierre_T2: this.t2CompletedStageId,
         tareas_hta: {
           T1: TASK_META.T1.label,
           T2: TASK_META.T2.label
         },
         tiempos_tareas_seg: { T1: t1Seg, T2: t2Seg, total: totalSeg },
         tiempos_subtareas_hta_seg: subSegs,
+        arbol_hta_completo: htaTreeRows,
         total_acciones: this.actions.length,
         acciones: this.actions
       }, null, 2);
@@ -2587,7 +3576,8 @@
       zip.file('01b_mapa_calor_T2.png', heatT2PngBase64, { base64: true });
       zip.file('02a_recorrido_puntos_T1.png', scanT1PngBase64, { base64: true });
       zip.file('02b_recorrido_puntos_T2.png', scanT2PngBase64, { base64: true });
-      zip.file('03_tiempos_tareas_y_subtareas.csv', timesCsv);
+      zip.file('03_tiempos_resumen_tareas.csv', resumenCsv);
+      zip.file('03b_tiempos_arbol_hta_completo.csv', htaTreeCsv);
       zip.file('04_evolucion_temporal_acciones.csv', actionsCsv);
       zip.file('04_evolucion_temporal_acciones.json', actionsJson);
       zip.file('05_puntos_fijacion_por_tarea.json', scanpathJson);
@@ -2609,8 +3599,11 @@
         filename: zipFilename,
         fechaHora: fechaHoraStr,
         bytes: zipBlob.size,
+        estadoT1: finalEstadoT1,
+        estadoT2: finalEstadoT2,
         tiempos: { T1: t1Seg, T2: t2Seg, total: totalSeg },
         subtareas: subSegs,
+        htaTreeCount: htaTreeRows.length,
         actionsCount: this.actions.length,
         scanpathCounts: {
           T1: this.scanpathByTask.T1.length,
@@ -2723,17 +3716,17 @@
         <div class="p-3.5 space-y-3">
           <!-- Tiempos por las 2 tareas oficiales HTA -->
           <div class="grid grid-cols-3 gap-1.5 text-center font-mono text-xs">
-            <div class="p-2 rounded-lg surface-2 border theme-border" title="${escHtml(TASK_META.T1.label)}">
-              <span class="block text-xs theme-text-secondary">T1 · Arq.</span>
-              <strong class="theme-text-primary">${t.T1.toFixed(1)}s</strong>
+            <div class="p-2 rounded-lg surface-2 border theme-border" title="${escHtml(TASK_META.T1.label)} (${escHtml(this.estadoT1)})">
+              <span class="block text-xs theme-text-secondary">T1 ${this.estadoT1 === 'completada' ? '✓' : '…'}</span>
+              <strong class="theme-text-primary">${t.T1.toFixed(2)}s</strong>
             </div>
-            <div class="p-2 rounded-lg surface-2 border theme-border" title="${escHtml(TASK_META.T2.label)}">
-              <span class="block text-xs theme-text-secondary">T2 · Refin.</span>
-              <strong class="theme-text-primary">${t.T2.toFixed(1)}s</strong>
+            <div class="p-2 rounded-lg surface-2 border theme-border" title="${escHtml(TASK_META.T2.label)} (${escHtml(this.estadoT2)})">
+              <span class="block text-xs theme-text-secondary">T2 ${this.estadoT2 === 'completada' ? '✓' : '!'}</span>
+              <strong class="theme-text-primary">${t.T2.toFixed(2)}s</strong>
             </div>
             <div class="p-2 rounded-lg badge-brand">
               <span class="block text-xs">Total</span>
-              <strong>${t.total.toFixed(1)}s</strong>
+              <strong>${t.total.toFixed(2)}s</strong>
             </div>
           </div>
 
@@ -2872,6 +3865,16 @@
         elapsedSec: round2(elapsedMs / 1000),
         activeTask: this.activeTask,
         activeSubtask: this.activeSubtask,
+        activeHtaLeafCode: this.activeHtaLeafCode,
+        estadoT1: this.estadoT1,
+        estadoT2: this.estadoT2,
+        t1StartTime: this.t1StartTime,
+        t1EndTime: this.t1EndTime,
+        t2StartTime: this.t2StartTime,
+        t2EndTime: this.t2EndTime,
+        modifiedStagesInT2: Array.from(this.modifiedStagesInT2),
+        t2CompletedStageId: this.t2CompletedStageId,
+        htaTreeNodesCount: HTA_TREE_NODES.length,
         taskTimesSec: {
           T1: round2(tMs.T1 / 1000),
           T2: round2(tMs.T2 / 1000)
