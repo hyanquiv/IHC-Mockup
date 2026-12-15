@@ -573,6 +573,9 @@
 
       try {
         document.body.classList.add('ux-webgazer-hidden');
+        if (window.webgazer.params) {
+          window.webgazer.params.faceMeshSolutionPath = './mediapipe/face_mesh';
+        }
         if (typeof window.webgazer.saveDataAcrossSessions === 'function') {
           window.webgazer.saveDataAcrossSessions(false);
         }

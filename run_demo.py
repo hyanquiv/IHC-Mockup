@@ -9,6 +9,7 @@ DATAFORGE — Servidor local del prototipo interactivo + Evaluación Empírica U
 import datetime
 import http.server
 import json
+import mimetypes
 import os
 import re
 import socketserver
@@ -23,6 +24,11 @@ FILENAME_PATTERN = re.compile(
     r"^evaluacion_dataforge_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.zip$"
 )
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
+
+# Registrar explícitamente tipos MIME para MediaPipe / WebAssembly
+mimetypes.add_type("application/wasm", ".wasm")
+mimetypes.add_type("application/octet-stream", ".data")
+mimetypes.add_type("application/octet-stream", ".binarypb")
 
 
 def ensure_eval_dir() -> str:
@@ -53,6 +59,9 @@ class DataforgeHandler(http.server.SimpleHTTPRequestHandler):
         ".svg": "image/svg+xml",
         ".png": "image/png",
         ".zip": "application/zip",
+        ".wasm": "application/wasm",
+        ".data": "application/octet-stream",
+        ".binarypb": "application/octet-stream",
     }
 
     def __init__(self, *args, **kwargs):
