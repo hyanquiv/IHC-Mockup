@@ -1,0 +1,365 @@
+{
+  "participante": "Henry_Control",
+  "fecha_hora": "2026-12-15 14:58:56",
+  "modo_rastreo": "webcam",
+  "viewport": {
+    "width": 1358,
+    "height": 654
+  },
+  "parametros_fijacion": {
+    "radio_max_px": 110,
+    "duracion_min_ms": 650,
+    "max_puntos_por_tarea": 16,
+    "repulsion_min_px": 38
+  },
+  "totales": {
+    "T1": 16,
+    "T2": 15,
+    "total": 31
+  },
+  "T1": [
+    {
+      "orden": 1,
+      "x": 750,
+      "y": 296,
+      "timestamp_seg": 0.3,
+      "duracion_ms": 6239,
+      "tarea": "T1",
+      "subtarea_hta": "1.1 Descomponer el problema inicial",
+      "zona_ui": "Imagen Consigna",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 2,
+      "x": 1066,
+      "y": 614,
+      "timestamp_seg": 8.48,
+      "duracion_ms": 4684,
+      "tarea": "T1",
+      "subtarea_hta": "1.1 Descomponer el problema inicial",
+      "zona_ui": "Compositor Chat",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 3,
+      "x": 826,
+      "y": 481,
+      "timestamp_seg": 12.27,
+      "duracion_ms": 2253,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 01 - Cabecera",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 4,
+      "x": 559,
+      "y": 125,
+      "timestamp_seg": 14.52,
+      "duracion_ms": 22080,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 01 - Asunciones",
+      "tipo": "clic"
+    },
+    {
+      "orden": 5,
+      "x": 675,
+      "y": 342,
+      "timestamp_seg": 30.69,
+      "duracion_ms": 2408,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 01 - Código",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 6,
+      "x": 1030,
+      "y": 618,
+      "timestamp_seg": 36.13,
+      "duracion_ms": 2444,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Compositor Chat",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 7,
+      "x": 633,
+      "y": 231,
+      "timestamp_seg": 39.82,
+      "duracion_ms": 2306,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 02 - Cabecera",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 8,
+      "x": 557,
+      "y": 408,
+      "timestamp_seg": 43.83,
+      "duracion_ms": 3510,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 02 - Carga",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 9,
+      "x": 338,
+      "y": 337,
+      "timestamp_seg": 46.87,
+      "duracion_ms": 19476,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 02 - Asunciones",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 10,
+      "x": 602,
+      "y": 424,
+      "timestamp_seg": 64.91,
+      "duracion_ms": 3379,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 02 - Verificar",
+      "tipo": "clic"
+    },
+    {
+      "orden": 11,
+      "x": 630,
+      "y": 369,
+      "timestamp_seg": 70.99,
+      "duracion_ms": 9004,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 04 - Código",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 12,
+      "x": 1036,
+      "y": 626,
+      "timestamp_seg": 88.34,
+      "duracion_ms": 2592,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Compositor Chat",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 13,
+      "x": 597,
+      "y": 331,
+      "timestamp_seg": 101,
+      "duracion_ms": 10066,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 03 - Asunciones",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 14,
+      "x": 830,
+      "y": 356,
+      "timestamp_seg": 123.17,
+      "duracion_ms": 13505,
+      "tarea": "T1",
+      "subtarea_hta": "1.4 Consolidar el diseño arquitectónico final",
+      "zona_ui": "Etapa 05 - Asunciones",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 15,
+      "x": 458,
+      "y": 278,
+      "timestamp_seg": 131.77,
+      "duracion_ms": 2562,
+      "tarea": "T1",
+      "subtarea_hta": "1.2 Definir un componente de la arquitectura",
+      "zona_ui": "Etapa 05 - Código",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 16,
+      "x": 703,
+      "y": 437,
+      "timestamp_seg": 135.14,
+      "duracion_ms": 320,
+      "tarea": "T1",
+      "subtarea_hta": "1.4 Consolidar el diseño arquitectónico final",
+      "zona_ui": "Etapa 05 - Verificar",
+      "tipo": "clic"
+    }
+  ],
+  "T2": [
+    {
+      "orden": 1,
+      "x": 681,
+      "y": 375,
+      "timestamp_seg": 135.22,
+      "duracion_ms": 2409,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Etapa 05 - Código",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 2,
+      "x": 519,
+      "y": 570,
+      "timestamp_seg": 140.75,
+      "duracion_ms": 459,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Compositor Chat",
+      "tipo": "clic"
+    },
+    {
+      "orden": 3,
+      "x": 490,
+      "y": 463,
+      "timestamp_seg": 141.55,
+      "duracion_ms": 932,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Etapa 04 - Cabecera",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 4,
+      "x": 500,
+      "y": 260,
+      "timestamp_seg": 142.48,
+      "duracion_ms": 733,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Etapa 02 - Cabecera",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 5,
+      "x": 621,
+      "y": 563,
+      "timestamp_seg": 143.66,
+      "duracion_ms": 446,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Compositor Chat",
+      "tipo": "clic"
+    },
+    {
+      "orden": 6,
+      "x": 564,
+      "y": 463,
+      "timestamp_seg": 144.74,
+      "duracion_ms": 865,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Etapa 02 - Cabecera",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 7,
+      "x": 534,
+      "y": 581,
+      "timestamp_seg": 145.61,
+      "duracion_ms": 320,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Compositor Chat",
+      "tipo": "clic"
+    },
+    {
+      "orden": 8,
+      "x": 553,
+      "y": 350,
+      "timestamp_seg": 147.59,
+      "duracion_ms": 1317,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Etapa 02 - Cabecera",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 9,
+      "x": 593,
+      "y": 184,
+      "timestamp_seg": 148.91,
+      "duracion_ms": 790,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Etapa 02 - Código",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 10,
+      "x": 549,
+      "y": 257,
+      "timestamp_seg": 150.58,
+      "duracion_ms": 1983,
+      "tarea": "T2",
+      "subtarea_hta": "2.1 Aislar el componente bajo revisión",
+      "zona_ui": "Etapa 02 - Asunciones",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 11,
+      "x": 714,
+      "y": 512,
+      "timestamp_seg": 152.89,
+      "duracion_ms": 3054,
+      "tarea": "T2",
+      "subtarea_hta": "2.3 Ajustar la configuración del componente en forma directa",
+      "zona_ui": "Compositor Chat",
+      "tipo": "fijacion+clic"
+    },
+    {
+      "orden": 12,
+      "x": 641,
+      "y": 370,
+      "timestamp_seg": 157.46,
+      "duracion_ms": 810,
+      "tarea": "T2",
+      "subtarea_hta": "2.3 Ajustar la configuración del componente en forma directa",
+      "zona_ui": "Etapa 02 - Cabecera",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 13,
+      "x": 764,
+      "y": 375,
+      "timestamp_seg": 161.12,
+      "duracion_ms": 320,
+      "tarea": "T2",
+      "subtarea_hta": "2.4 Confirmar la integración del ajuste en el diseño",
+      "zona_ui": "Etapa 02 - Verificar",
+      "tipo": "clic"
+    },
+    {
+      "orden": 14,
+      "x": 1036,
+      "y": 177,
+      "timestamp_seg": 163.88,
+      "duracion_ms": 1683,
+      "tarea": "T2",
+      "subtarea_hta": "2.4 Confirmar la integración del ajuste en el diseño",
+      "zona_ui": "Artefacto Mapa",
+      "tipo": "fijacion_mirada"
+    },
+    {
+      "orden": 15,
+      "x": 1263,
+      "y": 246,
+      "timestamp_seg": 167.32,
+      "duracion_ms": 3099,
+      "tarea": "T2",
+      "subtarea_hta": "2.4 Confirmar la integración del ajuste en el diseño",
+      "zona_ui": "Interfaz General",
+      "tipo": "fijacion_mirada"
+    }
+  ]
+}
