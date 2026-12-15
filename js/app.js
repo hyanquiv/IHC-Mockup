@@ -190,9 +190,6 @@ function syncArtifactEdgeUI() {
   if (window.ArtifactRenderer && typeof ArtifactRenderer.syncPinIndicator === 'function') {
     ArtifactRenderer.syncPinIndicator();
   }
-  if (window.StepwiseWorkbench && typeof StepwiseWorkbench.renderWorkspaceBranchBar === 'function') {
-    StepwiseWorkbench.renderWorkspaceBranchBar();
-  }
 }
 
 window.toggleArtifactPanel = function() {
@@ -596,10 +593,10 @@ function bindDeliverableControls() {
 window.openDeliverableModal = function() {
   const verified = AppState.getVerifiedCount();
   const total = AppState.getTotalStages();
-  const activeBranch = AppState.getActiveBranch();
+  const configLabel = AppState.getActiveConfigSummaryLabel ? AppState.getActiveConfigSummaryLabel() : 'Configuración Base';
 
   const subtitle = document.getElementById('deliverable-branch-subtitle');
-  if (subtitle) subtitle.innerText = `${activeBranch ? activeBranch.shortName : 'Rama A (Base)'} · ${verified}/${total} etapas verificadas`;
+  if (subtitle) subtitle.innerText = `${configLabel} · ${verified}/${total} etapas verificadas`;
 
   const warn = document.getElementById('deliverable-warning-banner');
   const warnTxt = document.getElementById('deliverable-warning-text');
@@ -692,11 +689,11 @@ window.openHtaGuideModal = function() {
     },
     {
       accent: '#10b981',
-      title: 'Tarea 3: Exploración no destructiva con Multiramas (Plan 3.1 – Plan 3.4)',
-      plan: 'Plan 3: Bifurcar en 1 clic (≤ 5 ramas) → Comparar deltas en Artefacto → Adoptar principal o Eliminar con Deshacer (5 s).',
+      title: 'Exploración no destructiva · Split Card local (1 hipótesis)',
+      plan: 'Plan 2.3–2.4: Bifurcar etapa en 1 clic → Vista lado a lado (Base vs. 1 Hipótesis) con salud de carga en vivo → Adoptar hipótesis (Deshacer 5 s) o Descartar.',
       items: [
-        { code: 'Plan 3.1–3.2', label: 'Bifurcar etapa en 1 clic desde popover y comparar deltas en vivo', mode: 'Acción directa', modeCls: 'badge-success', zone: 'Popover 1-Clic + Artefacto' },
-        { code: 'Plan 3.3–3.4', label: 'Adoptar como principal o Eliminar rama con Deshacer efímero (5 s)', mode: 'Acción directa', modeCls: 'badge-success', zone: 'Tira Hipótesis + Aviso 5 s' }
+        { code: 'Plan 2.3', label: 'Abrir o reemplazar 1 hipótesis local lado a lado con diff automático', mode: 'Organización visual Gestalt', modeCls: 'badge-brand', zone: 'Split Card local + Artefacto' },
+        { code: 'Plan 2.4', label: 'Adoptar hipótesis con Deshacer efímero (5 s) o Descartar en 1 clic', mode: 'Acción directa', modeCls: 'badge-success', zone: 'Columna Hipótesis + Aviso 5 s' }
       ]
     }
   ];
@@ -866,7 +863,7 @@ function bindKeyboardShortcuts() {
   }
 
   window.addEventListener('keydown', (e) => {
-    const modalIds = ['modal-confirm-action', 'modal-consigna-image', 'modal-deliverable', 'modal-compare-branches', 'modal-artifact-zoom', 'modal-hta-guide'];
+    const modalIds = ['modal-confirm-action', 'modal-consigna-image', 'modal-deliverable', 'modal-artifact-zoom', 'modal-hta-guide'];
     const activeModal = modalIds.map(id => document.getElementById(id)).find(m => m && !m.classList.contains('hidden')) || null;
 
     if (e.key === 'Tab' && activeModal) {

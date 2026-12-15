@@ -1,7 +1,7 @@
 /**
  * DATAFORGE — Conversational AI Stepwise Store + Dynamic Visual Artifact Sync
  * Arquitectura Lambda de 5 etapas (01 → 02 → [03 ∥ 04] → 05), hilo conversacional
- * cronológico, refinamiento contextual desde el chat, propagación downstream y multiramas (≤ 5).
+ * cronológico, refinamiento contextual desde el chat, propagación downstream y Split Card local (1 hipótesis).
  */
 
 window.isDesignerMode = function() {
@@ -72,12 +72,9 @@ const AppState = {
   globalLoadRate: 5000,
   lastActionHtaPlan: 'Plan 1.1 · Descomponer problema inicial',
 
-  // Multiramas (máximo 5 ramas activas)
-  MAX_ACTIVE_BRANCHES: 5,
-  branches: [],
-  activeBranchId: 'branch-a',
-  _branchSeq: 1,
-  lastRemovedBranchSnapshot: null,
+  // Split Card local (máximo 1 hipótesis activa a la vez) + deshacer adopción (5 s)
+  localHypothesis: null,
+  lastAdoptedUndoSnapshot: null,
   _savedGuidedSnapshot: null,
 
   listeners: [],
@@ -214,7 +211,9 @@ const AppState = {
     const st = this.stages[stageId];
     if (!st || !st.unlocked) return;
     st.showAdvancedAssumptions = !st.showAdvancedAssumptions;
-    this.syncActiveBranchState();
+    if (this.localHypothesis && this.localHypothesis.stageId === stageId) {
+      this.localHypothesis.showAdvancedAssumptions = st.showAdvancedAssumptions;
+    }
     this.notify('stage_ui_toggled', { stageId });
   },
 
@@ -236,40 +235,22 @@ const AppState = {
     this.chatTurns = [];
     this.generalQuestions = [];
     this.lastActionHtaPlan = 'Plan 1.1 · Extraer requisitos e iniciar Etapa 01';
-    this.lastRemovedBranchSnapshot = null;
-    this._branchSeq = 1;
+    this.localHypothesis = null;
+    this.lastAdoptedUndoSnapshot = null;
 
     this.stages = {};
     CodeTemplates.STAGE_ORDER.forEach(id => {
       this.stages[id] = this.createFreshStageState(id);
     });
 
-    this.branches = [
-      {
-        id: 'branch-a',
-        name: 'Rama A · Base',
-        shortName: 'Rama A · Base',
-        parentBranchId: null,
-        forkedFromStageId: null,
-        forkSummary: 'Arquitectura Lambda base (Kafka + HDFS + Tiempo Real + Batch)',
-        status: 'active',
-        stages: this.stages,
-        unlockOrder: this.unlockOrder,
-        chatTurns: this.chatTurns,
-        generalQuestions: this.generalQuestions,
-        activeStageId: this.activeStageId,
-        globalLoadRate: this.globalLoadRate
-      }
-    ];
-    this.activeBranchId = 'branch-a';
-
     this.notify('scenario_changed', found);
   },
 
-  getUpstreamContext() {
-    const s01 = this.stages['01'];
-    const s02 = this.stages['02'];
-    const s03 = this.stages['03'];
+  getUpstreamContext(stagesMap = null) {
+    const src = stagesMap || this.stages;
+    const s01 = src['01'];
+    const s02 = src['02'];
+    const s03 = src['03'];
     return {
       ingestFormat: s01 ? s01.params.format : 'json',
       ingestCompression: s01 ? s01.params.compression : 'none',
@@ -279,6 +260,45 @@ const AppState = {
       hdfsCompression: s03 ? s03.params.compression : 'snappy',
       hdfsReplication: s03 ? s03.params.hdfsReplication : '3'
     };
+  },
+
+  isHypothesisActiveForStage(stageId) {
+    return Boolean(this.localHypothesis && this.localHypothesis.stageId === stageId);
+  },
+
+  isShowingHypothesisInArtifact() {
+    return Boolean(this.localHypothesis && this.localHypothesis.selectedSide === 'hypothesis');
+  },
+
+  getEffectiveStage(stageId) {
+    const base = this.stages[stageId];
+    if (!base) return null;
+    if (this.localHypothesis && this.localHypothesis.stageId === stageId && this.localHypothesis.selectedSide === 'hypothesis') {
+      return {
+        ...base,
+        params: { ...this.localHypothesis.params },
+        customAssumptions: [...(this.localHypothesis.customAssumptions || [])],
+        manualCode: this.localHypothesis.manualCode,
+        executionResult: this.localHypothesis.executionResult
+      };
+    }
+    return base;
+  },
+
+  getEffectiveUpstreamContext() {
+    const effMap = {
+      '01': this.getEffectiveStage('01'),
+      '02': this.getEffectiveStage('02'),
+      '03': this.getEffectiveStage('03')
+    };
+    return this.getUpstreamContext(effMap);
+  },
+
+  getActiveConfigSummaryLabel() {
+    if (this.localHypothesis && this.localHypothesis.selectedSide === 'hypothesis') {
+      return `Etapa ${this.localHypothesis.stageId} · Hipótesis activa`;
+    }
+    return 'Configuración Base';
   },
 
   getVerifiedCount() {
@@ -330,8 +350,9 @@ const AppState = {
   getActiveHtaPlanLabel() {
     const verified = this.getVerifiedCount();
     const unlocked = this.getUnlockedCount();
-    if (this.branches.length > 1 && this.activeBranchId !== 'branch-a') {
-      return 'Plan 3.2 · Comparando hipótesis en multiramas';
+    if (this.localHypothesis) {
+      const sideTxt = this.localHypothesis.selectedSide === 'hypothesis' ? 'Hipótesis' : 'Base';
+      return `Plan 2.3 · Split Card en Etapa ${this.localHypothesis.stageId} (vista: ${sideTxt})`;
     }
     if (this.refiningStageId) {
       return `Plan 2.3.2 · Refinando intención de Etapa ${this.refiningStageId}`;
@@ -708,10 +729,11 @@ const AppState = {
 
     this.dismissEphemeralNotice();
 
-    // Auto-contraer fases ya verificadas (y sin cambios pendientes) para dar protagonismo visual a la fase activa
+    // Auto-contraer fases ya verificadas (y sin cambios pendientes ni Split Card activo) para dar protagonismo visual a la fase activa
     CodeTemplates.STAGE_ORDER.forEach(id => {
       const prev = this.stages[id];
-      if (prev && id !== targetId && prev.unlocked && prev.verified && !prev.staleUpstream && !prev.unverifiedChanges) {
+      const hasSplit = this.isHypothesisActiveForStage(id);
+      if (prev && id !== targetId && !hasSplit && prev.unlocked && prev.verified && !prev.staleUpstream && !prev.unverifiedChanges) {
         prev.collapsed = true;
       }
     });
@@ -733,6 +755,7 @@ const AppState = {
     st.intentPrompt = cleanPrompt;
     st.originalIntentPrompt = cleanPrompt;
     st.loadRate = this.globalLoadRate;
+    st.executionResult = PipelineSimulator.evaluateStage(targetId, st.params, this.globalLoadRate, st.customAssumptions, this.getUpstreamContext());
 
     if (!this.unlockOrder.includes(targetId)) {
       this.unlockOrder.push(targetId);
@@ -970,7 +993,7 @@ const AppState = {
     st.lastAffectedLines = generated.affectedLines;
     st.lastFlashToken = this.flashSeq;
 
-    if (st.executionResult || st.verified) {
+    if (st.executionResult || st.verified || st.unlocked) {
       st.executionResult = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
       if (st.executionResult && st.executionResult.status === 'healthy') {
         st.staleUpstream = null;
@@ -1005,7 +1028,7 @@ const AppState = {
     };
   },
 
-  applyStageAssumptionPatch(stageId, patch, toastMessage = null) {
+  applyStageAssumptionPatch(stageId, patch, toastMessage = null, options = {}) {
     const st = this.stages[stageId];
     if (!st || !st.unlocked || !patch) return null;
 
@@ -1033,6 +1056,9 @@ const AppState = {
     const expandedAdvanced = this.hasAdvancedKey(stageId, changedKeys);
     if (expandedAdvanced) {
       st.showAdvancedAssumptions = true;
+      if (this.localHypothesis && this.localHypothesis.stageId === stageId) {
+        this.localHypothesis.showAdvancedAssumptions = true;
+      }
     }
 
     const upstream = this.getUpstreamContext();
@@ -1053,6 +1079,8 @@ const AppState = {
 
     this.notify('assumption_updated', {
       stageId,
+      side: 'base',
+      isOptimalFix: Boolean(options && options.isOptimalFix),
       changedKeys,
       affectedLines: generated.affectedLines,
       flashToken: st.lastFlashToken,
@@ -1343,6 +1371,19 @@ const AppState = {
       }
     });
 
+    // Recalcular en vivo la hipótesis activa del Split Card para contraste inmediato Base vs. Hipótesis
+    if (this.localHypothesis) {
+      const hyp = this.localHypothesis;
+      hyp.loadRate = parsed;
+      hyp.executionResult = PipelineSimulator.evaluateStage(
+        hyp.stageId,
+        hyp.params,
+        parsed,
+        hyp.customAssumptions || [],
+        upstream
+      );
+    }
+
     this.lastActionHtaPlan = bottleneckStages.length > 0
       ? `Plan 2.2 · Carga ${PipelineSimulator.formatInt(parsed)} ev/s: cuello de botella en Etapa ${bottleneckStages.join(', ')}`
       : `Plan 2.2 · Carga global ${PipelineSimulator.formatInt(parsed)} ev/s evaluada (pipeline saludable)`;
@@ -1418,10 +1459,58 @@ const AppState = {
   applyOptimalBottleneckFix(stageId) {
     const st = this.stages[stageId];
     if (!st || !st.unlocked) return false;
-    const evalRes = st.executionResult || PipelineSimulator.evaluateStage(stageId, st.params, st.loadRate, st.customAssumptions, this.getUpstreamContext());
+    const evalRes = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, this.getUpstreamContext());
     if (!evalRes || !evalRes.optimalFix || !evalRes.optimalFix.patch) return false;
 
-    this.applyStageAssumptionPatch(stageId, evalRes.optimalFix.patch, `Mejora óptima aplicada en Etapa ${stageId}. Código y mapa actualizados.`);
+    this.applyStageAssumptionPatch(
+      stageId,
+      evalRes.optimalFix.patch,
+      `Optimización aplicada en Etapa ${stageId}. Código y estado de carga actualizados.`,
+      { isOptimalFix: true }
+    );
+    return true;
+  },
+
+  applyOptimalFixToHypothesis(stageId) {
+    const hyp = this.localHypothesis;
+    if (!hyp || hyp.stageId !== stageId) return false;
+    const upstream = this.getUpstreamContext();
+    const evalRes = PipelineSimulator.evaluateStage(stageId, hyp.params, this.globalLoadRate, hyp.customAssumptions || [], upstream);
+    if (!evalRes || !evalRes.optimalFix || !evalRes.optimalFix.patch) return false;
+
+    const changedKeys = [];
+    Object.entries(evalRes.optimalFix.patch).forEach(([k, v]) => {
+      if (hyp.params[k] !== String(v)) {
+        hyp.params[k] = String(v);
+        changedKeys.push(k);
+      }
+    });
+    if (changedKeys.length === 0) return false;
+
+    hyp.manualCode = null;
+    hyp.selectedSide = 'hypothesis';
+    const expandedAdvanced = this.hasAdvancedKey(stageId, changedKeys);
+    if (expandedAdvanced) {
+      hyp.showAdvancedAssumptions = true;
+      if (this.stages[stageId]) this.stages[stageId].showAdvancedAssumptions = true;
+    }
+
+    const gen = CodeTemplates.generateStageCode(stageId, hyp.params, hyp.customAssumptions || [], upstream, changedKeys);
+    this.flashSeq += 1;
+    hyp.lastAffectedLines = gen.affectedLines;
+    hyp.lastFlashToken = this.flashSeq;
+    hyp.executionResult = PipelineSimulator.evaluateStage(stageId, hyp.params, this.globalLoadRate, hyp.customAssumptions || [], upstream);
+
+    this.lastActionHtaPlan = `Plan 2.3.1 · Optimización aplicada en hipótesis de Etapa ${stageId}`;
+    if (window.showToast) window.showToast(`Hipótesis de Etapa ${stageId} optimizada para ${PipelineSimulator.formatRateShort(this.globalLoadRate)}.`, 'success');
+    this.notify('hypothesis_updated', {
+      stageId,
+      side: 'hypothesis',
+      isOptimalFix: true,
+      changedKeys,
+      affectedLines: gen.affectedLines,
+      expandedAdvanced
+    });
     return true;
   },
 
@@ -1569,394 +1658,324 @@ const AppState = {
   },
 
   // ============================================================================
-  // MULTIRAMAS / HIPÓTESIS (MÁX. 5 RAMAS + ADOPTAR PRINCIPAL + ELIMINAR/DESHACER)
+  // SPLIT CARD LOCAL DE 1 HIPÓTESIS (BASE vs. 1 HIPÓTESIS · ADOPTAR + DESHACER 5 S)
   // ============================================================================
   syncActiveBranchState() {
-    const active = this.getActiveBranch();
-    if (!active) return;
-    active.stages = this.stages;
-    active.unlockOrder = this.unlockOrder;
-    active.chatTurns = this.chatTurns;
-    active.generalQuestions = this.generalQuestions;
-    active.activeStageId = this.activeStageId;
-    active.globalLoadRate = this.globalLoadRate;
+    // Mantenido como no-op retrocompatible: ya no existen barras ni ramas globales múltiples.
   },
 
   getActiveBranch() {
-    return this.branches.find(b => b.id === this.activeBranchId) || this.branches[0] || null;
-  },
-
-  setActiveBranch(branchId) {
-    this.syncActiveBranchState();
-    const target = this.branches.find(b => b.id === branchId);
-    if (!target) return false;
-
-    this.dismissEphemeralNotice();
-    this.activeBranchId = target.id;
-    this.stages = target.stages;
-    this.unlockOrder = target.unlockOrder;
-    this.chatTurns = target.chatTurns || [];
-    this.generalQuestions = target.generalQuestions || [];
-    this.activeStageId = target.activeStageId;
-    this.refiningStageId = null;
-    this.askingStageId = null;
-    this.globalLoadRate = target.globalLoadRate || 5000;
-    this.lastActionHtaPlan = `Plan 3.2 · Visualizando ${target.shortName}`;
-
-    this.notify('branch_changed', target);
-    return true;
-  },
-
-  forkBranch({ stageId, title, summary, paramPatch = null, customAssumption = '' }) {
-    this.syncActiveBranchState();
-    if (this.branches.length >= this.MAX_ACTIVE_BRANCHES) {
-      this.showEphemeralNotice({
-        message: `Alcanzaste el límite de ${this.MAX_ACTIVE_BRANCHES} ramas activas; elimina una alternativa para explorar otra.`,
-        type: 'warning',
-        durationMs: 4000
-      });
-      return null;
+    if (this.localHypothesis && this.localHypothesis.selectedSide === 'hypothesis') {
+      return {
+        id: this.localHypothesis.id,
+        name: `Hipótesis · Etapa ${this.localHypothesis.stageId} (${this.localHypothesis.title})`,
+        shortName: `Etapa ${this.localHypothesis.stageId} · Hipótesis activa`,
+        forkedFromStageId: this.localHypothesis.stageId
+      };
     }
+    return {
+      id: 'base',
+      name: 'Configuración Base',
+      shortName: 'Configuración Base',
+      forkedFromStageId: null
+    };
+  },
 
+  forkStageHypothesis({ stageId, title, summary, paramPatch = null, customAssumption = '' }) {
     this.dismissEphemeralNotice();
-    const parent = this.getActiveBranch();
-    const clonedStages = JSON.parse(JSON.stringify(this.stages));
-    const clonedOrder = [...this.unlockOrder];
-    const clonedTurns = JSON.parse(JSON.stringify(this.chatTurns));
-    const clonedGeneral = JSON.parse(JSON.stringify(this.generalQuestions || []));
-    const targetId = stageId && clonedStages[stageId] && clonedStages[stageId].unlocked
+    const targetId = stageId && this.stages[stageId] && this.stages[stageId].unlocked
       ? stageId
-      : (this.activeStageId || clonedOrder[clonedOrder.length - 1] || '01');
+      : (this.activeStageId || this.unlockOrder[this.unlockOrder.length - 1] || '01');
+    const baseStage = this.stages[targetId];
+    if (!baseStage || !baseStage.unlocked) return null;
 
-    if (!clonedStages[targetId].unlocked) {
-      clonedStages[targetId].unlocked = true;
-      if (!clonedOrder.includes(targetId)) clonedOrder.push(targetId);
-      if (!clonedTurns.some(t => t.type === 'stage' && t.stageId === targetId)) {
-        clonedTurns.push({ id: `turn-stage-${targetId}`, type: 'stage', stageId: targetId, userText: clonedStages[targetId].intentPrompt });
-      }
-    }
-
-    const letter = String.fromCharCode(65 + Math.min(25, this._branchSeq));
-    this._branchSeq += 1;
-    const branchId = `branch-${Date.now().toString(36)}-${this._branchSeq}`;
-    const cleanTitle = (title || `Alternativa en Etapa ${targetId}`).trim();
-    const cleanSummary = (summary || `Hipótesis exploratoria creada desde Etapa ${targetId}`).trim();
-
-    const targetStage = clonedStages[targetId];
+    const hadExisting = Boolean(this.localHypothesis && this.localHypothesis.stageId === targetId);
+    const hypParams = JSON.parse(JSON.stringify(baseStage.params || {}));
+    const hypCustom = JSON.parse(JSON.stringify(baseStage.customAssumptions || []));
     const changedKeys = [];
+
     if (paramPatch && typeof paramPatch === 'object') {
       Object.entries(paramPatch).forEach(([k, v]) => {
-        if (targetStage.params[k] !== undefined) {
-          targetStage.params[k] = String(v);
+        if (hypParams[k] !== undefined && String(hypParams[k]) !== String(v)) {
+          hypParams[k] = String(v);
           changedKeys.push(k);
         }
       });
     }
     if (customAssumption && customAssumption.trim()) {
       const cText = customAssumption.trim();
-      if (!targetStage.customAssumptions.includes(cText)) {
-        targetStage.customAssumptions.push(cText);
-        changedKeys.push('custom', `custom:${targetStage.customAssumptions.length - 1}`);
+      if (!hypCustom.includes(cText)) {
+        hypCustom.push(cText);
+        changedKeys.push('custom', `custom:${hypCustom.length - 1}`);
       }
     }
-    targetStage.manualCode = null;
-    targetStage.collapsed = false;
-    if (targetStage.verified && changedKeys.length > 0) {
-      targetStage.unverifiedChanges = true;
-    }
-    if (this.hasAdvancedKey(targetId, changedKeys)) {
-      targetStage.showAdvancedAssumptions = true;
-    }
 
-    const newBranch = {
-      id: branchId,
-      letter,
-      title: cleanTitle,
-      name: `Hipótesis ${letter} — ${cleanTitle}`,
-      shortName: `Hipótesis ${letter} · Etapa ${targetId}`,
-      parentBranchId: parent ? parent.id : 'branch-a',
-      forkedFromStageId: targetId,
-      forkSummary: cleanSummary,
-      status: 'active',
-      stages: clonedStages,
-      unlockOrder: clonedOrder,
-      chatTurns: clonedTurns,
-      generalQuestions: clonedGeneral,
-      activeStageId: targetId,
-      globalLoadRate: this.globalLoadRate
-    };
+    const cleanTitle = (title || `Alternativa en Etapa ${targetId}`).trim();
+    const cleanSummary = (summary || `Hipótesis local para Etapa ${targetId}`).trim();
+    const upstream = this.getUpstreamContext();
+    const evalRes = PipelineSimulator.evaluateStage(targetId, hypParams, this.globalLoadRate, hypCustom, upstream);
+    const gen = CodeTemplates.generateStageCode(targetId, hypParams, hypCustom, upstream, changedKeys.length ? changedKeys : ['meta']);
 
-    this.branches.push(newBranch);
-    this.activeBranchId = branchId;
-    this.stages = newBranch.stages;
-    this.unlockOrder = newBranch.unlockOrder;
-    this.chatTurns = newBranch.chatTurns;
-    this.generalQuestions = newBranch.generalQuestions;
+    const showAdv = Boolean(baseStage.showAdvancedAssumptions || this.hasAdvancedKey(targetId, changedKeys));
+    if (showAdv) {
+      baseStage.showAdvancedAssumptions = true;
+    }
+    baseStage.collapsed = false;
     this.activeStageId = targetId;
     this.refiningStageId = null;
     this.askingStageId = null;
 
-    const upstream = this.getUpstreamContext();
-    const gen = CodeTemplates.generateStageCode(targetId, targetStage.params, targetStage.customAssumptions, upstream, changedKeys.length ? changedKeys : ['meta']);
     this.flashSeq += 1;
-    targetStage.lastAffectedLines = gen.affectedLines;
-    targetStage.lastFlashToken = this.flashSeq;
-    targetStage.executionResult = PipelineSimulator.evaluateStage(targetId, targetStage.params, targetStage.loadRate, targetStage.customAssumptions, upstream);
-
-    this.lastActionHtaPlan = `Plan 3.1 · Bifurcada ${newBranch.shortName} (Rama A · Base intacta)`;
-    this.notify('branch_created', { ...newBranch, autoOpenArtifact: true });
-    if (window.showToast) window.showToast(`Creada ${newBranch.shortName}. Rama A · Base permanece intacta.`, 'success');
-    return newBranch;
-  },
-
-  adoptBranchAsPrimary(branchId = null) {
-    this.syncActiveBranchState();
-    const idToAdopt = branchId || this.activeBranchId;
-    if (!idToAdopt || idToAdopt === 'branch-a') return false;
-
-    const base = this.branches.find(b => b.id === 'branch-a');
-    const targetIdx = this.branches.findIndex(b => b.id === idToAdopt);
-    if (!base || targetIdx < 0) return false;
-
-    const winning = this.branches[targetIdx];
-    base.stages = JSON.parse(JSON.stringify(winning.stages));
-    base.unlockOrder = [...winning.unlockOrder];
-    base.chatTurns = JSON.parse(JSON.stringify(winning.chatTurns || []));
-    base.generalQuestions = JSON.parse(JSON.stringify(winning.generalQuestions || []));
-    base.activeStageId = winning.activeStageId;
-    base.globalLoadRate = winning.globalLoadRate || 5000;
-    base.forkSummary = `Adoptada desde ${winning.name}`;
-
-    this.branches.splice(targetIdx, 1);
-    this.lastRemovedBranchSnapshot = null;
-
-    this.activeBranchId = base.id;
-    this.stages = base.stages;
-    this.unlockOrder = base.unlockOrder;
-    this.chatTurns = base.chatTurns;
-    this.generalQuestions = base.generalQuestions;
-    this.activeStageId = base.activeStageId;
-    this.refiningStageId = null;
-    this.askingStageId = null;
-    this.globalLoadRate = base.globalLoadRate;
-    this.dismissEphemeralNotice();
-
-    this.lastActionHtaPlan = `Plan 3.2 → 3.3 · ${winning.shortName} adoptada como Rama A · Base`;
-    this.notify('branch_adopted', { adopted: winning, active: base });
-    if (window.showToast) window.showToast(`${winning.shortName} adoptada como Rama A · Base.`, 'success');
-    return true;
-  },
-
-  deleteBranch(branchId) {
-    const idToRemove = branchId || this.activeBranchId;
-    if (idToRemove === 'branch-a' || this.branches.length <= 1) {
-      this.showEphemeralNotice({
-        message: 'La Rama A · Base se conserva como referencia; selecciona una hipótesis alternativa para eliminarla.',
-        type: 'info',
-        durationMs: 4000
-      });
-      return false;
-    }
-
-    this.syncActiveBranchState();
-    const idx = this.branches.findIndex(b => b.id === idToRemove);
-    if (idx < 0) return false;
-
-    const removed = this.branches.splice(idx, 1)[0];
-    this.lastRemovedBranchSnapshot = {
-      branch: JSON.parse(JSON.stringify(removed)),
-      index: idx
+    this.localHypothesis = {
+      id: `hyp-${Date.now().toString(36)}`,
+      stageId: targetId,
+      title: cleanTitle,
+      summary: cleanSummary,
+      selectedSide: 'hypothesis',
+      params: hypParams,
+      customAssumptions: hypCustom,
+      manualCode: null,
+      showAdvancedAssumptions: showAdv,
+      loadRate: this.globalLoadRate,
+      executionResult: evalRes,
+      lastAffectedLines: gen.affectedLines,
+      lastFlashToken: this.flashSeq
     };
 
-    const fallback = this.branches[Math.max(0, idx - 1)] || this.branches[0];
-    this.activeBranchId = fallback.id;
-    this.stages = fallback.stages;
-    this.unlockOrder = fallback.unlockOrder;
-    this.chatTurns = fallback.chatTurns || [];
-    this.generalQuestions = fallback.generalQuestions || [];
-    this.activeStageId = fallback.activeStageId;
-    this.refiningStageId = null;
-    this.askingStageId = null;
-    this.globalLoadRate = fallback.globalLoadRate || 5000;
-    this.lastActionHtaPlan = 'Plan 3.3 · Hipótesis eliminada (Deshacer 5 s disponible)';
-
-    this.notify('branch_deleted', { removed, active: fallback, undoDurationMs: 5000 });
-    return true;
-  },
-
-  undoRemoveBranch() {
-    if (!this.lastRemovedBranchSnapshot) return false;
-    this.syncActiveBranchState();
-    const { branch, index } = this.lastRemovedBranchSnapshot;
-    const insertAt = Math.min(index, this.branches.length);
-    this.branches.splice(insertAt, 0, branch);
-    this.lastRemovedBranchSnapshot = null;
-
-    this.activeBranchId = branch.id;
-    this.stages = branch.stages;
-    this.unlockOrder = branch.unlockOrder;
-    this.chatTurns = branch.chatTurns || [];
-    this.generalQuestions = branch.generalQuestions || [];
-    this.activeStageId = branch.activeStageId;
-    this.refiningStageId = null;
-    this.askingStageId = null;
-    this.globalLoadRate = branch.globalLoadRate || 5000;
-    this.lastActionHtaPlan = `Plan 3.4 · Recuperada ${branch.shortName} mediante Deshacer`;
-
-    this.notify('branch_restored', branch);
-    if (window.showToast) window.showToast(`Rama "${branch.shortName}" restaurada intacta.`, 'success');
-    return true;
-  },
-
-  getBranchImpactSummary(otherBranchId = null) {
-    this.syncActiveBranchState();
-    const base = this.branches.find(b => b.id === 'branch-a') || this.branches[0];
-    const targetId = otherBranchId || this.activeBranchId;
-    const other = this.branches.find(b => b.id === targetId);
-    if (!base || !other || base.id === other.id) return null;
-
-    const evalForBranch = (branch, loadRate) => {
-      const up = {
-        ingestFormat: branch.stages['01'].params.format,
-        ingestCompression: branch.stages['01'].params.compression,
-        topicName: branch.stages['02'].params.topicName,
-        partitions: branch.stages['02'].params.partitions,
-        fileFormat: branch.stages['03'].params.fileFormat,
-        hdfsCompression: branch.stages['03'].params.compression,
-        hdfsReplication: branch.stages['03'].params.hdfsReplication
-      };
-      let maxLat = 0;
-      let maxHdfs = 0;
-      let bottlenecks = 0;
-      const unlockedIds = CodeTemplates.STAGE_ORDER.filter(id => branch.stages[id] && branch.stages[id].unlocked);
-      unlockedIds.forEach(id => {
-        const st = branch.stages[id];
-        const ev = PipelineSimulator.evaluateStage(id, st.params, loadRate, st.customAssumptions, up);
-        if (ev.latencyMs > maxLat) maxLat = ev.latencyMs;
-        if (ev.hdfsGbPerHour > maxHdfs) maxHdfs = ev.hdfsGbPerHour;
-        if (ev.status === 'bottleneck') bottlenecks += 1;
-      });
-      return { maxLat, maxHdfs, bottlenecks };
-    };
-
-    let evalLoad = this.globalLoadRate || 5000;
-    let mBase = evalForBranch(base, evalLoad);
-    let mOther = evalForBranch(other, evalLoad);
-
-    // Si en carga normal las métricas coinciden, evaluar también bajo estrés 15k para exponer impacto real
-    if (mBase.maxLat === mOther.maxLat && mBase.maxHdfs === mOther.maxHdfs && evalLoad < 15000) {
-      evalLoad = 15000;
-      mBase = evalForBranch(base, evalLoad);
-      mOther = evalForBranch(other, evalLoad);
-    }
-
-    return {
-      baseName: base.shortName,
-      otherName: other.shortName,
-      forkedFromStageId: other.forkedFromStageId,
-      evalLoad,
-      baseLatencyMs: mBase.maxLat,
-      otherLatencyMs: mOther.maxLat,
-      baseHdfsGb: mBase.maxHdfs,
-      otherHdfsGb: mOther.maxHdfs,
-      baseBottlenecks: mBase.bottlenecks,
-      otherBottlenecks: mOther.bottlenecks,
-      latencyChanged: mBase.maxLat !== mOther.maxLat,
-      hdfsChanged: mBase.maxHdfs !== mOther.maxHdfs,
-      latencyImproved: mOther.maxLat < mBase.maxLat,
-      hdfsImproved: mOther.maxHdfs < mBase.maxHdfs
-    };
-  },
-
-  getBranchComparison(baseBranchId = 'branch-a', otherBranchId = null) {
-    this.syncActiveBranchState();
-    const base = this.branches.find(b => b.id === baseBranchId) || this.branches[0];
-    const targetId = otherBranchId || (this.activeBranchId !== base.id ? this.activeBranchId : (this.branches[1] && this.branches[1].id));
-    const other = this.branches.find(b => b.id === targetId);
-    if (!base || !other || base.id === other.id) return null;
-
-    const evalLoad = 15000;
-    const rows = CodeTemplates.STAGE_ORDER.map(stageId => {
-      const sb = base.stages[stageId];
-      const so = other.stages[stageId];
-      const upB = {
-        ingestFormat: base.stages['01'].params.format,
-        ingestCompression: base.stages['01'].params.compression,
-        topicName: base.stages['02'].params.topicName,
-        partitions: base.stages['02'].params.partitions,
-        fileFormat: base.stages['03'].params.fileFormat,
-        hdfsCompression: base.stages['03'].params.compression,
-        hdfsReplication: base.stages['03'].params.hdfsReplication
-      };
-      const upO = {
-        ingestFormat: other.stages['01'].params.format,
-        ingestCompression: other.stages['01'].params.compression,
-        topicName: other.stages['02'].params.topicName,
-        partitions: other.stages['02'].params.partitions,
-        fileFormat: other.stages['03'].params.fileFormat,
-        hdfsCompression: other.stages['03'].params.compression,
-        hdfsReplication: other.stages['03'].params.hdfsReplication
-      };
-
-      const changedParams = [];
-      (CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || []).forEach(item => {
-        if (sb.params[item.key] !== so.params[item.key]) {
-          const lblB = (item.options.find(o => o.value === sb.params[item.key]) || {}).label || sb.params[item.key];
-          const lblO = (item.options.find(o => o.value === so.params[item.key]) || {}).label || so.params[item.key];
-          changedParams.push({ label: item.label, baseVal: lblB, otherVal: lblO });
-        }
-      });
-
-      const resB = PipelineSimulator.evaluateStage(stageId, sb.params, evalLoad, sb.customAssumptions, upB);
-      const resO = PipelineSimulator.evaluateStage(stageId, so.params, evalLoad, so.customAssumptions, upO);
-      const codeB = CodeTemplates.generateStageCode(stageId, sb.params, sb.customAssumptions, upB).rawCode;
-      const codeO = CodeTemplates.generateStageCode(stageId, so.params, so.customAssumptions, upO).rawCode;
-
-      return {
-        stageId,
-        title: sb.shortTitle,
-        unlocked: sb.unlocked || so.unlocked,
-        changedParams,
-        metricsBase: resB,
-        metricsOther: resO,
-        codeBase: codeB,
-        codeOther: codeO,
-        hasDiff: changedParams.length > 0 || codeB !== codeO
-      };
+    this.lastActionHtaPlan = `Plan 2.3 · Split Card en Etapa ${targetId} (${cleanTitle})`;
+    this.notify('hypothesis_created', {
+      stageId: targetId,
+      forkedFromStageId: targetId,
+      replaced: hadExisting,
+      hypothesis: this.localHypothesis,
+      autoPeekArtifact: true
     });
+    if (window.showToast) {
+      window.showToast(
+        hadExisting
+          ? `Hipótesis reemplazada en Etapa ${targetId}: ${cleanTitle}.`
+          : `Hipótesis abierta lado a lado en Etapa ${targetId}. La base permanece intacta.`,
+        'success'
+      );
+    }
+    return this.localHypothesis;
+  },
 
-    return { base, other, evalLoad, rows };
+  // Alias retrocompatible
+  forkBranch(opts) {
+    return this.forkStageHypothesis(opts || {});
+  },
+
+  selectSplitSide(side) {
+    if (!this.localHypothesis) return false;
+    const normalized = side === 'base' ? 'base' : 'hypothesis';
+    if (this.localHypothesis.selectedSide === normalized) return true;
+    this.localHypothesis.selectedSide = normalized;
+    this.activeStageId = this.localHypothesis.stageId;
+    this.lastActionHtaPlan = `Plan 2.3 · Split Card en Etapa ${this.localHypothesis.stageId} (vista: ${normalized === 'hypothesis' ? 'Hipótesis' : 'Base'})`;
+    this.notify('split_side_selected', {
+      stageId: this.localHypothesis.stageId,
+      side: normalized,
+      title: this.localHypothesis.title
+    });
+    return true;
+  },
+
+  updateHypothesisAssumption(stageId, key, value) {
+    const hyp = this.localHypothesis;
+    if (!hyp || hyp.stageId !== stageId) return null;
+    if (hyp.params[key] === String(value)) return null;
+
+    hyp.params[key] = String(value);
+    hyp.manualCode = null;
+    hyp.selectedSide = 'hypothesis';
+    const expandedAdvanced = this.hasAdvancedKey(stageId, [key]);
+    if (expandedAdvanced) {
+      hyp.showAdvancedAssumptions = true;
+      if (this.stages[stageId]) this.stages[stageId].showAdvancedAssumptions = true;
+    }
+
+    const upstream = this.getUpstreamContext();
+    const gen = CodeTemplates.generateStageCode(stageId, hyp.params, hyp.customAssumptions || [], upstream, [key]);
+    this.flashSeq += 1;
+    hyp.lastAffectedLines = gen.affectedLines;
+    hyp.lastFlashToken = this.flashSeq;
+    hyp.executionResult = PipelineSimulator.evaluateStage(stageId, hyp.params, this.globalLoadRate, hyp.customAssumptions || [], upstream);
+
+    this.lastActionHtaPlan = `Plan 2.3.1 · Parámetro ajustado en hipótesis de Etapa ${stageId}`;
+    this.notify('hypothesis_updated', {
+      stageId,
+      side: 'hypothesis',
+      isOptimalFix: false,
+      changedKeys: [key],
+      affectedLines: gen.affectedLines,
+      expandedAdvanced
+    });
+    return { affectedLines: gen.affectedLines };
+  },
+
+  removeHypothesisCustomAssumption(stageId, index) {
+    const hyp = this.localHypothesis;
+    if (!hyp || hyp.stageId !== stageId || index < 0 || index >= (hyp.customAssumptions || []).length) return false;
+    hyp.customAssumptions.splice(index, 1);
+    hyp.manualCode = null;
+    hyp.selectedSide = 'hypothesis';
+    const upstream = this.getUpstreamContext();
+    const gen = CodeTemplates.generateStageCode(stageId, hyp.params, hyp.customAssumptions, upstream, ['custom']);
+    this.flashSeq += 1;
+    hyp.lastAffectedLines = gen.affectedLines;
+    hyp.lastFlashToken = this.flashSeq;
+    hyp.executionResult = PipelineSimulator.evaluateStage(stageId, hyp.params, this.globalLoadRate, hyp.customAssumptions, upstream);
+    this.notify('hypothesis_updated', {
+      stageId,
+      side: 'hypothesis',
+      changedKeys: ['custom'],
+      affectedLines: gen.affectedLines,
+      expandedAdvanced: false
+    });
+    return true;
+  },
+
+  adoptStageHypothesis(stageId = null) {
+    const hyp = this.localHypothesis;
+    if (!hyp || (stageId && hyp.stageId !== stageId)) return false;
+
+    const targetId = hyp.stageId;
+    const baseStage = this.stages[targetId];
+    if (!baseStage) return false;
+
+    // Guardar instantánea completa para Deshacer en 5 segundos
+    this.lastAdoptedUndoSnapshot = {
+      stageId: targetId,
+      previousStages: JSON.parse(JSON.stringify(this.stages)),
+      adoptedHypothesis: JSON.parse(JSON.stringify(hyp))
+    };
+
+    const changedKeys = Object.keys(hyp.params).filter(k => String(baseStage.params[k]) !== String(hyp.params[k]));
+    if (JSON.stringify(baseStage.customAssumptions || []) !== JSON.stringify(hyp.customAssumptions || [])) {
+      changedKeys.push('custom');
+    }
+
+    baseStage.params = JSON.parse(JSON.stringify(hyp.params));
+    baseStage.customAssumptions = JSON.parse(JSON.stringify(hyp.customAssumptions || []));
+    baseStage.manualCode = hyp.manualCode;
+    baseStage.codeEditMode = false;
+    baseStage.autoSyncNotice = null;
+    baseStage.collapsed = false;
+    baseStage.showAdvancedAssumptions = Boolean(baseStage.showAdvancedAssumptions || hyp.showAdvancedAssumptions);
+
+    const upstream = this.getUpstreamContext();
+    const gen = CodeTemplates.generateStageCode(targetId, baseStage.params, baseStage.customAssumptions, upstream, changedKeys.length ? changedKeys : Object.keys(baseStage.params));
+    this.flashSeq += 1;
+    baseStage.lastAffectedLines = gen.affectedLines;
+    baseStage.lastFlashToken = this.flashSeq;
+    baseStage.executionResult = PipelineSimulator.evaluateStage(targetId, baseStage.params, this.globalLoadRate, baseStage.customAssumptions, upstream);
+    if (baseStage.executionResult && baseStage.executionResult.status === 'healthy') {
+      baseStage.staleUpstream = null;
+    }
+    // Al adoptar una hipótesis probada, conservar el estado verificado limpio
+    if (baseStage.verified) {
+      baseStage.unverifiedChanges = false;
+    }
+
+    if (changedKeys.length > 0) {
+      this.propagateUpstreamChange(targetId, changedKeys, `Hipótesis adoptada: ${hyp.title}`);
+    }
+
+    this.localHypothesis = null;
+    this.activeStageId = targetId;
+    this.dismissEphemeralNotice();
+    this.lastActionHtaPlan = `Plan 2.4 · Hipótesis adoptada en Etapa ${targetId} (Deshacer 5 s disponible)`;
+
+    this.notify('hypothesis_adopted', {
+      stageId: targetId,
+      adopted: hyp,
+      undoDurationMs: 5000
+    });
+    return true;
+  },
+
+  undoAdoptHypothesis() {
+    if (!this.lastAdoptedUndoSnapshot) return false;
+    const { stageId, previousStages, adoptedHypothesis } = this.lastAdoptedUndoSnapshot;
+    this.lastAdoptedUndoSnapshot = null;
+
+    this.stages = previousStages;
+    this.localHypothesis = adoptedHypothesis;
+    this.localHypothesis.selectedSide = 'hypothesis';
+    this.activeStageId = stageId;
+    if (this.stages[stageId]) {
+      this.stages[stageId].collapsed = false;
+    }
+
+    // Re-evaluar bajo la carga actual por si cambió en los últimos segundos
+    const upstream = this.getUpstreamContext();
+    if (this.stages[stageId]) {
+      this.stages[stageId].executionResult = PipelineSimulator.evaluateStage(
+        stageId,
+        this.stages[stageId].params,
+        this.globalLoadRate,
+        this.stages[stageId].customAssumptions || [],
+        upstream
+      );
+    }
+    this.localHypothesis.executionResult = PipelineSimulator.evaluateStage(
+      stageId,
+      this.localHypothesis.params,
+      this.globalLoadRate,
+      this.localHypothesis.customAssumptions || [],
+      upstream
+    );
+
+    this.lastActionHtaPlan = `Plan 2.4 · Adopción deshecha en Etapa ${stageId}`;
+    this.notify('hypothesis_undo_adopted', { stageId, hypothesis: this.localHypothesis });
+    if (window.showToast) window.showToast(`Adopción deshecha en Etapa ${stageId}. Configuración base restaurada.`, 'info');
+    return true;
+  },
+
+  discardStageHypothesis(stageId = null) {
+    const hyp = this.localHypothesis;
+    if (!hyp || (stageId && hyp.stageId !== stageId)) return false;
+
+    const targetId = hyp.stageId;
+    this.localHypothesis = null;
+    this.activeStageId = targetId;
+    this.lastActionHtaPlan = `Plan 2.4 · Hipótesis descartada en Etapa ${targetId}`;
+
+    this.notify('hypothesis_discarded', { stageId: targetId, discarded: hyp });
+    if (window.showToast) window.showToast(`Hipótesis descartada en Etapa ${targetId}. Se mantiene la configuración base.`, 'info');
+    return true;
   },
 
   // ============================================================================
   // EXPORTACIÓN CONSOLIDADA DE CÓDIGO + GUÍA DEL EQUIPO (≤ 5)
   // ============================================================================
-  getStageCodeText(stageId) {
-    const st = this.stages[stageId];
+  getStageCodeText(stageId, explicitStage = null) {
+    const st = explicitStage || this.getEffectiveStage(stageId);
     if (!st) return '';
     if (st.manualCode !== null) return st.manualCode;
-    return CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, this.getUpstreamContext()).rawCode;
+    return CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions || [], this.getEffectiveUpstreamContext()).rawCode;
   },
 
   getConsolidatedCodeBundle() {
-    const activeBranch = this.getActiveBranch();
+    const configLabel = this.getActiveConfigSummaryLabel();
     const header = [
       '#!/usr/bin/env python3',
       '# ============================================================================',
-      `# DATAFORGE — Código Consolidado del Pipeline Big Data (${activeBranch ? activeBranch.name : 'Rama A'})`,
+      `# DATAFORGE — Código Consolidado del Pipeline Big Data (${configLabel})`,
       `# Etapas verificadas: ${this.getVerifiedCount()}/${this.getTotalStages()}`,
       '# ============================================================================',
       ''
     ].join('\n');
 
     const blocks = CodeTemplates.STAGE_ORDER.map(id => {
-      const st = this.stages[id];
+      const st = this.getEffectiveStage(id);
       const statusTxt = this.isStageVerified(id) ? 'VERIFICADA' : (st.unlocked ? 'EN REVISIÓN' : 'PENDIENTE');
       return [
         `# ----------------------------------------------------------------------------`,
         `# ARCHIVO: ${st.filename} | ${st.shortTitle} (${statusTxt})`,
         `# ----------------------------------------------------------------------------`,
-        this.getStageCodeText(id),
+        this.getStageCodeText(id, st),
         ''
       ].join('\n');
     }).join('\n');
@@ -1966,14 +1985,14 @@ const AppState = {
 
   getConsolidatedMarkdownGuide() {
     const sc = this.activeScenario || {};
-    const activeBranch = this.getActiveBranch();
+    const configLabel = this.getActiveConfigSummaryLabel();
     const reqs = this.getMandatoryRequirementsStatus();
     const verifiedCount = this.getVerifiedCount();
     const isDes = window.isDesignerMode && window.isDesignerMode();
 
     const reqLines = reqs.map(r => `- [${r.done ? 'x' : ' '}] ${r.shortLabel}: ${r.fullText}`).join('\n');
     const stageSections = CodeTemplates.STAGE_ORDER.map(id => {
-      const st = this.stages[id];
+      const st = this.getEffectiveStage(id);
       const statusTxt = this.isStageVerified(id) ? '✓ Verificada' : (st.unlocked ? '⏳ En edición' : '○ Pendiente');
       const schema = CodeTemplates.ASSUMPTION_SCHEMAS[id] || [];
       const assumptionsMd = schema.map(item => {
@@ -1989,7 +2008,7 @@ const AppState = {
 ${assumptionsMd}
 
 \`\`\`${langTag}
-${this.getStageCodeText(id)}
+${this.getStageCodeText(id, st)}
 \`\`\``;
     }).join('\n\n');
 
@@ -2001,7 +2020,7 @@ ${this.getStageCodeText(id)}
 
 ## 1. Resumen del proyecto
 - **Descripción:** ${sc.problem_statement || ''}
-- **Rama exportada:** ${activeBranch ? activeBranch.name : 'Rama A (Base)'}
+- **Configuración exportada:** ${configLabel}
 - **Progreso:** ${verifiedCount}/${this.getTotalStages()} etapas verificadas
 - **Topología Lambda:** \`01 Productores\` → \`02 Kafka\` → [\`04 Tiempo Real\` (trazo continuo) ∥ \`03 HDFS\` → \`05 Spark Batch\` (trazo segmentado)]
 
@@ -2014,7 +2033,7 @@ ${stageSections}
 ## 4. Reparto sugerido para equipo (máximo 5 integrantes)
 1. **Integrante 1 (Etapa 01):** Productores concurrentes (\`01_producer.py\`) con clave de partición y compresión.
 2. **Integrante 2 (Etapa 02):** Despliegue de Apache Kafka (\`02_kafka_setup.sh\`) con particiones y 2 grupos independientes.
-3. **Integrante 3 (Etapa 03):** Almacenamiento distribuido en HDFS (\`03_hdfs_ingest.py\`, replicación \`x${this.stages['03']?.params?.hdfsReplication || 3}\`) en Parquet por fecha.
+3. **Integrante 3 (Etapa 03):** Almacenamiento distribuido en HDFS (\`03_hdfs_ingest.py\`, replicación \`x${this.getEffectiveStage('03')?.params?.hdfsReplication || 3}\`) en Parquet por fecha.
 4. **Integrante 4 (Etapa 04):** Procesamiento en vivo Spark Structured Streaming (\`04_spark_streaming.py\`) con ventanas y watermark.
 5. **Integrante 5 (Etapa 05):** Reportes históricos Spark Batch (\`05_spark_batch.py\`) leyendo bloques de HDFS e informe final.
 `;

@@ -212,9 +212,6 @@
   <div class="flex-1 flex overflow-hidden relative">
 
     <main id="chat-workspace" class="flex-1 flex flex-col min-w-0 overflow-hidden" aria-label="Conversación Stepwise del pipeline">
-      <!-- Tira segmentada contextual de hipótesis (oculta mientras solo exista la rama base) -->
-      <div id="workspace-branch-bar" class="hidden workspace-branch-bar px-5 sm:px-8 py-2.5 border-b theme-border shrink-0 z-20" role="region" aria-label="Ramas e hipótesis alternativas"></div>
-
       <div id="chat-thread-scroll" class="flex-1 overflow-y-auto px-5 sm:px-8 py-6">
         <div id="chat-thread" class="max-w-[820px] w-full mx-auto space-y-6 pb-6" role="region" aria-label="Secciones verticales de fase y conversación Stepwise"></div>
       </div>
@@ -272,7 +269,7 @@
             </span>
             <div class="min-w-0">
               <h2 class="text-xs font-extrabold theme-text-primary truncate">Artefacto: Mapa del Pipeline</h2>
-              <span id="artifact-branch-pill" class="text-xs font-mono theme-text-secondary block truncate">Rama A (Base)</span>
+              <span id="artifact-branch-pill" class="text-xs font-mono theme-text-secondary block truncate">Configuración Base</span>
             </div>
           </div>
 
@@ -292,7 +289,6 @@
           <div id="artifact-complete-banner" class="hidden"></div>
           <div id="artifact-load-selector"></div>
           <div id="artifact-svg-host" class="rounded-2xl overflow-hidden shadow-sm"></div>
-          <div id="artifact-branch-delta" class="hidden"></div>
           <div id="artifact-live-metrics" class="space-y-2.5"></div>
         </div>
       </div>
@@ -397,7 +393,7 @@
           </div>
           <div class="min-w-0">
             <h2 class="text-sm font-bold theme-text-primary truncate" id="deliverable-branch-title">Exportar Artefacto, Código y Guía (HTA 1.4)</h2>
-            <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">Rama A (Base) · 0/5 etapas verificadas</p>
+            <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">Configuración Base · 0/5 etapas verificadas</p>
           </div>
         </div>
         <button type="button" onclick="closeDeliverableModal()" aria-label="Cerrar exportación" class="modal-close-btn">
@@ -481,26 +477,6 @@
   </div>
 
   <div id="fork-contextual-popover" class="hidden fixed z-50 float-panel rounded-2xl shadow-2xl animate-attention-once" role="dialog" aria-label="Opciones de bifurcación de etapa"></div>
-
-  <div id="modal-compare-branches" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-compare-title">
-    <div class="float-panel rounded-2xl w-full max-w-5xl max-h-[90vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
-      <div class="p-4 float-surface border-b flex items-center justify-between gap-3 shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl badge-brand flex items-center justify-center shrink-0">
-            <i data-lucide="columns-2" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0">
-            <h2 id="modal-compare-title" class="text-sm font-bold theme-text-primary truncate">Comparación de ramas: código y rendimiento (HTA Plan 3.2)</h2>
-            <p id="modal-compare-subtitle" class="text-xs theme-text-secondary truncate">Rama A (Base) vs. Hipótesis activa</p>
-          </div>
-        </div>
-        <button type="button" onclick="BranchManager.closeCompareModal()" aria-label="Cerrar comparación" class="modal-close-btn">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div id="modal-compare-body" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
-    </div>
-  </div>
 
   <!-- MODAL ÁRBOL HTA COMPLETO (EXCLUSIVO EVALUADOR) -->
   <div id="modal-hta-guide" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-hta-title">

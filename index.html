@@ -149,9 +149,6 @@
     <!-- REGIÓN A: FLUJO VERTICAL DE FASES + COMPOSITOR INFERIOR ANCLADO -->
     <main id="chat-workspace" class="flex-1 flex flex-col min-w-0 overflow-hidden" aria-label="Conversación interactiva del pipeline de datos">
 
-      <!-- Tira segmentada contextual de hipótesis (oculta mientras solo exista la rama base) -->
-      <div id="workspace-branch-bar" class="hidden workspace-branch-bar px-5 sm:px-8 py-2.5 border-b theme-border shrink-0 z-20" role="region" aria-label="Ramas e hipótesis alternativas"></div>
-
       <!-- Hilo vertical desplazable con las 5 secciones de fase -->
       <div id="chat-thread-scroll" class="flex-1 overflow-y-auto px-5 sm:px-8 py-6">
         <div id="chat-thread" class="max-w-[820px] w-full mx-auto space-y-6 pb-6" role="region" aria-label="Recorrido por fases y conversación con el asistente">
@@ -220,7 +217,7 @@
             </span>
             <div class="min-w-0">
               <h2 class="text-xs font-extrabold theme-text-primary truncate">Artefacto: Mapa del Pipeline</h2>
-              <span id="artifact-branch-pill" class="text-xs font-mono theme-text-secondary block truncate">Rama A (Base)</span>
+              <span id="artifact-branch-pill" class="text-xs font-mono theme-text-secondary block truncate">Configuración Base</span>
             </div>
           </div>
 
@@ -246,9 +243,6 @@
 
           <!-- Lámina vectorial arquitectónica dinámica -->
           <div id="artifact-svg-host" class="rounded-2xl overflow-hidden shadow-sm"></div>
-
-          <!-- Resumen comparativo de rama activa vs. base (solo cuando hay ramas alternativas) -->
-          <div id="artifact-branch-delta" class="hidden"></div>
 
           <!-- Métricas en vivo y leyenda -->
           <div id="artifact-live-metrics" class="space-y-2.5"></div>
@@ -364,7 +358,7 @@
           </div>
           <div class="min-w-0">
             <h2 class="text-sm font-bold theme-text-primary truncate" id="deliverable-branch-title">Exportar Mapa, Código y Guía del Equipo</h2>
-            <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">Rama A (Base) · 0/5 etapas verificadas</p>
+            <p class="text-xs theme-text-secondary truncate" id="deliverable-branch-subtitle">Configuración Base · 0/5 etapas verificadas</p>
           </div>
         </div>
         <button type="button" onclick="closeDeliverableModal()" aria-label="Cerrar exportación" class="modal-close-btn">
@@ -451,29 +445,6 @@
   <!-- POPOVER INLINE CONTEXTUAL DE BIFURCACIÓN EN 1 CLIC             -->
   <!-- ============================================================== -->
   <div id="fork-contextual-popover" class="hidden fixed z-50 float-panel rounded-2xl shadow-2xl animate-attention-once" role="dialog" aria-label="Opciones de bifurcación de etapa"></div>
-
-  <!-- ============================================================== -->
-  <!-- MODAL COMPARAR RAMAS                                           -->
-  <!-- ============================================================== -->
-  <div id="modal-compare-branches" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-compare-title">
-    <div class="float-panel rounded-2xl w-full max-w-5xl max-h-[90vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
-      <div class="p-4 float-surface border-b flex items-center justify-between gap-3 shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl badge-brand flex items-center justify-center shrink-0">
-            <i data-lucide="columns-2" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0">
-            <h2 id="modal-compare-title" class="text-sm font-bold theme-text-primary truncate">Comparación de ramas: código y rendimiento</h2>
-            <p id="modal-compare-subtitle" class="text-xs theme-text-secondary truncate">Rama A (Base) vs. Hipótesis activa</p>
-          </div>
-        </div>
-        <button type="button" onclick="BranchManager.closeCompareModal()" aria-label="Cerrar comparación" class="modal-close-btn">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div id="modal-compare-body" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
-    </div>
-  </div>
 
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
 

@@ -79,7 +79,6 @@ const StepwiseWorkbench = {
 
     if (window.AppState && window.AppState.activeScenario) {
       this.renderHeaderSync();
-      this.renderWorkspaceBranchBar();
       this.syncChatInputState();
       this.syncDemoTypingUI();
       if (window.ArtifactRenderer) ArtifactRenderer.render(null, { instant: true });
@@ -478,11 +477,10 @@ const StepwiseWorkbench = {
       if (
         event === 'stage_verified' ||
         event === 'stage_reset' ||
-        event === 'branch_changed' ||
-        event === 'branch_created' ||
-        event === 'branch_adopted' ||
-        event === 'branch_deleted' ||
-        event === 'branch_restored' ||
+        event === 'hypothesis_created' ||
+        event === 'hypothesis_adopted' ||
+        event === 'hypothesis_discarded' ||
+        event === 'hypothesis_undo_adopted' ||
         event === 'mode_changed' ||
         event === 'all_verified'
       ) {
@@ -496,18 +494,18 @@ const StepwiseWorkbench = {
         }
         if (
           event === 'stage_verified' ||
-          event === 'branch_changed' ||
-          event === 'branch_created' ||
-          event === 'branch_adopted'
+          event === 'hypothesis_created' ||
+          event === 'hypothesis_adopted' ||
+          event === 'hypothesis_discarded'
         ) {
           this.resetGuidedTypingCursor(true);
         }
-        if (event === 'branch_created' || event === 'branch_adopted' || event === 'branch_restored') {
+        if (event === 'hypothesis_created' || event === 'hypothesis_discarded' || event === 'hypothesis_undo_adopted') {
           this.hideBranchUndoBanner();
         }
-        if (event === 'stage_verified' && payload && payload.autoPeekArtifact && window.peekArtifactPanel) {
+        if ((event === 'stage_verified' || event === 'hypothesis_created') && payload && payload.autoPeekArtifact && window.peekArtifactPanel) {
           window.peekArtifactPanel(3500);
-        } else if ((event === 'branch_created' || event === 'all_verified') && payload && payload.autoOpenArtifact && window.openArtifactPanel) {
+        } else if (event === 'all_verified' && payload && payload.autoOpenArtifact && window.openArtifactPanel) {
           window.openArtifactPanel({ pin: true });
         }
 
@@ -519,11 +517,15 @@ const StepwiseWorkbench = {
         };
         this.renderAll(pulseId, artifactOpts);
 
-        if (event === 'branch_deleted' && payload && payload.removed) {
-          this.showBranchUndoBanner(payload.removed, payload.undoDurationMs || 5000);
-        }
-
-        if ((event === 'stage_verified' || event === 'stage_reset') && payload && payload.stageId) {
+        if (event === 'hypothesis_adopted' && payload && payload.adopted) {
+          this.showAdoptUndoBanner(payload.stageId, payload.adopted, payload.undoDurationMs || 5000);
+          const st = AppState.stages[payload.stageId];
+          if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
+            this.flashCodeLines(payload.stageId, st.lastAffectedLines);
+          }
+        } else if (event === 'hypothesis_undo_adopted' && payload && payload.stageId) {
+          this.scrollToElement(`phase-section-${payload.stageId}`);
+        } else if ((event === 'stage_verified' || event === 'stage_reset') && payload && payload.stageId) {
           const st = AppState.stages[payload.stageId];
           if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
             this.flashCodeLines(payload.stageId, st.lastAffectedLines);
@@ -547,12 +549,28 @@ const StepwiseWorkbench = {
               this.prefillPromptForStage(newlyNext[0], { focus: false, isInitial: false });
             }
           }
-        } else if (event === 'branch_created' && payload && payload.forkedFromStageId) {
-          this.scrollToElement(`phase-section-${payload.forkedFromStageId}`);
-          const st = AppState.stages[payload.forkedFromStageId];
-          if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
-            this.flashCodeLines(payload.forkedFromStageId, st.lastAffectedLines);
+        } else if (event === 'hypothesis_created' && payload && payload.stageId) {
+          this.scrollToElement(`phase-section-${payload.stageId}`);
+          const hyp = AppState.localHypothesis;
+          if (hyp && hyp.lastAffectedLines && hyp.lastAffectedLines.length > 0) {
+            this.flashCodeLines(payload.stageId, hyp.lastAffectedLines, 'hypothesis');
           }
+        }
+      } else if (event === 'split_side_selected' && payload && payload.stageId) {
+        this.rerenderSinglePhaseSection(payload.stageId);
+        this.renderHeaderSync();
+        if (window.ArtifactRenderer) {
+          ArtifactRenderer.render(payload.stageId);
+        }
+      } else if (event === 'hypothesis_updated' && payload && payload.stageId) {
+        this.cancelAutoTyping({ clearInput: true, rerenderBar: false });
+        this.rerenderSinglePhaseSection(payload.stageId);
+        if (payload.affectedLines && payload.affectedLines.length > 0) {
+          this.flashCodeLines(payload.stageId, payload.affectedLines, 'hypothesis');
+        }
+        this.renderHeaderSync();
+        if (window.ArtifactRenderer) {
+          ArtifactRenderer.render(payload.stageId, { highlightSaturation: true });
         }
       } else if (event === 'intent_refined' && payload && payload.stageId) {
         this.handleIntentRefinedVisualSequence(payload);
@@ -574,8 +592,20 @@ const StepwiseWorkbench = {
         this.renderHeaderSync();
       } else if (event === 'assumption_updated' && payload) {
         this.cancelAutoTyping({ clearInput: true, rerenderBar: false });
-        this.patchCardAfterAssumptionChange(payload);
-        this.renderWorkspaceBranchBar();
+        if (AppState.isHypothesisActiveForStage && AppState.isHypothesisActiveForStage(payload.stageId)) {
+          this.rerenderSinglePhaseSection(payload.stageId);
+          if (payload.affectedLines && payload.affectedLines.length > 0) {
+            this.flashCodeLines(payload.stageId, payload.affectedLines, 'base');
+          }
+          if (Array.isArray(payload.impactedDownstream) && payload.impactedDownstream.length > 0) {
+            payload.impactedDownstream.forEach(depId => this.rerenderSinglePhaseSection(depId));
+          }
+          this.renderHeaderSync();
+          this.renderComposerContextBar();
+          this.syncChatInputState();
+        } else {
+          this.patchCardAfterAssumptionChange(payload);
+        }
         if (window.ArtifactRenderer) {
           const pulseIds = [payload.stageId, ...(payload.impactedDownstream || [])];
           ArtifactRenderer.render(null, { pulseStageIds: pulseIds, highlightSaturation: true });
@@ -603,7 +633,6 @@ const StepwiseWorkbench = {
           }
         });
         this.renderHeaderSync();
-        this.renderWorkspaceBranchBar();
         if (window.ArtifactRenderer) {
           const impacted = [
             ...(payload.bottleneckStages || []),
@@ -623,7 +652,6 @@ const StepwiseWorkbench = {
       } else if (event === 'load_evaluated' && payload) {
         this.patchCardExecutionOutput(payload.stageId);
         this.renderHeaderSync();
-        this.renderWorkspaceBranchBar();
         if (window.ArtifactRenderer) ArtifactRenderer.render(payload.stageId, { highlightSaturation: true });
       } else if (event === 'stage_ui_toggled' && payload && payload.stageId) {
         this.rerenderSinglePhaseSection(payload.stageId);
@@ -685,7 +713,6 @@ const StepwiseWorkbench = {
     }
 
     this.renderHeaderSync();
-    this.renderWorkspaceBranchBar();
     this.renderChatThread();
     this.renderEphemeralNotice(AppState.ephemeralNotice);
     this.renderComposerContextBar();
@@ -811,11 +838,10 @@ const StepwiseWorkbench = {
   },
 
   // ============================================================================
-  // RENDERIZADO INTEGRAL (HEADER + BARRA RAMAS + FASES VERTICALES + COMPOSITOR)
+  // RENDERIZADO INTEGRAL (HEADER + FASES VERTICALES + COMPOSITOR)
   // ============================================================================
   renderAll(pulseArtifactStageId = null, artifactOptions = {}) {
     this.renderHeaderSync();
-    this.renderWorkspaceBranchBar();
     this.renderChatThread();
     this.renderEphemeralNotice(AppState.ephemeralNotice);
     this.renderComposerContextBar();
@@ -840,105 +866,6 @@ const StepwiseWorkbench = {
 
     if (window.updateDeliverableButtonCTA) window.updateDeliverableButtonCTA();
     if (window.updateDesignerRequirementsBar) window.updateDesignerRequirementsBar();
-  },
-
-  // ============================================================================
-  // TIRA SEGMENTADA CONTEXTUAL DE HIPÓTESIS (VARIOLITE CHI '17 / SENSECAPE)
-  // Solo visible cuando existen >= 2 ramas activas (máx. 5)
-  // ============================================================================
-  renderWorkspaceBranchBar() {
-    const bar = document.getElementById('workspace-branch-bar');
-    if (!bar) return;
-
-    const branches = AppState.branches || [];
-    if (branches.length <= 1) {
-      bar.classList.add('hidden');
-      bar.innerHTML = '';
-      return;
-    }
-
-    bar.classList.remove('hidden');
-    const active = AppState.getActiveBranch();
-    const isAlt = Boolean(active && active.id !== 'branch-a');
-    const artifactPanel = document.getElementById('artifact-panel');
-    const isArtifactCollapsed = Boolean(artifactPanel && artifactPanel.classList.contains('panel-collapsed-right'));
-    const impact = (isAlt && isArtifactCollapsed) ? AppState.getBranchImpactSummary(active.id) : null;
-    const atLimit = branches.length >= AppState.MAX_ACTIVE_BRANCHES;
-
-    const tabsHtml = branches.map(b => {
-      const isSelected = b.id === AppState.activeBranchId;
-      const isBase = b.id === 'branch-a';
-      return `
-        <button
-          type="button"
-          role="tab"
-          aria-selected="${isSelected ? 'true' : 'false'}"
-          data-action="switch-branch"
-          data-branch-id="${this.esc(b.id)}"
-          class="branch-seg-tab px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${isSelected ? 'is-active' : ''}"
-          title="${this.esc(b.name)}"
-        >
-          <i data-lucide="${isBase ? 'layers' : 'git-branch'}" class="w-3.5 h-3.5 shrink-0"></i>
-          <span>${this.esc(b.shortName)}</span>
-        </button>
-      `;
-    }).join('');
-
-    // Acciones de cierre en rama alternativa + micro-resumen SOLO si el panel de Artefacto está cerrado
-    let altRowHtml = '';
-    if (isAlt) {
-      const collapsedDeltaHtml = (isArtifactCollapsed && impact)
-        ? `
-          <div id="branch-bar-collapsed-summary" class="flex items-center gap-2 flex-wrap text-xs">
-            <span class="theme-text-secondary font-semibold">vs. Base:</span>
-            <span class="font-mono font-bold theme-text-primary">Latencia ${impact.baseLatencyMs}→${impact.otherLatencyMs} ms · HDFS ${impact.baseHdfsGb}→${impact.otherHdfsGb} GB/h</span>
-            <button type="button" onclick="openArtifactPanel()" class="btn-secondary px-2 py-0.5 text-xs">Ver mapa</button>
-          </div>
-        `
-        : `<span class="text-xs theme-text-secondary">Comparativa de impacto activa en el panel derecho.</span>`;
-
-      altRowHtml = `
-        <div class="pt-2 mt-2 border-t theme-border flex items-center justify-between gap-2.5 flex-wrap">
-          ${collapsedDeltaHtml}
-          <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-            <button id="btn-adopt-branch" type="button" data-action="adopt-active-branch" class="btn-primary px-3 py-1 text-xs">
-              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
-              <span>Adoptar como principal</span>
-            </button>
-            <button id="btn-delete-branch" type="button" data-action="delete-active-branch" class="btn-danger px-2.5 py-1 text-xs">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Eliminar rama</span>
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    bar.innerHTML = `
-      <div class="max-w-[820px] w-full mx-auto">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="branch-seg-group flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Ramas e hipótesis activas">
-            ${tabsHtml}
-            <button
-              id="btn-branch-bar-new"
-              type="button"
-              data-action="open-fork-modal"
-              class="btn-secondary px-2.5 py-1.5 text-xs ${atLimit ? 'opacity-75' : ''}"
-              title="${atLimit ? 'Límite de 5 ramas alcanzado' : 'Crear nueva hipótesis alternativa'}"
-            >
-              <i data-lucide="plus" class="w-3.5 h-3.5 text-emerald-500"></i>
-              <span>Nueva rama (${branches.length}/${AppState.MAX_ACTIVE_BRANCHES})</span>
-            </button>
-          </div>
-          <button id="btn-branch-bar-compare" type="button" data-action="open-compare-modal" class="btn-secondary px-2.5 py-1.5 text-xs shrink-0">
-            <i data-lucide="columns-2" class="w-3.5 h-3.5 text-brand-500"></i>
-            <span>Comparar código</span>
-          </button>
-        </div>
-        ${altRowHtml}
-      </div>
-    `;
-    if (window.lucide) lucide.createIcons();
   },
 
   // ============================================================================
@@ -992,26 +919,27 @@ const StepwiseWorkbench = {
   },
 
   // ============================================================================
-  // NOTIFICACIÓN EFÍMERA DE DESHACER AL ELIMINAR RAMA (5 SEGUNDOS)
+  // NOTIFICACIÓN EFÍMERA DE DESHACER AL ADOPTAR HIPÓTESIS (5 SEGUNDOS)
   // ============================================================================
-  showBranchUndoBanner(removedBranch, durationMs = 5000) {
+  showAdoptUndoBanner(stageId, adoptedHyp, durationMs = 5000) {
     const el = document.getElementById('ephemeral-undo-banner');
     if (!el) return;
 
     clearTimeout(this._undoFadeTimer);
     clearTimeout(this._undoClearTimer);
 
+    const hypTitle = adoptedHyp && adoptedHyp.title ? adoptedHyp.title : `Hipótesis Etapa ${stageId}`;
     el.classList.remove('hidden', 'ephemeral-fading-out');
     el.innerHTML = `
-      <div class="ephemeral-banner px-3.5 py-2 rounded-xl surface-1 border border-amber-500/60 flex items-center justify-between gap-2.5 text-xs shadow-sm animate-attention-once">
+      <div class="ephemeral-banner px-3.5 py-2 rounded-xl surface-1 border border-emerald-500/60 flex items-center justify-between gap-2.5 text-xs shadow-sm animate-attention-once" data-adopt-undo-banner="${this.esc(stageId)}">
         <div class="flex items-center gap-2 min-w-0">
-          <i data-lucide="undo-2" class="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true"></i>
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true"></i>
           <span class="theme-text-primary font-semibold truncate">
-            Rama «${this.esc(removedBranch.shortName)}» eliminada.
+            Hipótesis «${this.esc(hypTitle)}» adoptada en Etapa ${this.esc(stageId)}.
           </span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="btn-ephemeral-undo-branch" type="button" data-action="undo-remove-branch" class="btn-warning px-3 py-1 text-xs">
+          <button id="btn-ephemeral-undo-adopt" type="button" data-action="undo-adopt-hypothesis" class="btn-warning px-3 py-1 text-xs">
             <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
             <span>Deshacer</span>
           </button>
@@ -1049,9 +977,12 @@ const StepwiseWorkbench = {
     if (!threadEl) return;
 
     if (this._frozenForEval || this.isBlockedByEvalGate()) {
+      threadEl.classList.remove('has-split-card');
       threadEl.innerHTML = '';
       return;
     }
+
+    threadEl.classList.toggle('has-split-card', Boolean(AppState.localHypothesis));
 
     const parts = [this.buildWelcomeSectionHtml()];
     parts.push(this.buildVerticalPhasesFlowHtml());
@@ -1486,6 +1417,7 @@ const StepwiseWorkbench = {
         }, 1600);
       }
       this.patchCardExecutionOutput(stageId);
+      this.patchStageLoadBannerUI(stageId);
       if (Array.isArray(impactedDownstream) && impactedDownstream.length > 0) {
         impactedDownstream.forEach(depId => this.rerenderSinglePhaseSection(depId));
       }
@@ -1494,7 +1426,6 @@ const StepwiseWorkbench = {
 
     const applyArtifactFinishStep = () => {
       this._refiningAnimStageId = null;
-      this.renderWorkspaceBranchBar();
       if (window.ArtifactRenderer) {
         if (prefersReduced) {
           ArtifactRenderer.render(null, { instant: true });
@@ -1691,19 +1622,493 @@ const StepwiseWorkbench = {
     return `<span class="stage-status-badge text-xs font-mono font-bold px-2.5 py-1 rounded-full badge-brand inline-flex items-center gap-1.5" data-stage-status="${stageId}" data-verify-state="pending"><i data-lucide="clock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i><span>Pendiente de verificación</span></span>`;
   },
 
+  // ============================================================================
+  // INDICADOR DIRECTO DE CARGA (ev/s) EN CABECERA DE ETAPA Y DE HIPÓTESIS
+  // ============================================================================
+  getLiveStageEval(stageId, explicitStage = null) {
+    const st = explicitStage || AppState.stages[stageId];
+    if (!st) return null;
+    if (st.executionResult && st.executionResult.loadRate === AppState.globalLoadRate) {
+      return st.executionResult;
+    }
+    return PipelineSimulator.evaluateStage(
+      stageId,
+      st.params,
+      AppState.globalLoadRate,
+      st.customAssumptions || [],
+      AppState.getUpstreamContext()
+    );
+  },
+
+  buildLoadHealthBannerHtml(stageId, evalRes, { side = 'base', compact = false } = {}) {
+    const res = evalRes || this.getLiveStageEval(stageId);
+    if (!res) return '';
+
+    const rateShort = PipelineSimulator.formatRateShort(res.loadRate || AppState.globalLoadRate);
+    const status = res.status || 'healthy';
+    const isHealthy = status === 'healthy';
+    const isBottleneck = status === 'bottleneck';
+
+    if (compact) {
+      if (isHealthy) {
+        return `
+          <span
+            class="stage-load-pill is-healthy font-mono"
+            data-load-health-pill="${stageId}"
+            data-load-status="healthy"
+          >✓ Soporta ${this.esc(rateShort)}</span>
+        `;
+      }
+      return `
+        <span
+          class="stage-load-pill ${isBottleneck ? 'is-bottleneck' : 'is-degraded'} font-mono"
+          data-load-health-pill="${stageId}"
+          data-load-status="${this.esc(status)}"
+        >⚠ Sobrecarga ${this.esc(rateShort)} (${res.latencyMs} ms)</span>
+      `;
+    }
+
+    if (isHealthy) {
+      return `
+        <div
+          class="stage-load-banner is-healthy"
+          data-load-health-banner="${stageId}"
+          data-load-side="${this.esc(side)}"
+          data-load-status="healthy"
+          role="status"
+        >
+          <div class="stage-load-banner-text">
+            <span class="stage-load-icon font-mono" aria-hidden="true">✓</span>
+            <span><strong>Soporta ${this.esc(rateShort)}</strong> · Latencia ~${res.latencyMs} ms</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const alertLead = (isBottleneck || (res.loadRate || AppState.globalLoadRate) >= 10000)
+      ? `Sobrecarga a ${rateShort}`
+      : `Ajuste requerido a ${rateShort}`;
+    const alertReason = isBottleneck
+      ? `Cuello de botella (${res.latencyMs} ms)`
+      : `Latencia alta (${res.latencyMs} ms)`;
+
+    return `
+      <div
+        class="stage-load-banner ${isBottleneck ? 'is-bottleneck' : 'is-degraded'}"
+        data-load-health-banner="${stageId}"
+        data-load-side="${this.esc(side)}"
+        data-load-status="${this.esc(status)}"
+        role="alert"
+      >
+        <div class="stage-load-banner-text">
+          <span class="stage-load-icon font-mono" aria-hidden="true">⚠</span>
+          <span><strong>${this.esc(alertLead)}</strong> · ${this.esc(alertReason)}</span>
+        </div>
+        ${res.optimalFix ? `
+          <button
+            type="button"
+            data-action="apply-optimal-fix"
+            data-stage-id="${stageId}"
+            data-split-side="${this.esc(side)}"
+            title="${this.esc(res.optimalFix.label)}"
+            class="btn-load-optimize shrink-0"
+          >
+            <i data-lucide="zap" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+            <span>Optimizar</span>
+          </button>
+        ` : ''}
+      </div>
+    `;
+  },
+
+  patchStageLoadBannerUI(stageId) {
+    const st = AppState.stages[stageId];
+    if (!st) return;
+    const evalRes = this.getLiveStageEval(stageId, st);
+    const banner = document.querySelector(`[data-load-health-banner="${stageId}"][data-load-side="base"]`);
+    if (banner) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = this.buildLoadHealthBannerHtml(stageId, evalRes, { side: 'base' }).trim();
+      const fresh = tmp.firstElementChild;
+      if (fresh) banner.replaceWith(fresh);
+    }
+    const pill = document.querySelector(`[data-load-health-pill="${stageId}"]`);
+    if (pill) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = this.buildLoadHealthBannerHtml(stageId, evalRes, { side: 'base', compact: true }).trim();
+      const fresh = tmp.firstElementChild;
+      if (fresh) pill.replaceWith(fresh);
+    }
+  },
+
+  // Diff exacto por líneas (LCS) para resaltar solo las líneas modificadas en la hipótesis derecha
+  computeChangedLineIndices(baseLines, hypLines) {
+    const a = (baseLines || []).map(l => (typeof l === 'string' ? l : l.text));
+    const b = (hypLines || []).map(l => (typeof l === 'string' ? l : l.text));
+    const m = a.length;
+    const n = b.length;
+    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+
+    for (let i = m - 1; i >= 0; i -= 1) {
+      for (let j = n - 1; j >= 0; j -= 1) {
+        if (a[i] === b[j]) dp[i][j] = 1 + dp[i + 1][j + 1];
+        else dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+
+    const matchedB = new Set();
+    let i = 0;
+    let j = 0;
+    while (i < m && j < n) {
+      if (a[i] === b[j]) {
+        matchedB.add(j);
+        i += 1;
+        j += 1;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        i += 1;
+      } else {
+        j += 1;
+      }
+    }
+
+    const changed = new Set();
+    for (let k = 0; k < n; k += 1) {
+      if (!matchedB.has(k)) changed.add(k);
+    }
+    return changed;
+  },
+
+  buildSplitAssumptionFieldHtml(stageId, params, item, side, isChangedFromBase = false) {
+    const currentVal = params[item.key];
+    const fieldId = `assump-${side}-${stageId}-${item.key}`;
+    const diffCls = isChangedFromBase ? 'split-diff-changed' : '';
+    const diffPill = isChangedFromBase
+      ? '<span class="split-diff-badge font-mono">Modificado</span>'
+      : '';
+
+    if (item.control === 'select') {
+      return `
+        <div class="split-assump-row ${diffCls}" data-assumption-row="${side}-${stageId}-${item.key}" data-split-diff="${isChangedFromBase ? 'true' : 'false'}">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <label for="${fieldId}" class="text-xs font-bold theme-text-primary">${this.esc(item.label)}</label>
+            ${diffPill}
+          </div>
+          <select
+            id="${fieldId}"
+            data-assumption-select="true"
+            data-stage-id="${stageId}"
+            data-split-side="${side}"
+            data-param-key="${item.key}"
+            class="w-full theme-input rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            ${item.options.map(opt => `<option value="${this.esc(opt.value)}" ${String(currentVal) === String(opt.value) ? 'selected' : ''}>${this.esc(opt.label)}</option>`).join('')}
+          </select>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="split-assump-row ${diffCls}" data-assumption-row="${side}-${stageId}-${item.key}" data-split-diff="${isChangedFromBase ? 'true' : 'false'}">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span id="${fieldId}-lbl" class="text-xs font-bold theme-text-primary">${this.esc(item.label)}</span>
+          ${diffPill}
+        </div>
+        <div class="flex flex-wrap gap-1.5 pt-0.5" role="group" aria-labelledby="${fieldId}-lbl">
+          ${item.options.map(opt => {
+            const active = String(currentVal) === String(opt.value);
+            return `
+              <button
+                type="button"
+                data-action="set-assumption-chip"
+                data-stage-id="${stageId}"
+                data-split-side="${side}"
+                data-param-key="${item.key}"
+                data-param-value="${this.esc(opt.value)}"
+                aria-pressed="${active ? 'true' : 'false'}"
+                class="assumption-chip px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${active ? 'is-selected' : ''}"
+              >${this.esc(opt.label)}</button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  buildSplitCodeBlockHtml(stageId, stageLang, filename, lines, side, changedLineSet = null) {
+    return `
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="text-xs font-bold theme-text-primary font-mono truncate">${this.esc(filename)}</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${side === 'hypothesis' && changedLineSet && changedLineSet.size > 0
+            ? `<span class="split-diff-badge font-mono">${changedLineSet.size} ${changedLineSet.size === 1 ? 'línea' : 'líneas'}</span>`
+            : ''}
+          <button type="button" data-action="copy-stage-code" data-stage-id="${stageId}" data-split-side="${side}" class="btn-ghost-action px-2 py-0.5 text-xs">
+            <i data-lucide="copy" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span>Copiar</span>
+          </button>
+        </div>
+      </div>
+      <div class="split-code-scroll code-surface rounded-xl border theme-border" role="region" aria-label="Código ${side === 'hypothesis' ? 'de hipótesis' : 'base'} ${this.esc(filename)}">
+        <pre class="split-code-pre font-mono text-xs m-0">${lines.map((lineObj, idx) => {
+          const lineNum = idx + 1;
+          const text = typeof lineObj === 'string' ? lineObj : lineObj.text;
+          const highlighted = CodeTemplates.highlightLine(text, stageLang);
+          const isDiff = Boolean(changedLineSet && changedLineSet.has(idx));
+          return `<div class="code-line flex items-baseline px-2.5 py-0.5 ${isDiff ? 'split-code-line-diff' : ''}" data-stage-code-line="${side}-${stageId}-${lineNum}" data-code-diff="${isDiff ? 'true' : 'false'}"><span class="code-line-num select-none w-7 pr-2 text-right shrink-0">${lineNum}</span><span class="code-line-content flex-1 whitespace-pre">${highlighted}</span></div>`;
+        }).join('')}</pre>
+      </div>
+    `;
+  },
+
+  buildSplitStageCardHtml(stageId) {
+    const st = AppState.stages[stageId];
+    const hyp = AppState.localHypothesis;
+    const pal = AppState.getStagePalette(stageId);
+    const isDes = window.isDesignerMode && window.isDesignerMode();
+    const statusBadge = `<span data-stage-status-wrap="${stageId}">${this.buildStageStatusBadgeHtml(stageId)}</span>`;
+
+    const isBaseActive = hyp.selectedSide === 'base';
+    const isHypActive = hyp.selectedSide === 'hypothesis';
+
+    const upstream = AppState.getUpstreamContext();
+    const baseEval = this.getLiveStageEval(stageId, st);
+    const hypEval = PipelineSimulator.evaluateStage(stageId, hyp.params, AppState.globalLoadRate, hyp.customAssumptions || [], upstream);
+    hyp.executionResult = hypEval;
+
+    const schema = CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || [];
+    const coreItems = schema.filter(item => item.tier !== 'advanced');
+    const advItems = schema.filter(item => item.tier === 'advanced');
+    const showAdv = Boolean(st.showAdvancedAssumptions || hyp.showAdvancedAssumptions);
+
+    const changedKeys = new Set(
+      schema
+        .filter(item => String(st.params[item.key]) !== String(hyp.params[item.key]))
+        .map(item => item.key)
+    );
+    const baseCustomSet = new Set(st.customAssumptions || []);
+    const addedCustom = (hyp.customAssumptions || []).filter(c => !baseCustomSet.has(c));
+    const totalDiffAssumps = changedKeys.size + addedCustom.length;
+
+    const baseGen = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions || [], upstream, []);
+    const hypGen = CodeTemplates.generateStageCode(stageId, hyp.params, hyp.customAssumptions || [], upstream, []);
+    const baseLines = st.manualCode !== null ? st.manualCode.split('\n').map(text => ({ text })) : baseGen.lines;
+    const hypLines = hyp.manualCode !== null ? hyp.manualCode.split('\n').map(text => ({ text })) : hypGen.lines;
+    const changedCodeLines = this.computeChangedLineIndices(baseLines, hypLines);
+
+    const baseCoreHtml = coreItems.map(item => this.buildSplitAssumptionFieldHtml(stageId, st.params, item, 'base', false)).join('');
+    const hypCoreHtml = coreItems.map(item => this.buildSplitAssumptionFieldHtml(stageId, hyp.params, item, 'hypothesis', changedKeys.has(item.key))).join('');
+    const baseAdvHtml = showAdv ? advItems.map(item => this.buildSplitAssumptionFieldHtml(stageId, st.params, item, 'base', false)).join('') : '';
+    const hypAdvHtml = showAdv ? advItems.map(item => this.buildSplitAssumptionFieldHtml(stageId, hyp.params, item, 'hypothesis', changedKeys.has(item.key))).join('') : '';
+
+    const baseCustomHtml = (st.customAssumptions || []).length > 0 ? `
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        ${st.customAssumptions.map((txt, idx) => `
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg badge-brand text-xs font-medium">
+            <span>+ ${this.esc(txt)}</span>
+            <button type="button" data-action="remove-custom-assumption" data-stage-id="${stageId}" data-split-side="base" data-custom-idx="${idx}" aria-label="Quitar parámetro ${this.esc(txt)}" class="cursor-pointer font-bold px-1">×</button>
+          </span>
+        `).join('')}
+      </div>
+    ` : '';
+
+    const hypCustomHtml = (hyp.customAssumptions || []).length > 0 ? `
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        ${hyp.customAssumptions.map((txt, idx) => {
+          const isNew = !baseCustomSet.has(txt);
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg ${isNew ? 'split-diff-badge' : 'badge-brand'} text-xs font-medium">
+              <span>+ ${this.esc(txt)}</span>
+              <button type="button" data-action="remove-custom-assumption" data-stage-id="${stageId}" data-split-side="hypothesis" data-custom-idx="${idx}" aria-label="Quitar parámetro ${this.esc(txt)}" class="cursor-pointer font-bold px-1">×</button>
+            </span>
+          `;
+        }).join('')}
+      </div>
+    ` : '';
+
+    return `
+      <article
+        id="stage-card-${stageId}"
+        data-stage-id="${stageId}"
+        data-split-card="true"
+        data-active-split-side="${this.esc(hyp.selectedSide)}"
+        class="ai-stepwise-card is-split-card rounded-2xl surface-1 border theme-border shadow-sm overflow-hidden"
+        style="border-left: 5px solid ${pal.accent};"
+      >
+        <!-- CABECERA COMPARTIDA DE LA ETAPA -->
+        <header class="px-5 py-3.5 border-b theme-border space-y-2">
+          <div class="flex items-start justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xs font-mono font-bold px-2 py-1 rounded-lg shrink-0" style="background-color: ${pal.badgeBg}; color: ${pal.badgeText}; border: 1px solid ${pal.border};">
+                ${pal.symbol} Etapa ${stageId}
+              </span>
+              <div class="min-w-0">
+                <h2 class="text-sm font-extrabold theme-text-primary leading-snug">${this.esc(st.label)}</h2>
+                <span class="text-xs font-mono theme-text-secondary">
+                  ${isDes ? `HTA ${this.esc(st.htaCode)} · Plan 2.3 · Split Card local · ${this.esc(st.filename)}` : `Vista lado a lado · Base vs. 1 Hipótesis · ${this.esc(st.filename)}`}
+                </span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+              ${statusBadge}
+              <button type="button" data-action="fork-from-stage" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1 text-xs" title="Elegir otra hipótesis para reemplazar la columna derecha">
+                <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-500" aria-hidden="true"></i>
+                <span>Cambiar hipótesis</span>
+              </button>
+              <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Preguntar en esta etapa">
+                <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500" aria-hidden="true"></i>
+                <span>Preguntar</span>
+              </button>
+            </div>
+          </div>
+          <p class="text-xs theme-text-secondary leading-snug">${this.esc(st.subgoal)}</p>
+        </header>
+
+        <!-- SPLIT CARD LOCAL DE 2 COLUMNAS ALINEADAS (BASE vs. 1 HIPÓTESIS) -->
+        <div class="p-4 surface-2">
+          <div class="split-card-grid" data-split-card-grid="${stageId}">
+            <!-- FILA 1: CABECERAS DE COLUMNA + INDICADOR DE CARGA EN VIVO -->
+            <div class="split-col-cell split-col-header split-side-base ${isBaseActive ? 'is-active-side' : ''}" data-split-col="base" data-stage-id="${stageId}">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <i data-lucide="layers" class="w-3.5 h-3.5 text-sky-500 shrink-0" aria-hidden="true"></i>
+                  <h3 class="text-xs font-extrabold theme-text-primary truncate">Configuración Base</h3>
+                </div>
+                <button
+                  type="button"
+                  data-action="select-split-side"
+                  data-split-side="base"
+                  data-stage-id="${stageId}"
+                  aria-pressed="${isBaseActive ? 'true' : 'false'}"
+                  class="split-active-pill ${isBaseActive ? 'badge-brand' : 'btn-ghost-action'}"
+                >${isBaseActive ? '● Activa en mapa' : 'Ver en mapa'}</button>
+              </div>
+              <p class="text-xs theme-text-secondary leading-snug">Referencia actual de la Etapa ${stageId}</p>
+              ${this.buildLoadHealthBannerHtml(stageId, baseEval, { side: 'base' })}
+            </div>
+
+            <div class="split-col-cell split-col-header split-side-hypothesis ${isHypActive ? 'is-active-side' : ''}" data-split-col="hypothesis" data-stage-id="${stageId}">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-hidden="true"></i>
+                  <h3 class="text-xs font-extrabold theme-text-primary truncate">Hipótesis activa</h3>
+                </div>
+                <button
+                  type="button"
+                  data-action="select-split-side"
+                  data-split-side="hypothesis"
+                  data-stage-id="${stageId}"
+                  aria-pressed="${isHypActive ? 'true' : 'false'}"
+                  class="split-active-pill ${isHypActive ? 'badge-brand' : 'btn-ghost-action'}"
+                >${isHypActive ? '● Activa en mapa' : 'Ver en mapa'}</button>
+              </div>
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <p class="text-xs theme-text-primary font-semibold leading-snug truncate" title="${this.esc(hyp.title)}">${this.esc(hyp.title)}</p>
+                ${totalDiffAssumps > 0 ? `<span class="split-diff-badge font-mono shrink-0">${totalDiffAssumps} ${totalDiffAssumps === 1 ? 'cambio' : 'cambios'}</span>` : ''}
+              </div>
+              ${this.buildLoadHealthBannerHtml(stageId, hypEval, { side: 'hypothesis' })}
+            </div>
+
+            <!-- FILA 2: ASUNCIONES ALINEADAS (BASE vs. HIPÓTESIS CON DIFF) -->
+            <div class="split-col-cell split-col-assumptions split-side-base ${isBaseActive ? 'is-active-side' : ''}" data-split-col="base" data-stage-id="${stageId}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold theme-text-primary">Asunciones Base</span>
+                ${advItems.length > 0 ? `
+                  <button type="button" data-action="toggle-advanced-assumptions" data-stage-id="${stageId}" aria-expanded="${showAdv ? 'true' : 'false'}" class="btn-ghost-action px-2 py-0.5 text-xs">
+                    <span>${showAdv ? 'Ocultar extra' : `Más (${advItems.length})`}</span>
+                  </button>
+                ` : ''}
+              </div>
+              <div class="space-y-2.5">
+                ${baseCoreHtml}
+                ${baseAdvHtml}
+                ${baseCustomHtml}
+              </div>
+            </div>
+
+            <div class="split-col-cell split-col-assumptions split-side-hypothesis ${isHypActive ? 'is-active-side' : ''}" data-split-col="hypothesis" data-stage-id="${stageId}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold theme-text-primary">Asunciones Hipótesis</span>
+                ${advItems.length > 0 ? `
+                  <button type="button" data-action="toggle-advanced-assumptions" data-stage-id="${stageId}" aria-expanded="${showAdv ? 'true' : 'false'}" class="btn-ghost-action px-2 py-0.5 text-xs">
+                    <span>${showAdv ? 'Ocultar extra' : `Más (${advItems.length})`}</span>
+                  </button>
+                ` : ''}
+              </div>
+              <div class="space-y-2.5">
+                ${hypCoreHtml}
+                ${hypAdvHtml}
+                ${hypCustomHtml}
+              </div>
+            </div>
+
+            <!-- FILA 3: CÓDIGO REACTIVO ALINEADO (BASE vs. HIPÓTESIS CON DIFF DE LÍNEAS) -->
+            <div class="split-col-cell split-col-code split-side-base ${isBaseActive ? 'is-active-side' : ''}" data-split-col="base" data-stage-id="${stageId}">
+              ${this.buildSplitCodeBlockHtml(stageId, st.language, st.filename, baseLines, 'base', null)}
+            </div>
+
+            <div class="split-col-cell split-col-code split-side-hypothesis ${isHypActive ? 'is-active-side' : ''}" data-split-col="hypothesis" data-stage-id="${stageId}">
+              ${this.buildSplitCodeBlockHtml(stageId, st.language, st.filename, hypLines, 'hypothesis', changedCodeLines)}
+            </div>
+
+            <!-- FILA 4: RESOLUCIÓN EN 1 CLIC (BASE vs. ADOPTAR HIPÓTESIS / DESCARTAR) -->
+            <div class="split-col-cell split-col-footer split-side-base ${isBaseActive ? 'is-active-side' : ''}" data-split-col="base" data-stage-id="${stageId}">
+              <div id="verify-panel-${stageId}" data-verify-panel="${stageId}" class="w-full">
+                ${this.buildVerificationPanelHtml(st)}
+              </div>
+            </div>
+
+            <div class="split-col-cell split-col-footer split-side-hypothesis ${isHypActive ? 'is-active-side' : ''}" data-split-col="hypothesis" data-stage-id="${stageId}">
+              <div class="flex items-center justify-end gap-2 flex-wrap w-full">
+                <button
+                  id="btn-discard-hypothesis-${stageId}"
+                  type="button"
+                  data-action="discard-stage-hypothesis"
+                  data-stage-id="${stageId}"
+                  class="btn-secondary px-3 py-2 text-xs"
+                >
+                  <i data-lucide="x" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                  <span>Descartar</span>
+                </button>
+                <button
+                  id="btn-adopt-hypothesis-${stageId}"
+                  type="button"
+                  data-action="adopt-stage-hypothesis"
+                  data-stage-id="${stageId}"
+                  class="btn-primary px-3.5 py-2 text-xs"
+                >
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                  <span>Adoptar hipótesis</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-REGIÓN 5: PREGUNTAS Y EXPLICACIONES ANIDADAS EN ESTA FASE -->
+        ${this.buildNestedQaSectionHtml(st)}
+      </article>
+    `;
+  },
+
   buildStageCardHtml(stageId) {
+    if (AppState.isHypothesisActiveForStage && AppState.isHypothesisActiveForStage(stageId)) {
+      return this.buildSplitStageCardHtml(stageId);
+    }
+
     const st = AppState.stages[stageId];
     const pal = AppState.getStagePalette(stageId);
     const isDes = window.isDesignerMode && window.isDesignerMode();
     const isStale = Boolean(st.staleUpstream);
     const qaCount = (st.nestedQuestions || []).length;
     const statusBadge = `<span data-stage-status-wrap="${stageId}">${this.buildStageStatusBadgeHtml(stageId)}</span>`;
+    const liveEval = this.getLiveStageEval(stageId, st);
 
-    // Punto de creación local de ramas: estilo contorno discreto para no competir con Verificar
+    // Punto de creación local del Split Card (1 hipótesis lado a lado)
     const forkButtonHtml = st.verified ? `
-      <button type="button" data-action="fork-from-stage" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Explorar una alternativa técnica desde esta etapa sin alterar la rama base">
+      <button type="button" data-action="fork-from-stage" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Abrir una hipótesis lado a lado sin alterar la configuración base">
         <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-500" aria-hidden="true"></i>
-        <span>Bifurcar</span>
+        <span>Bifurcar etapa</span>
       </button>
     ` : '';
 
@@ -1736,7 +2141,7 @@ const StepwiseWorkbench = {
       </div>
     ` : '');
 
-    // Vista compacta colapsada para fases ya verificadas (reduce scroll sin perder contexto)
+    // Vista compacta colapsada para fases ya verificadas (reduce scroll manteniendo señal directa de carga)
     if (st.collapsed) {
       const paramSummary = window.ArtifactRenderer ? ArtifactRenderer.getNodeParamSummary(st) : '';
       return `
@@ -1747,12 +2152,13 @@ const StepwiseWorkbench = {
           style="border-left: 5px solid ${pal.accent};"
         >
           <div class="px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-            <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
+            <div class="flex items-center gap-2 min-w-0 flex-wrap">
               <span class="text-xs font-mono font-bold px-2 py-0.5 rounded-lg shrink-0" style="background-color: ${pal.badgeBg}; color: ${pal.badgeText}; border: 1px solid ${pal.border};">
                 ${pal.symbol} ${stageId}
               </span>
               <h2 class="text-xs font-extrabold theme-text-primary">${this.esc(st.railTitle)}</h2>
               ${statusBadge}
+              ${this.buildLoadHealthBannerHtml(stageId, liveEval, { side: 'base', compact: true })}
               ${paramSummary ? `<span class="text-xs font-mono px-2 py-0.5 rounded surface-2 theme-text-secondary">${this.esc(paramSummary)}</span>` : ''}
               ${qaCount > 0 ? `<span class="text-xs font-mono px-2 py-0.5 rounded badge-brand">${qaCount} ${qaCount === 1 ? 'consulta' : 'consultas'}</span>` : ''}
             </div>
@@ -1790,7 +2196,7 @@ const StepwiseWorkbench = {
         class="ai-stepwise-card rounded-2xl surface-1 border theme-border shadow-sm overflow-hidden ${AppState.activeStageId === stageId ? 'is-focused-card' : ''} ${hideCard}"
         style="border-left: 5px solid ${pal.accent};"
       >
-        <!-- SUB-REGIÓN 1: CABECERA Y SÍNTESIS -->
+        <!-- SUB-REGIÓN 1: CABECERA, SÍNTESIS E INDICADOR DE CARGA (ev/s) -->
         <header data-seq-step="1" class="px-5 py-4 space-y-3 ${hideStep1}">
           <div class="flex items-start justify-between gap-3 flex-wrap">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -1822,6 +2228,8 @@ const StepwiseWorkbench = {
 
           <p class="text-xs theme-text-secondary leading-snug">${this.esc(st.subgoal)}</p>
 
+          ${this.buildLoadHealthBannerHtml(stageId, liveEval, { side: 'base' })}
+
           ${isDes && st.rubricBadge ? `
             <div class="flex items-center gap-2 flex-wrap text-xs">
               <span class="px-2.5 py-0.5 rounded-md badge-brand font-mono">${this.esc(st.rubricBadge)}</span>
@@ -1831,7 +2239,7 @@ const StepwiseWorkbench = {
 
         ${staleBannerHtml}
 
-        <!-- SUB-REGIÓN 2: ASUNCIONES EDITABLES + CARGA + RESTABLECER -->
+        <!-- SUB-REGIÓN 2: ASUNCIONES EDITABLES + RESTABLECER -->
         <section data-seq-step="2" class="px-5 py-4 surface-2 border-t theme-border space-y-3 ${hideStep2}" aria-labelledby="assump-head-${stageId}">
           ${this.buildAssumptionsSectionInnerHtml(st)}
         </section>
@@ -2248,6 +2656,7 @@ const StepwiseWorkbench = {
     }
 
     this.patchStageVerificationUI(stageId);
+    this.patchStageLoadBannerUI(stageId);
 
     if (Array.isArray(impactedDownstream) && impactedDownstream.length > 0) {
       impactedDownstream.forEach(depId => this.rerenderSinglePhaseSection(depId));
@@ -2313,6 +2722,10 @@ const StepwiseWorkbench = {
   },
 
   rerenderSinglePhaseSection(stageId) {
+    const threadEl = document.getElementById('chat-thread');
+    if (threadEl) {
+      threadEl.classList.toggle('has-split-card', Boolean(AppState.localHypothesis));
+    }
     const existing = document.getElementById(`phase-section-${stageId}`);
     if (!existing) return;
     const unlockedIds = (AppState.unlockOrder || []).filter(id => AppState.isStageUnlocked(id));
@@ -2329,13 +2742,20 @@ const StepwiseWorkbench = {
     }
   },
 
-  flashCodeLines(stageId, lineNumbers) {
+  flashCodeLines(stageId, lineNumbers, splitSide = null) {
     if (!Array.isArray(lineNumbers) || lineNumbers.length === 0) return;
-    const key = `lines-${stageId}`;
+    const key = `lines-${splitSide || 'single'}-${stageId}`;
     clearTimeout(this._flashTimers[key]);
 
+    const getLineEl = (num) => {
+      if (splitSide) {
+        return document.querySelector(`[data-stage-code-line="${splitSide}-${stageId}-${num}"]`);
+      }
+      return document.querySelector(`[data-stage-code-line="${stageId}-${num}"]`);
+    };
+
     lineNumbers.forEach(num => {
-      const lineEl = document.querySelector(`[data-stage-code-line="${stageId}-${num}"]`);
+      const lineEl = getLineEl(num);
       if (lineEl) {
         lineEl.classList.remove('code-line-flash');
         void lineEl.offsetWidth;
@@ -2345,7 +2765,7 @@ const StepwiseWorkbench = {
 
     this._flashTimers[key] = setTimeout(() => {
       lineNumbers.forEach(num => {
-        const lineEl = document.querySelector(`[data-stage-code-line="${stageId}-${num}"]`);
+        const lineEl = getLineEl(num);
         if (lineEl) lineEl.classList.remove('code-line-flash');
       });
     }, 480);
@@ -2922,10 +3342,23 @@ const StepwiseWorkbench = {
   bindGlobalDelegation() {
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
-      if (!btn) return;
+      if (!btn) {
+        // Clic directo sobre cualquiera de las dos columnas del Split Card la activa en el mapa lateral
+        if (!e.target.closest('select, input, textarea, button, a')) {
+          const splitCol = e.target.closest('[data-split-col]');
+          if (splitCol) {
+            const side = splitCol.getAttribute('data-split-col');
+            if (side && AppState.selectSplitSide) {
+              AppState.selectSplitSide(side);
+            }
+          }
+        }
+        return;
+      }
 
       const action = btn.getAttribute('data-action');
       const stageId = btn.getAttribute('data-stage-id');
+      const splitSide = btn.getAttribute('data-split-side');
 
       if (action === 'dismiss-ephemeral') {
         AppState.dismissEphemeralNotice();
@@ -2984,11 +3417,21 @@ const StepwiseWorkbench = {
         if (preset) AppState.applyIntentRefinement(stageId, preset.expectation, preset.idealPrompt, preset.patch || null);
       } else if (action === 'set-assumption-chip') {
         AppState.dismissEphemeralNotice();
-        AppState.updateStageAssumption(stageId, btn.getAttribute('data-param-key'), btn.getAttribute('data-param-value'));
+        if (splitSide === 'hypothesis') {
+          AppState.updateHypothesisAssumption(stageId, btn.getAttribute('data-param-key'), btn.getAttribute('data-param-value'));
+        } else {
+          if (splitSide === 'base' && AppState.selectSplitSide) AppState.selectSplitSide('base');
+          AppState.updateStageAssumption(stageId, btn.getAttribute('data-param-key'), btn.getAttribute('data-param-value'));
+        }
       } else if (action === 'toggle-advanced-assumptions') {
         AppState.toggleAdvancedAssumptions(stageId);
       } else if (action === 'remove-custom-assumption') {
-        AppState.removeCustomAssumption(stageId, parseInt(btn.getAttribute('data-custom-idx'), 10));
+        const idx = parseInt(btn.getAttribute('data-custom-idx'), 10);
+        if (splitSide === 'hypothesis') {
+          AppState.removeHypothesisCustomAssumption(stageId, idx);
+        } else {
+          AppState.removeCustomAssumption(stageId, idx);
+        }
       } else if (action === 'set-global-load-rate' || action === 'set-load-rate') {
         AppState.dismissEphemeralNotice();
         AppState.setGlobalLoadRate(parseInt(btn.getAttribute('data-rate'), 10));
@@ -3006,7 +3449,11 @@ const StepwiseWorkbench = {
           }, 120);
         }
       } else if (action === 'apply-optimal-fix') {
-        AppState.applyOptimalBottleneckFix(stageId);
+        if (splitSide === 'hypothesis') {
+          AppState.applyOptimalFixToHypothesis(stageId);
+        } else {
+          AppState.applyOptimalBottleneckFix(stageId);
+        }
       } else if (action === 'sync-reverify') {
         AppState.syncAndReverifyStage(stageId);
       } else if (action === 'sync-all-dependents') {
@@ -3019,7 +3466,15 @@ const StepwiseWorkbench = {
       } else if (action === 'toggle-code-edit') {
         AppState.toggleCodeEditMode(stageId);
       } else if (action === 'copy-stage-code') {
-        const code = AppState.getStageCodeText(stageId);
+        let code = '';
+        if (splitSide === 'hypothesis' && AppState.localHypothesis && AppState.localHypothesis.stageId === stageId) {
+          const hyp = AppState.localHypothesis;
+          code = hyp.manualCode !== null
+            ? hyp.manualCode
+            : CodeTemplates.generateStageCode(stageId, hyp.params, hyp.customAssumptions || [], AppState.getUpstreamContext()).rawCode;
+        } else {
+          code = AppState.getStageCodeText(stageId, AppState.stages[stageId]);
+        }
         if (navigator.clipboard && code) {
           navigator.clipboard.writeText(code).then(() => {
             if (window.showToast) window.showToast(`Código ${AppState.stages[stageId].filename} copiado.`, 'success');
@@ -3027,20 +3482,15 @@ const StepwiseWorkbench = {
         }
       } else if (action === 'fork-from-stage') {
         if (window.BranchManager) BranchManager.openBranchPopover(stageId, btn);
-      } else if (action === 'open-fork-modal') {
-        if (window.BranchManager) BranchManager.openBranchPopover(null, btn);
-      } else if (action === 'switch-branch') {
-        const branchId = btn.getAttribute('data-branch-id');
-        if (branchId) AppState.setActiveBranch(branchId);
-      } else if (action === 'adopt-active-branch') {
-        AppState.adoptBranchAsPrimary();
-      } else if (action === 'open-compare-modal') {
-        if (window.BranchManager) BranchManager.openCompareModal();
-      } else if (action === 'delete-active-branch') {
-        if (window.BranchManager) BranchManager.confirmDeleteActiveBranch();
-      } else if (action === 'undo-remove-branch') {
+      } else if (action === 'select-split-side') {
+        if (splitSide && AppState.selectSplitSide) AppState.selectSplitSide(splitSide);
+      } else if (action === 'adopt-stage-hypothesis') {
+        AppState.adoptStageHypothesis(stageId);
+      } else if (action === 'discard-stage-hypothesis') {
+        AppState.discardStageHypothesis(stageId);
+      } else if (action === 'undo-adopt-hypothesis') {
         this.hideBranchUndoBanner();
-        AppState.undoRemoveBranch();
+        AppState.undoAdoptHypothesis();
       }
     });
 
@@ -3057,7 +3507,14 @@ const StepwiseWorkbench = {
       const sel = e.target.closest('[data-assumption-select="true"]');
       if (sel) {
         AppState.dismissEphemeralNotice();
-        AppState.updateStageAssumption(sel.getAttribute('data-stage-id'), sel.getAttribute('data-param-key'), sel.value);
+        const sId = sel.getAttribute('data-stage-id');
+        const side = sel.getAttribute('data-split-side');
+        if (side === 'hypothesis') {
+          AppState.updateHypothesisAssumption(sId, sel.getAttribute('data-param-key'), sel.value);
+        } else {
+          if (side === 'base' && AppState.selectSplitSide) AppState.selectSplitSide('base');
+          AppState.updateStageAssumption(sId, sel.getAttribute('data-param-key'), sel.value);
+        }
       }
     });
 

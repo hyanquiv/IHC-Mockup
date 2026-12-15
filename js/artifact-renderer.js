@@ -305,7 +305,8 @@ const ArtifactRenderer = {
   },
 
   getEdgesDefinition() {
-    const repl03 = (AppState.stages['03'] && AppState.stages['03'].params && AppState.stages['03'].params.hdfsReplication) || 3;
+    const st03 = AppState.getEffectiveStage ? AppState.getEffectiveStage('03') : AppState.stages['03'];
+    const repl03 = (st03 && st03.params && st03.params.hdfsReplication) || 3;
     return [
       { id: '01-02', source: '01', target: '02', label: 'Eventos',     dashed: false, labelDy: -22 },
       { id: '02-04', source: '02', target: '04', label: 'Tiempo Real', dashed: false, labelDy: -22 },
@@ -343,12 +344,14 @@ const ArtifactRenderer = {
 
   // Evalúa en vivo el snapshot completo de etapas y conexiones para consistencia 100% nodo ↔ flecha ↔ métricas
   computePipelineSnapshot() {
-    const liveUpstream = AppState.getUpstreamContext();
+    const liveUpstream = AppState.getEffectiveUpstreamContext
+      ? AppState.getEffectiveUpstreamContext()
+      : AppState.getUpstreamContext();
     const evals = {};
     const unlockedIds = [];
 
     CodeTemplates.STAGE_ORDER.forEach(id => {
-      const st = AppState.stages[id];
+      const st = AppState.getEffectiveStage ? AppState.getEffectiveStage(id) : AppState.stages[id];
       const unlocked = this.isStageVisuallyUnlocked(id);
       if (unlocked && st) {
         unlockedIds.push(id);
@@ -501,7 +504,7 @@ const ArtifactRenderer = {
   buildNodeInnerMarkup(stageId, c, snapshot, { interactive = true } = {}) {
     const { pos, nodeW, nodeH } = this.LAYOUT;
     const p = pos[stageId];
-    const st = AppState.stages[stageId];
+    const st = AppState.getEffectiveStage ? AppState.getEffectiveStage(stageId) : AppState.stages[stageId];
     const pal = AppState.getStagePalette(stageId);
     const unlocked = snapshot.unlockedIds.includes(stageId);
     const hasAnyUnlocked = snapshot.unlockedCount > 0;
@@ -670,14 +673,16 @@ const ArtifactRenderer = {
   },
 
   buildHeaderTexts(snapshot) {
-    const branchLabel = snapshot.activeBranch ? snapshot.activeBranch.shortName : 'Rama A · Base';
+    const configLabel = AppState.getActiveConfigSummaryLabel
+      ? AppState.getActiveConfigSummaryLabel()
+      : (snapshot.activeBranch ? snapshot.activeBranch.shortName : 'Configuración Base');
     let title = 'Arquitectura Lambda · Lienzo listo (0/5)';
     if (snapshot.isComplete) {
       title = 'Arquitectura Lambda Completa · 5/5';
     } else if (snapshot.unlockedCount > 0) {
       title = `Arquitectura Lambda en evolución · ${snapshot.verifiedCount}/${snapshot.total}`;
     }
-    const meta = `${branchLabel} · ${PipelineSimulator.formatInt(AppState.globalLoadRate)} ev/s`;
+    const meta = `${configLabel} · ${PipelineSimulator.formatInt(AppState.globalLoadRate)} ev/s`;
     return { title, meta };
   },
 
@@ -1155,24 +1160,23 @@ const ArtifactRenderer = {
 
   renderAuxiliaryPanels(snapshot) {
     const branchPill = document.getElementById('artifact-branch-pill');
-    const branchDeltaHost = document.getElementById('artifact-branch-delta');
     const loadSelectorHost = document.getElementById('artifact-load-selector');
     const completeBanner = document.getElementById('artifact-complete-banner');
     const metricsHost = document.getElementById('artifact-live-metrics');
     const collapsedLoadPill = document.getElementById('header-collapsed-load-pill');
 
-    const activeBranch = snapshot.activeBranch;
     const isComplete = snapshot.isComplete;
-    const isAltBranch = Boolean(activeBranch && activeBranch.id !== 'branch-a' && AppState.branches.length >= 2);
+    const isAltHyp = Boolean(AppState.isShowingHypothesisInArtifact && AppState.isShowingHypothesisInArtifact());
+    const configLabel = AppState.getActiveConfigSummaryLabel ? AppState.getActiveConfigSummaryLabel() : 'Configuración Base';
 
     if (collapsedLoadPill) {
       const kVal = Math.round((AppState.globalLoadRate || 5000) / 1000);
       collapsedLoadPill.innerText = `Carga: ${kVal}k`;
     }
 
-    if (branchPill && activeBranch) {
-      branchPill.innerText = activeBranch.shortName;
-      branchPill.className = isAltBranch
+    if (branchPill) {
+      branchPill.innerText = configLabel;
+      branchPill.className = isAltHyp
         ? 'text-xs font-mono font-bold px-2 py-0.5 mt-0.5 rounded-md badge-brand inline-block truncate'
         : 'text-xs font-mono theme-text-secondary block truncate';
     }
@@ -1201,36 +1205,6 @@ const ArtifactRenderer = {
           </div>
         </div>
       `;
-    }
-
-    if (branchDeltaHost) {
-      const impact = isAltBranch ? AppState.getBranchImpactSummary(activeBranch.id) : null;
-      if (isAltBranch && impact) {
-        const latCls = impact.latencyChanged
-          ? (impact.latencyImproved ? 'badge-success' : 'badge-error')
-          : 'surface-2 theme-text-secondary';
-        const hdfsCls = impact.hdfsChanged
-          ? (impact.hdfsImproved ? 'badge-success' : 'badge-warn')
-          : 'surface-2 theme-text-secondary';
-        branchDeltaHost.classList.remove('hidden');
-        branchDeltaHost.innerHTML = `
-          <div class="p-3 rounded-xl surface-1 border border-brand-500/60 space-y-2 text-xs">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <strong class="theme-text-primary font-bold">Comparativa vs. Rama A · Base (${PipelineSimulator.formatInt(impact.evalLoad)} ev/s)</strong>
-              <button type="button" data-action="switch-branch" data-branch-id="branch-a" class="btn-secondary px-2 py-0.5 text-xs">
-                Ver Rama Base
-              </button>
-            </div>
-            <div class="flex items-center gap-2 flex-wrap font-mono">
-              <span class="px-2 py-0.5 rounded-md font-bold ${latCls}">Latencia RT: ${impact.baseLatencyMs} ms → ${impact.otherLatencyMs} ms</span>
-              <span class="px-2 py-0.5 rounded-md font-bold ${hdfsCls}">HDFS: ${impact.baseHdfsGb} → ${impact.otherHdfsGb} GB/h</span>
-            </div>
-          </div>
-        `;
-      } else {
-        branchDeltaHost.classList.add('hidden');
-        branchDeltaHost.innerHTML = '';
-      }
     }
 
     // Métricas agregadas end-to-end
@@ -1319,7 +1293,7 @@ const ArtifactRenderer = {
             <strong class="font-mono theme-text-primary block">${snapshot.unlockedCount > 0 ? `${maxLatency} ms` : '—'}</strong>
           </div>
           <div class="p-2.5 rounded-xl surface-card border theme-border space-y-0.5">
-            <span class="theme-text-secondary block">HDFS (x${AppState.stages['03']?.params?.hdfsReplication || 3})</span>
+            <span class="theme-text-secondary block">HDFS (x${(AppState.getEffectiveStage ? AppState.getEffectiveStage('03') : AppState.stages['03'])?.params?.hdfsReplication || 3})</span>
             <strong class="font-mono theme-text-primary block">${snapshot.unlockedCount > 0 ? `${latestHdfsGb} GB/h` : '—'}</strong>
           </div>
         </div>

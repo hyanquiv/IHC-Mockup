@@ -157,7 +157,6 @@
     if (
       el.closest('#artifact-svg-host') ||
       el.closest('#modal-artifact-zoom') ||
-      el.closest('#artifact-branch-delta') ||
       el.closest('#artifact-live-metrics') ||
       el.closest('#artifact-panel') ||
       el.closest('#btn-edge-artifact') ||
@@ -168,10 +167,10 @@
 
     if (
       el.closest('[data-action="fork-from-stage"]') ||
-      el.closest('[data-action="open-fork-modal"]') ||
       el.closest('#fork-contextual-popover') ||
-      el.closest('#workspace-branch-bar') ||
-      el.closest('#modal-compare-branches')
+      el.closest('[data-action="adopt-stage-hypothesis"]') ||
+      el.closest('[data-action="discard-stage-hypothesis"]') ||
+      el.closest('[data-action="undo-adopt-hypothesis"]')
     ) {
       return 'Bifurcar';
     }
@@ -195,11 +194,26 @@
       const prefix = stId ? `Etapa ${stId}` : 'Etapa';
 
       if (
+        el.closest('[data-load-health-banner]') ||
+        el.closest('[data-load-health-pill]') ||
+        el.closest('[data-action="apply-optimal-fix"]')
+      ) {
+        return `${prefix} - Carga`;
+      }
+      if (el.closest('[data-split-col="hypothesis"]')) {
+        if (el.closest('.split-code-scroll') || el.closest('.code-surface')) {
+          return `${prefix} - Hipótesis Código`;
+        }
+        if (el.closest('.split-col-assumptions') || el.closest('[data-action="set-assumption-chip"]')) {
+          return `${prefix} - Hipótesis Asunciones`;
+        }
+        return `${prefix} - Hipótesis`;
+      }
+      if (
         el.closest('[data-seq-step="4"]') ||
         el.closest('[data-verify-panel]') ||
         el.closest('[data-verify-bar]') ||
         el.closest('[data-action="verify-stage"]') ||
-        el.closest('[data-action="apply-optimal-fix"]') ||
         el.closest('[data-action="sync-reverify"]') ||
         el.closest('[data-action="sync-all-dependents"]')
       ) {
@@ -1336,21 +1350,6 @@
           this.handleAppStateEvent(event, payload);
         });
       }
-
-      // Hook limpio no destructivo para detectar apertura del Modal Comparar Ramas (subtarea 2.3 en T2 / 1.3 en T1)
-      if (!this.compareHookInstalled && window.BranchManager && typeof window.BranchManager.openCompareModal === 'function') {
-        this.compareHookInstalled = true;
-        const origOpenCompare = window.BranchManager.openCompareModal.bind(window.BranchManager);
-        window.BranchManager.openCompareModal = (...args) => {
-          const ret = origOpenCompare(...args);
-          if (this.state === 'RUNNING') {
-            const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
-            this.switchActiveSubtask(sub);
-            this.recordAction('ramas_comparadas', '-', 'Modal de comparación de ramas abierto', sub);
-          }
-          return ret;
-        };
-      }
     },
 
     detachLiveListeners() {
@@ -1586,46 +1585,53 @@
       }
 
       // En T2 (Refinamiento)
+      // 1. Optimizar en 1 clic desde cabecera de carga -> 2.3 (Ajustar configuración)
+      if (actionAttr === 'apply-optimal-fix') {
+        return '2.3';
+      }
+      // 2. Resolución Split Card o verificación -> 2.4 (Confirmar integración)
+      if (
+        actionAttr === 'verify-stage' ||
+        actionAttr === 'sync-reverify' ||
+        actionAttr === 'sync-all-dependents' ||
+        actionAttr === 'reset-stage' ||
+        actionAttr === 'adopt-stage-hypothesis' ||
+        actionAttr === 'discard-stage-hypothesis' ||
+        actionAttr === 'undo-adopt-hypothesis' ||
+        target.closest('#btn-open-deliverable') ||
+        target.closest('#modal-deliverable')
+      ) {
+        return '2.4';
+      }
+      // 3. Prueba de carga y lectura de indicador de salud -> 2.2
       if (
         target.closest('#artifact-load-selector') ||
         target.closest('#header-collapsed-load-pill') ||
         target.closest('#artifact-live-metrics') ||
+        target.closest('[data-load-health-banner]') ||
+        target.closest('[data-load-health-pill]') ||
         actionAttr === 'set-global-load-rate' ||
         actionAttr === 'set-load-rate'
       ) {
         return '2.2';
       }
+      // 4. Ajuste directo de parámetros / Split Card (Bifurcar, Seleccionar hipótesis, editar) -> 2.3
       if (
         actionAttr === 'set-assumption-chip' ||
         actionAttr === 'toggle-advanced-assumptions' ||
         actionAttr === 'remove-custom-assumption' ||
         actionAttr === 'start-refine' ||
         actionAttr === 'apply-refine-preset' ||
-        actionAttr === 'apply-optimal-fix' ||
         actionAttr === 'toggle-code-edit' ||
         actionAttr === 'fork-from-stage' ||
-        actionAttr === 'open-fork-modal' ||
-        actionAttr === 'open-compare-modal' ||
+        actionAttr === 'select-split-side' ||
+        target.closest('[data-split-col="hypothesis"]') ||
         target.closest('[data-core-assumptions]') ||
         target.closest('[data-advanced-assumptions]') ||
         target.closest('[data-manual-code]') ||
-        target.closest('#fork-contextual-popover') ||
-        target.closest('#modal-compare-branches')
+        target.closest('#fork-contextual-popover')
       ) {
         return '2.3';
-      }
-      if (
-        actionAttr === 'verify-stage' ||
-        actionAttr === 'sync-reverify' ||
-        actionAttr === 'sync-all-dependents' ||
-        actionAttr === 'reset-stage' ||
-        actionAttr === 'adopt-active-branch' ||
-        actionAttr === 'delete-active-branch' ||
-        actionAttr === 'undo-remove-branch' ||
-        target.closest('#btn-open-deliverable') ||
-        target.closest('#modal-deliverable')
-      ) {
-        return '2.4';
       }
       return '2.1';
     },
@@ -1757,7 +1763,23 @@
           const keys = Array.isArray(p.changedKeys) ? p.changedKeys.join(', ') : 'parámetros';
           const sub = this.activeTask === 'T2' ? '2.3' : '1.2';
           this.switchActiveSubtask(sub);
-          this.recordAction('asuncion_editada', p.stageId || '-', `Ajuste en Etapa ${p.stageId}: ${keys}`, sub);
+          const actName = p.isOptimalFix ? 'optimizacion_carga_aplicada' : 'asuncion_editada';
+          const detailTxt = p.isOptimalFix
+            ? `Optimización de carga en Etapa ${p.stageId}: ${keys}`
+            : `Ajuste en Etapa ${p.stageId}: ${keys}`;
+          this.recordAction(actName, p.stageId || '-', detailTxt, sub);
+          if (this.activeTask === 'T2') {
+            this.milestones.t2AdjustmentMade = true;
+          }
+          break;
+        }
+
+        case 'hypothesis_updated': {
+          const keys = Array.isArray(p.changedKeys) ? p.changedKeys.join(', ') : 'parámetros';
+          const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
+          this.switchActiveSubtask(sub);
+          const actName = p.isOptimalFix ? 'optimizacion_carga_hipotesis' : 'asuncion_hipotesis_editada';
+          this.recordAction(actName, p.stageId || '-', `Ajuste en hipótesis de Etapa ${p.stageId}: ${keys}`, sub);
           if (this.activeTask === 'T2') {
             this.milestones.t2AdjustmentMade = true;
           }
@@ -1799,53 +1821,70 @@
           break;
         }
 
-        case 'branch_created': {
+        case 'hypothesis_created': {
+          const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
+          this.switchActiveSubtask(sub);
+          const hypTitle = (p.hypothesis && p.hypothesis.title) || p.title || 'Nueva hipótesis';
+          this.recordAction(
+            p.replaced ? 'hipotesis_reemplazada' : 'hipotesis_creada',
+            p.stageId || p.forkedFromStageId || '-',
+            `Split Card en Etapa ${p.stageId || p.forkedFromStageId || '-'}: ${hypTitle}`,
+            sub
+          );
+          if (this.activeTask === 'T2') {
+            this.milestones.t2AdjustmentMade = true;
+          }
+          break;
+        }
+
+        case 'split_side_selected': {
           const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
           this.switchActiveSubtask(sub);
           this.recordAction(
-            'rama_creada',
-            p.forkedFromStageId || '-',
-            `${p.shortName || p.name || 'Nueva hipótesis'} (${p.title || ''})`.trim(),
+            'hipotesis_seleccionada',
+            p.stageId || '-',
+            `Vista activa en mapa: ${p.side === 'hypothesis' ? 'Hipótesis' : 'Base'} (Etapa ${p.stageId || '-'})`,
             sub
           );
           break;
         }
 
-        case 'branch_changed': {
-          const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
-          this.switchActiveSubtask(sub);
-          this.recordAction('rama_cambiada', p.activeStageId || '-', `Cambio a ${p.shortName || p.name || p.id}`, sub);
-          break;
-        }
-
-        case 'branch_adopted': {
+        case 'hypothesis_adopted': {
           const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
           this.switchActiveSubtask(sub);
           this.recordAction(
-            'rama_adoptada',
-            '-',
-            `${p.adopted ? p.adopted.shortName : 'Hipótesis'} adoptada como Rama A · Base`,
+            'hipotesis_adoptada',
+            p.stageId || '-',
+            `${p.adopted ? p.adopted.title : 'Hipótesis'} adoptada en Etapa ${p.stageId || '-'}`,
             sub
           );
+          if (this.activeTask === 'T2') {
+            this.milestones.t2Reverified = true;
+          }
           break;
         }
 
-        case 'branch_deleted': {
+        case 'hypothesis_discarded': {
           const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
           this.switchActiveSubtask(sub);
           this.recordAction(
-            'rama_podada',
-            '-',
-            `${p.removed ? p.removed.shortName : 'Hipótesis'} eliminada`,
+            'hipotesis_descartada',
+            p.stageId || '-',
+            `${p.discarded ? p.discarded.title : 'Hipótesis'} descartada en Etapa ${p.stageId || '-'}`,
             sub
           );
           break;
         }
 
-        case 'branch_restored': {
+        case 'hypothesis_undo_adopted': {
           const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
           this.switchActiveSubtask(sub);
-          this.recordAction('rama_restaurada', '-', `Rama restaurada: ${p.shortName || p.name || ''}`, sub);
+          this.recordAction(
+            'hipotesis_deshecha',
+            p.stageId || '-',
+            `Adopción deshecha en Etapa ${p.stageId || '-'}`,
+            sub
+          );
           break;
         }
 
