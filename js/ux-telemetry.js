@@ -17,8 +17,10 @@
 (function initDataforgeUxTelemetry() {
   'use strict';
 
-  const FIXATION_RADIUS_PX = 45;
-  const FIXATION_MIN_MS = 180;
+  const FIXATION_RADIUS_PX = 110;
+  const FIXATION_MIN_MS = 650;
+  const SCANPATH_MAX_POINTS = 16;
+  const SCANPATH_MIN_DRAW_DIST_PX = 38;
   const GAZE_SAMPLE_INTERVAL_MS = 55;
   const CURSOR_SAMPLE_INTERVAL_MS = 75;
   const DWELL_TICK_MS = 180;
@@ -139,32 +141,51 @@
     }
     if (!el || isTelemetryUiElement(el)) return null;
 
-    if (el.closest('#artifact-load-selector')) return 'Artefacto · Selector de Carga';
-    if (el.closest('#artifact-svg-host') || el.closest('#modal-artifact-zoom')) return 'Artefacto · Mapa del Pipeline';
-    if (el.closest('#artifact-branch-delta')) return 'Artefacto · Comparativa de Rama';
-    if (el.closest('#artifact-live-metrics')) return 'Artefacto · Métricas en Vivo';
-    if (el.closest('#artifact-panel')) return 'Artefacto';
+    if (
+      el.closest('#seed-consigna-img') ||
+      el.closest('#btn-open-consigna-preview') ||
+      el.closest('#seed-user-turn') ||
+      el.closest('#modal-consigna-image') ||
+      el.closest('#header-task-wrapper')
+    ) {
+      return 'Imagen Consigna';
+    }
 
-    if (el.closest('#workspace-branch-bar')) return 'Barra de Ramas';
-    if (el.closest('#fork-contextual-popover')) return 'Popover Bifurcación';
-    if (el.closest('#modal-compare-branches')) return 'Modal Comparar Ramas';
-    if (el.closest('#modal-deliverable')) return 'Modal Exportar';
-    if (el.closest('#modal-consigna-image')) return 'Modal Consigna';
+    if (el.closest('#artifact-load-selector') || el.closest('#header-collapsed-load-pill')) {
+      return 'Control Carga';
+    }
+    if (
+      el.closest('#artifact-svg-host') ||
+      el.closest('#modal-artifact-zoom') ||
+      el.closest('#artifact-branch-delta') ||
+      el.closest('#artifact-live-metrics') ||
+      el.closest('#artifact-panel') ||
+      el.closest('#btn-edge-artifact') ||
+      el.closest('#btn-toggle-artifact-header')
+    ) {
+      return 'Artefacto Mapa';
+    }
+
+    if (
+      el.closest('[data-action="fork-from-stage"]') ||
+      el.closest('[data-action="open-fork-modal"]') ||
+      el.closest('#fork-contextual-popover') ||
+      el.closest('#workspace-branch-bar') ||
+      el.closest('#modal-compare-branches')
+    ) {
+      return 'Bifurcar';
+    }
+
+    if (el.closest('#modal-deliverable') || el.closest('#btn-open-deliverable')) return 'Modal Exportar';
     if (el.closest('#modal-confirm-action')) return 'Modal Confirmación';
 
     if (el.closest('#app-top-header')) {
-      if (el.closest('#header-task-wrapper')) return 'Header · Consigna';
-      if (el.closest('#header-collapsed-load-pill')) return 'Header · Carga';
-      if (el.closest('#btn-toggle-artifact-header')) return 'Header · Artefacto';
-      if (el.closest('#btn-toggle-theme')) return 'Header · Tema';
-      if (el.closest('#btn-open-deliverable')) return 'Header · Exportar';
+      if (el.closest('#btn-toggle-theme')) return 'Header - Tema';
       return 'Barra Superior';
     }
 
     if (el.closest('#chat-composer-footer')) {
-      if (el.closest('#chat-composer-suggestions')) return 'Compositor · Sugerencias';
-      if (el.closest('#chat-input') || el.closest('#btn-chat-send')) return 'Compositor · Chat';
-      return 'Compositor';
+      return 'Compositor Chat';
     }
 
     const stageHost = el.closest('[id^="stage-card-"], [data-stage-id]');
@@ -173,30 +194,193 @@
         (stageHost.id && stageHost.id.startsWith('stage-card-') ? stageHost.id.replace('stage-card-', '') : '');
       const prefix = stId ? `Etapa ${stId}` : 'Etapa';
 
-      if (el.closest('[data-verify-bar]') || el.closest('[data-action="verify-stage"]') || el.closest('[data-action="apply-optimal-fix"]')) {
-        return `${prefix} · Verificar`;
-      }
-      if (el.closest('.code-lines-container') || el.closest('[data-manual-code]') || el.closest('.code-surface') || el.closest('[data-action="toggle-code-edit"]')) {
-        return `${prefix} · Código`;
+      if (
+        el.closest('[data-seq-step="4"]') ||
+        el.closest('[data-verify-panel]') ||
+        el.closest('[data-verify-bar]') ||
+        el.closest('[data-action="verify-stage"]') ||
+        el.closest('[data-action="apply-optimal-fix"]') ||
+        el.closest('[data-action="sync-reverify"]') ||
+        el.closest('[data-action="sync-all-dependents"]')
+      ) {
+        return `${prefix} - Verificar`;
       }
       if (
+        el.closest('[data-seq-step="3"]') ||
+        el.closest('.code-lines-container') ||
+        el.closest('[data-manual-code]') ||
+        el.closest('.code-surface') ||
+        el.closest('[data-action="toggle-code-edit"]')
+      ) {
+        return `${prefix} - Código`;
+      }
+      if (
+        el.closest('[data-seq-step="2"]') ||
         el.closest('[data-core-assumptions]') ||
         el.closest('[data-advanced-assumptions]') ||
         el.closest('[data-action="set-assumption-chip"]') ||
         el.closest('[data-action="toggle-advanced-assumptions"]') ||
         el.closest('[data-form="add-custom-assumption"]')
       ) {
-        return `${prefix} · Asunciones`;
+        return `${prefix} - Asunciones`;
       }
-      if (el.closest('[data-action="fork-from-stage"]')) return `${prefix} · Bifurcar`;
-      if (el.closest('[data-action="start-refine"]')) return `${prefix} · Refinar`;
-      if (el.closest('[data-action="ask-stage"]')) return `${prefix} · Preguntar`;
-      if (el.closest('[data-stage-prompt-block]')) return `${prefix} · Intención`;
-      return prefix;
+      return `${prefix} - Cabecera`;
     }
 
-    if (el.closest('#chat-thread')) return 'Hilo de Conversación';
+    if (el.closest('#seed-ai-plan-turn') || el.closest('#chat-thread')) return 'Hilo de Conversación';
     return 'Interfaz General';
+  }
+
+  function isGenericZone(zone) {
+    return !zone || zone === 'Interfaz General' || zone === 'Hilo de Conversación';
+  }
+
+  function computeScanpathRadius(duracionMs) {
+    const d = Math.max(200, Number(duracionMs) || FIXATION_MIN_MS);
+    const norm = Math.max(0, Math.min(1, Math.log1p((d - 200) / 450) / Math.log1p(4800 / 450)));
+    // Diámetro 26 px a 44 px => radio 13 px a 22 px
+    return Math.round((13 + norm * 9) * 10) / 10;
+  }
+
+  function mergeAdjacentSameAoiPoints(list) {
+    if (!Array.isArray(list) || list.length <= 1) return list ? list.slice() : [];
+    const merged = [list[0]];
+    for (let i = 1; i < list.length; i++) {
+      const prev = merged[merged.length - 1];
+      const cur = list[i];
+      if (prev.zona_ui && cur.zona_ui && prev.zona_ui === cur.zona_ui) {
+        const w1 = Math.max(1, Number(prev.duracion_ms) || 1);
+        const w2 = Math.max(1, Number(cur.duracion_ms) || 1);
+        const totalDur = Math.round(w1 + w2);
+        const prevClick = String(prev.tipo || '').includes('clic');
+        const curClick = String(cur.tipo || '').includes('clic');
+        prev.x = curClick && !prevClick
+          ? Math.round(cur.x)
+          : Math.round((prev.x * w1 + cur.x * w2) / (w1 + w2));
+        prev.y = curClick && !prevClick
+          ? Math.round(cur.y)
+          : Math.round((prev.y * w1 + cur.y * w2) / (w1 + w2));
+        prev.duracion_ms = totalDur;
+        prev.timestamp_seg = Math.min(Number(prev.timestamp_seg) || 0, Number(cur.timestamp_seg) || 0);
+        if (prevClick || curClick) {
+          prev.tipo = prevClick && curClick ? 'clic' : 'fijacion+clic';
+        }
+      } else {
+        merged.push(cur);
+      }
+    }
+    return merged;
+  }
+
+  function compressScanpathPoints(points, maxPoints = SCANPATH_MAX_POINTS) {
+    const cap = Math.max(1, Number(maxPoints) || SCANPATH_MAX_POINTS);
+    if (!Array.isArray(points) || points.length === 0) return [];
+
+    let list = points.map((p) => ({
+      orden: p.orden,
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      timestamp_seg: round2(p.timestamp_seg),
+      duracion_ms: Math.max(180, Math.round(Number(p.duracion_ms) || FIXATION_MIN_MS)),
+      tarea: p.tarea === 'T2' ? 'T2' : 'T1',
+      subtarea_hta: p.subtarea_hta || '',
+      zona_ui: p.zona_ui || 'Interfaz General',
+      tipo: p.tipo || 'fijacion'
+    }));
+
+    list = mergeAdjacentSameAoiPoints(list);
+
+    while (list.length > cap) {
+      let removeIdx = -1;
+      let lowestScore = Infinity;
+
+      const startIdx = list.length > 2 ? 1 : 0;
+      const endIdx = list.length > 2 ? list.length - 2 : list.length - 1;
+
+      for (let i = startIdx; i <= endIdx; i++) {
+        const pt = list[i];
+        const dur = Number(pt.duracion_ms) || 0;
+        // Menor duración primero; leve preferencia a conservar clics explícitos ante empate
+        const isClick = String(pt.tipo || '').includes('clic');
+        const score = dur + (isClick ? 0.5 : 0);
+        if (score < lowestScore) {
+          lowestScore = score;
+          removeIdx = i;
+        }
+      }
+
+      if (removeIdx < 0) break;
+      list.splice(removeIdx, 1);
+      list = mergeAdjacentSameAoiPoints(list);
+    }
+
+    return list.map((p, idx) => ({
+      ...p,
+      orden: idx + 1
+    }));
+  }
+
+  function applyVisualRepulsion(points, vw, vh, minDistance = SCANPATH_MIN_DRAW_DIST_PX) {
+    const nodes = (points || []).map((p, idx) => ({
+      ...p,
+      r: computeScanpathRadius(p.duracion_ms),
+      drawX: Math.round(p.x),
+      drawY: Math.round(p.y),
+      _idx: idx
+    }));
+
+    if (nodes.length <= 1) return nodes;
+
+    const maxIter = 28;
+    for (let iter = 0; iter < maxIter; iter++) {
+      let moved = false;
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i];
+          const b = nodes[j];
+          let dx = b.drawX - a.drawX;
+          let dy = b.drawY - a.drawY;
+          let dist = Math.hypot(dx, dy);
+          const required = Math.max(minDistance, a.r + b.r + 6);
+
+          if (dist < required) {
+            moved = true;
+            if (dist < 0.01) {
+              const angle = ((i + 1) * 2.3999632 + j * 0.85) % (Math.PI * 2);
+              dx = Math.cos(angle);
+              dy = Math.sin(angle);
+              dist = 1;
+            }
+            const push = (required - dist) * 0.54;
+            const ux = dx / dist;
+            const uy = dy / dist;
+            a.drawX -= ux * push;
+            a.drawY -= uy * push;
+            b.drawX += ux * push;
+            b.drawY += uy * push;
+          }
+        }
+      }
+
+      // Mantener los círculos dentro de los márgenes visibles del viewport
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const minX = n.r + 12;
+        const maxX = Math.max(minX, vw - n.r - 12);
+        const minY = n.r + 60;
+        const maxY = Math.max(minY, vh - n.r - 86);
+        n.drawX = Math.max(minX, Math.min(maxX, n.drawX));
+        n.drawY = Math.max(minY, Math.min(maxY, n.drawY));
+      }
+
+      if (!moved) break;
+    }
+
+    nodes.forEach((n) => {
+      n.drawX = Math.round(n.drawX * 10) / 10;
+      n.drawY = Math.round(n.drawY * 10) / 10;
+    });
+    return nodes;
   }
 
   function inferStageFromElement(el) {
@@ -1251,14 +1435,20 @@
       }
 
       const dist = Math.hypot(x - pf.cx, y - pf.cy);
-      if (dist <= FIXATION_RADIUS_PX) {
+      const sameComponent = zone === pf.zone;
+      const withinRadius = dist <= FIXATION_RADIUS_PX;
+
+      // Mantener la misma fijación mientras siga en el mismo componente AOI o dentro del radio de 110 px
+      if (sameComponent || withinRadius) {
         pf.sumX += x;
         pf.sumY += y;
         pf.count += 1;
         pf.cx = pf.sumX / pf.count;
         pf.cy = pf.sumY / pf.count;
         pf.lastMs = now;
-        if (zone && zone !== 'Interfaz General') pf.zone = zone;
+        if (!isGenericZone(zone) && isGenericZone(pf.zone)) {
+          pf.zone = zone;
+        }
       } else {
         this.commitPendingFixation(now);
         this.pendingFixation = {
@@ -1286,6 +1476,7 @@
         ? Math.max(pf.lastMs, Math.min(endMs, pf.lastMs + 1200))
         : pf.lastMs;
       const durationMs = Math.round(effectiveEnd - pf.startMs);
+      // Exigir permanencia continua mínima de 650 ms para ignorar barridos rápidos de paso
       if (durationMs < FIXATION_MIN_MS) return;
 
       this.appendScanpathPoint({
@@ -1296,49 +1487,65 @@
         tarea: pf.task,
         subtareaHta: getSubtaskLabel(pf.subtask || this.activeSubtask),
         zonaUi: pf.zone || 'Interfaz General',
-        tipo: pf.source === 'webcam' ? 'fijacion_mirada' : 'fijacion_cursor'
+        tipo: pf.source === 'webcam' ? 'fijacion_mirada' : 'fijacion_cursor',
+        isActionClick: false
       });
     },
 
-    appendScanpathPoint({ x, y, timestampMs, duracionMs, tarea, subtareaHta, zonaUi, tipo }) {
+    appendScanpathPoint({ x, y, timestampMs, duracionMs, tarea, subtareaHta, zonaUi, tipo, isActionClick = false }) {
       if (this.t0 === null) return;
 
       const taskKey = tarea === 'T2' ? 'T2' : 'T1';
       const taskList = this.scanpathByTask[taskKey];
       const tsSec = round2(Math.max(0, (timestampMs - this.t0) / 1000));
+      const resolvedZone = zonaUi || 'Interfaz General';
       const last = taskList[taskList.length - 1];
 
-      // Fusionar únicamente puntos consecutivos de la MISMA tarea en menos de 450 ms
-      if (
-        last &&
-        Math.hypot(x - last.x, y - last.y) <= 28 &&
-        Math.abs(tsSec - last.timestamp_seg) < 0.45
-      ) {
-        last.duracion_ms = Math.round(last.duracion_ms + Math.min(duracionMs, 600));
-        if (tipo === 'clic') {
-          last.tipo = 'fijacion+clic';
-          if (zonaUi && zonaUi !== 'Interfaz General') last.zona_ui = zonaUi;
+      // Regla AOI: no incrementar el número si continúa en el mismo componente UI o dentro de 110 px
+      if (last) {
+        const sameAoi = last.zona_ui === resolvedZone;
+        const closeSpatial = Math.hypot(x - last.x, y - last.y) <= FIXATION_RADIUS_PX;
+        if (sameAoi || closeSpatial) {
+          const addMs = Math.max(120, Math.round(duracionMs));
+          const prevW = Math.max(1, last.duracion_ms);
+          last.duracion_ms = Math.round(last.duracion_ms + addMs);
+          if (isActionClick) {
+            last.x = Math.round(x);
+            last.y = Math.round(y);
+            last.tipo = last.tipo === 'clic' ? 'clic' : 'fijacion+clic';
+          } else {
+            last.x = Math.round((last.x * prevW + x * addMs) / (prevW + addMs));
+            last.y = Math.round((last.y * prevW + y * addMs) / (prevW + addMs));
+          }
+          if (!isGenericZone(resolvedZone) && isGenericZone(last.zona_ui)) {
+            last.zona_ui = resolvedZone;
+          }
+          this.updateFloatingPillUI();
+          return;
         }
-        return;
       }
 
-      // Numeración cronológica independiente por tarea (reinicia en 1, 2, 3... para T1 y T2)
+      // Nuevo punto numerado (1, 2, 3...) únicamente ante cambio real de AOI o clic de acción en otro componente
       const orden = taskList.length + 1;
       const point = {
         orden,
         x: Math.round(x),
         y: Math.round(y),
         timestamp_seg: tsSec,
-        duracion_ms: Math.max(180, Math.round(duracionMs)),
+        duracion_ms: Math.max(isActionClick ? 250 : FIXATION_MIN_MS, Math.round(duracionMs)),
         tarea: taskKey,
         subtarea_hta: subtareaHta || getSubtaskLabel(this.activeSubtask),
-        zona_ui: zonaUi || 'Interfaz General',
+        zona_ui: resolvedZone,
         tipo: tipo || 'fijacion'
       };
       taskList.push(point);
       this.scanpathPoints.push(point);
 
       this.updateFloatingPillUI();
+    },
+
+    compressScanpathPoints(points, maxPoints = SCANPATH_MAX_POINTS) {
+      return compressScanpathPoints(points, maxPoints);
     },
 
     // =========================================================================
@@ -1439,21 +1646,28 @@
       const inferredSub = this.inferSubtaskForClick(target, zone, actionAttr);
       this.switchActiveSubtask(inferredSub, now);
 
-      // Peso mayor en heatmap para clics explícitos
+      // Peso mayor en heatmap para clics explícitos (todas las muestras crudas siguen al mapa de calor)
       this.pushHeatmapPoint(x, y, 6, 'clic');
 
-      // Cerrar fijación pendiente previa y registrar punto de clic en scanpath de la tarea activa
+      // Consolidar fijación previa válida (>= 650 ms) y registrar clic de acción en AOI
+      const prevPendingDur = (this.pendingFixation && this.pendingFixation.task === this.activeTask && this.pendingFixation.zone === zone)
+        ? Math.max(0, Math.round(now - this.pendingFixation.startMs))
+        : 0;
       this.commitPendingFixation(now);
-      this.appendScanpathPoint({
-        x,
-        y,
-        timestampMs: now,
-        duracionMs: 220,
-        tarea: this.activeTask,
-        subtareaHta: getSubtaskLabel(this.activeSubtask),
-        zonaUi: zone,
-        tipo: 'clic'
-      });
+
+      if (clickable) {
+        this.appendScanpathPoint({
+          x,
+          y,
+          timestampMs: now,
+          duracionMs: Math.max(320, prevPendingDur),
+          tarea: this.activeTask,
+          subtareaHta: getSubtaskLabel(this.activeSubtask),
+          zonaUi: zone,
+          tipo: 'clic',
+          isActionClick: true
+        });
+      }
 
       const labelText = clickable
         ? (clickable.getAttribute('aria-label') || clickable.innerText || clickable.id || actionAttr || clickable.tagName)
@@ -1868,65 +2082,68 @@
       svg.setAttribute('height', String(vh));
 
       const taskLists = scope === 'all'
-        ? [this.scanpathByTask.T1 || [], this.scanpathByTask.T2 || []]
-        : [this.scanpathByTask[scope] || []];
+        ? [
+            compressScanpathPoints(this.scanpathByTask.T1 || [], SCANPATH_MAX_POINTS),
+            compressScanpathPoints(this.scanpathByTask.T2 || [], SCANPATH_MAX_POINTS)
+          ]
+        : [compressScanpathPoints(this.scanpathByTask[scope] || [], SCANPATH_MAX_POINTS)];
 
       const defs = `
         <defs>
           ${Object.values(TASK_META).map(tm => `
-            <marker id="ux-arrow-${tm.code}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="${tm.color}"></path>
+            <marker id="ux-arrow-${tm.code}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="${tm.color}" stroke="#0f172a" stroke-width="0.9"></path>
             </marker>
           `).join('')}
         </defs>
       `;
 
-      const getRadius = (p) => Math.max(13, Math.min(24, 12 + Math.sqrt((p.duracion_ms || 200) / 50)));
-
       let linesHtml = '';
       let circlesHtml = '';
 
-      // Nunca mezclar conexiones entre T1 y T2: cada tarea dibuja su propia cadena 1 -> 2 -> 3...
-      taskLists.forEach((pts) => {
+      // Nunca mezclar conexiones entre T1 y T2: cada tarea dibuja su propia cadena 1 -> 2 -> 3... con repulsión visual
+      taskLists.forEach((rawPts) => {
+        const pts = applyVisualRepulsion(rawPts, vw, vh, SCANPATH_MIN_DRAW_DIST_PX);
+
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i];
           const b = pts[i + 1];
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
+          const dx = b.drawX - a.drawX;
+          const dy = b.drawY - a.drawY;
           const dist = Math.hypot(dx, dy);
           if (dist < 4) continue;
 
-          const rA = getRadius(a) + 2;
-          const rB = getRadius(b) + 5;
+          const rA = a.r + 2;
+          const rB = b.r + 6;
           if (dist <= rA + rB) continue;
 
           const ux = dx / dist;
           const uy = dy / dist;
-          const x1 = (a.x + ux * rA).toFixed(1);
-          const y1 = (a.y + uy * rA).toFixed(1);
-          const x2 = (b.x - ux * rB).toFixed(1);
-          const y2 = (b.y - uy * rB).toFixed(1);
+          const x1 = (a.drawX + ux * rA).toFixed(1);
+          const y1 = (a.drawY + uy * rA).toFixed(1);
+          const x2 = (b.drawX - ux * rB).toFixed(1);
+          const y2 = (b.drawY - uy * rB).toFixed(1);
           const tm = TASK_META[b.tarea] || TASK_META.T1;
 
           linesHtml += `
             <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-              stroke="#0f172a" stroke-opacity="0.55" stroke-width="4.5" stroke-linecap="round" />
+              stroke="#0f172a" stroke-opacity="0.72" stroke-width="4.8" stroke-linecap="round" />
             <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-              stroke="${tm.color}" stroke-opacity="0.92" stroke-width="2.4" stroke-linecap="round"
+              stroke="${tm.color}" stroke-opacity="0.95" stroke-width="2.6" stroke-linecap="round"
               marker-end="url(#ux-arrow-${tm.code})" />
           `;
         }
 
         circlesHtml += pts.map((p) => {
-          const r = getRadius(p).toFixed(1);
+          const r = p.r.toFixed(1);
           const tm = TASK_META[p.tarea] || TASK_META.T1;
           const tooltip = `#${p.orden} (${p.tarea} · ${p.subtarea_hta || ''}) · ${p.zona_ui} · t=${p.timestamp_seg}s · ${p.duracion_ms}ms`;
           return `
             <g class="ux-scanpath-node" data-task="${p.tarea}" data-orden="${p.orden}">
               <title>${escHtml(tooltip)}</title>
-              <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${tm.stroke}" fill-opacity="0.92" stroke="#ffffff" stroke-width="2.4" />
-              <text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="central"
-                fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">${p.orden}</text>
+              <circle cx="${p.drawX}" cy="${p.drawY}" r="${r}" fill="${tm.stroke}" fill-opacity="0.95" stroke="#ffffff" stroke-width="2.6" />
+              <text x="${p.drawX}" y="${p.drawY}" text-anchor="middle" dominant-baseline="central"
+                fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="13" font-weight="800">${p.orden}</text>
             </g>
           `;
         }).join('');
@@ -1994,85 +2211,94 @@
 
     drawScanpathForTaskOnCanvas(ctx, vw, vh, taskCode) {
       const tm = TASK_META[taskCode] || TASK_META.T1;
-      const pts = this.scanpathByTask[tm.code] || [];
-      const getRadius = (p) => Math.max(13, Math.min(24, 12 + Math.sqrt((p.duracion_ms || 200) / 50)));
+      const compressed = compressScanpathPoints(this.scanpathByTask[tm.code] || [], SCANPATH_MAX_POINTS);
+      const pts = applyVisualRepulsion(compressed, vw, vh, SCANPATH_MIN_DRAW_DIST_PX);
 
-      // Conexiones direccionales exclusivamente para esta tarea (1 -> 2 -> 3...)
+      // Conexiones direccionales exclusivamente para esta tarea (1 -> 2 -> 3...) con punta de flecha
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i];
         const b = pts[i + 1];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
+        const dx = b.drawX - a.drawX;
+        const dy = b.drawY - a.drawY;
         const dist = Math.hypot(dx, dy);
         if (dist < 4) continue;
 
-        const rA = getRadius(a) + 2;
-        const rB = getRadius(b) + 4;
+        const rA = a.r + 2;
+        const rB = b.r + 5;
         if (dist <= rA + rB) continue;
 
         const ux = dx / dist;
         const uy = dy / dist;
-        const x1 = a.x + ux * rA;
-        const y1 = a.y + uy * rA;
-        const x2 = b.x - ux * rB;
-        const y2 = b.y - uy * rB;
+        const x1 = a.drawX + ux * rA;
+        const y1 = a.drawY + uy * rA;
+        const x2 = b.drawX - ux * rB;
+        const y2 = b.drawY - uy * rB;
 
         ctx.save();
         ctx.lineCap = 'round';
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.58)';
-        ctx.lineWidth = 4.5;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.lineWidth = 4.8;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
         ctx.stroke();
 
         ctx.strokeStyle = tm.color;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
         ctx.stroke();
 
+        // Punta de flecha direccional (i -> i + 1) con borde de alto contraste
         const angle = Math.atan2(dy, dx);
-        const headLen = 9;
-        ctx.fillStyle = tm.color;
+        const headLen = 10.5;
         ctx.beginPath();
         ctx.moveTo(x2, y2);
         ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
         ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
         ctx.closePath();
+        ctx.fillStyle = tm.color;
         ctx.fill();
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.stroke();
         ctx.restore();
       }
 
-      // Círculos numerados 1, 2, 3... exclusivos de esta tarea
+      // Círculos numerados 1..N (diámetro 26-44 px escalado por duración, sin solaparse)
       pts.forEach((p) => {
-        const r = getRadius(p);
+        const r = p.r;
         ctx.save();
+        ctx.shadowColor = 'rgba(2, 6, 23, 0.55)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 2;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.arc(p.drawX, p.drawY, r, 0, Math.PI * 2);
         ctx.fillStyle = tm.stroke;
-        ctx.globalAlpha = 0.94;
+        ctx.globalAlpha = 0.96;
         ctx.fill();
+        ctx.shadowColor = 'transparent';
         ctx.globalAlpha = 1;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.6;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.font = '800 13px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(p.orden), p.x, p.y + 0.5);
+        ctx.fillText(String(p.orden), p.drawX, p.drawY + 0.5);
         ctx.restore();
       });
 
+      const orderRange = pts.length > 0 ? `1 → ${pts.length}` : '0';
       this.drawLegendBanner(
         ctx,
         vw,
         vh,
         `DATAFORGE · Recorrido ${tm.code} (${tm.shortLabel}) — ${this.participantId}`,
-        `${pts.length} puntos (1 → ${pts.length}) · modo: ${this.trackingMode}`,
+        `Total puntos consolidados: ${pts.length} (orden cronológico ${orderRange})`,
         tm.code
       );
     },
@@ -2180,6 +2406,12 @@
 
       this.commitPendingFixation(endMs);
       this.recordAction('sesion_finalizada', '-', `Motivo: ${reason || 'manual'}`, this.activeSubtask);
+
+      // Consolidar y comprimir los recorridos de T1 y T2 a máximo 16 puntos clave numerados 1..N
+      this.scanpathByTask.T1 = compressScanpathPoints(this.scanpathByTask.T1, SCANPATH_MAX_POINTS);
+      this.scanpathByTask.T2 = compressScanpathPoints(this.scanpathByTask.T2, SCANPATH_MAX_POINTS);
+      this.fixationPoints = this.scanpathByTask;
+      this.scanpathPoints = [...this.scanpathByTask.T1, ...this.scanpathByTask.T2];
 
       this.detachLiveListeners();
       this.stopWebGazerSafely();
@@ -2291,7 +2523,12 @@
         fecha_hora: fechaHoraStr,
         modo_rastreo: this.trackingMode,
         viewport: { width: vw, height: vh },
-        parametros_fijacion: { radio_max_px: FIXATION_RADIUS_PX, duracion_min_ms: FIXATION_MIN_MS },
+        parametros_fijacion: {
+          radio_max_px: FIXATION_RADIUS_PX,
+          duracion_min_ms: FIXATION_MIN_MS,
+          max_puntos_por_tarea: SCANPATH_MAX_POINTS,
+          repulsion_min_px: SCANPATH_MIN_DRAW_DIST_PX
+        },
         totales: {
           T1: this.scanpathByTask.T1.length,
           T2: this.scanpathByTask.T2.length,
