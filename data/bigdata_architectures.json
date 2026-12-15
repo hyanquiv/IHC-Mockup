@@ -130,7 +130,7 @@
             "Tasa configurable de 500 a 5,000 eventos/seg por fuente"
           ],
           "codeSpec": "producer = KafkaProducer(\n  bootstrap_servers=['kafka:9092'],\n  key_serializer=lambda k: k.encode('utf-8'),\n  value_serializer=lambda v: json.dumps(v).encode('utf-8')\n)\nproducer.send('eventos-plataforma', key=device_id, value=evento)",
-          "userPrompt": "Necesito iniciar la ingesta con un solo programa secuencial que envíe eventos uno por uno.",
+          "userPrompt": "Configurar 2 productores concurrentes enviando eventos JSON con clave device_id.",
           "aiProposal": "Definí el Nodo 01 (Productores Múltiples) con fuentes simultáneas y clave de reparto hacia el streaming.",
           "bottleneckGuide": {
             "symptom": "Bajo carga alta (> 9,000 ev/s) los eventos sin comprimir saturan la red de ingesta.",
@@ -157,14 +157,16 @@
           },
           "redefinePresets": [
             {
-              "label": "Corregir 1 proceso secuencial → Múltiples productores en paralelo con clave",
-              "expectation": "Usar múltiples productores simultáneos (sensores + aplicaciones) con clave de reparto device_id",
-              "idealPrompt": "Necesito múltiples productores simultáneos (sensores y registros de aplicación) enviando eventos JSON en paralelo con clave device_id hacia el streaming."
+              "label": "Escalar concurrencia → 4 productores con micro-lotes linger.ms=10",
+              "expectation": "Escalar a 4 productores simultáneos (sensores + aplicaciones) con micro-lotes linger.ms=10 y clave device_id",
+              "idealPrompt": "Configurar 4 productores concurrentes enviando eventos JSON con clave device_id y micro-lotes linger.ms=10 hacia Apache Kafka.",
+              "patch": { "producers": "4", "format": "json", "partitionKey": "device_id", "lingerMs": "10" }
             },
             {
-              "label": "Optimizar carga alta → Compresión LZ4 y formato binario Avro en origen",
+              "label": "Optimizar carga alta → Compresión LZ4 y formato binario Avro",
               "expectation": "Serializar eventos en Apache Avro con compresión LZ4 para soportar picos de red",
-              "idealPrompt": "Configurar múltiples productores concurrentes con esquema Apache Avro validado y compresión LZ4 para reducir el tráfico de red."
+              "idealPrompt": "Configurar 4 productores concurrentes con esquema Apache Avro validado, clave device_id y compresión LZ4 para reducir el tráfico de red.",
+              "patch": { "producers": "4", "format": "avro", "compression": "lz4", "partitionKey": "device_id", "lingerMs": "10" }
             }
           ],
           "benchmark": {
@@ -201,7 +203,7 @@
             "Lectura independiente: cada consumidor avanza a su propio ritmo"
           ],
           "codeSpec": "kafka-topics.sh --create --topic eventos-plataforma \\\n  --bootstrap-server kafka:9092 \\\n  --partitions 3 --replication-factor 1\n# Grupos independientes: grupo-tiempo-real (04) y grupo-hdfs (03)",
-          "userPrompt": "Quiero pasar los datos con una cola simple de una sola partición y un único consumidor compartido.",
+          "userPrompt": "Crear tópico Apache Kafka con 3 particiones y 2 grupos lectores independientes.",
           "aiProposal": "Estructuré el Nodo 02 (Apache Kafka) con ≥ 3 particiones y 2 grupos independientes para habilitar en paralelo HDFS (03) y Tiempo Real (04).",
           "bottleneckGuide": {
             "symptom": "Excepción HTA Tarea 2: Con pocas particiones bajo ≥ 11,000 ev/s se encolan los mensajes y sube la latencia en vivo.",
@@ -228,14 +230,16 @@
           },
           "redefinePresets": [
             {
-              "label": "Corregir 1 sola partición → ≥ 3 particiones y 2 grupos independientes",
-              "expectation": "Configurar Kafka con ≥ 3 particiones distribuidas y 2 grupos lectores separados (Tiempo Real y HDFS)",
-              "idealPrompt": "Desacoplar productores y consumidores con Apache Kafka usando al menos 3 particiones distribuidas, retención de 24 h y 2 grupos lectores independientes."
+              "label": "Aumentar resiliencia → Replicación x3 y retención de 24 h",
+              "expectation": "Configurar Kafka con factor de replicación x3, 3 particiones y 2 grupos lectores independientes",
+              "idealPrompt": "Desacoplar productores y consumidores con Apache Kafka usando 3 particiones distribuidas, replicación x3, retención de 24 h y 2 grupos independientes.",
+              "patch": { "partitions": "3", "replication": "3", "consumerGroups": "2_independent", "retentionHours": "24" }
             },
             {
               "label": "Escalar ante carga crítica → 6 particiones y replicación factor 3",
               "expectation": "Aumentar a 6 particiones y factor de replicación 3 para soportar picos de 15,000 ev/s sin pérdidas",
-              "idealPrompt": "Configurar el tópico de Apache Kafka con 6 particiones distribuidas y factor de replicación 3 para alta disponibilidad bajo carga crítica."
+              "idealPrompt": "Configurar el tópico de Apache Kafka con 6 particiones distribuidas y factor de replicación 3 para alta disponibilidad bajo carga crítica.",
+              "patch": { "partitions": "6", "replication": "3", "consumerGroups": "2_independent" }
             }
           ],
           "benchmark": {
@@ -272,7 +276,7 @@
             "Directorios particionados por fecha: /data/raw/fecha=YYYY-MM-DD/"
           ],
           "codeSpec": "hdfs dfs -mkdir -p /data/raw\n# En hdfs-site.xml: dfs.replication=3, dfs.blocksize=134217728\ndf_stream.writeStream.format('parquet')\n  .option('path', 'hdfs://namenode:9000/data/raw/')\n  .partitionBy('fecha').start()",
-          "userPrompt": "Quiero guardar el historial en archivos CSV dentro de una sola carpeta local sin copias.",
+          "userPrompt": "Guardar el histórico en HDFS con replicación x3, formato Parquet y partición diaria.",
           "aiProposal": "Definí el Nodo 03 (HDFS) con bloques de 128 MB replicados x3, formato Parquet y particionado diario.",
           "bottleneckGuide": {
             "symptom": "Excepción HTA Tarea 2: Escribir miles de archivos diminutos por minuto satura la memoria del NameNode y triplica tráfico de red.",
@@ -299,14 +303,16 @@
           },
           "redefinePresets": [
             {
-              "label": "Corregir CSV local sin copias → HDFS con replicación x3 y Parquet por fecha",
-              "expectation": "Almacenar en HDFS con dfs.replication=3, bloques de 128 MB y Parquet particionado por fecha",
-              "idealPrompt": "Almacenar el histórico en HDFS con factor de replicación 3, bloques de 128 MB y formato columnar Parquet particionado por fecha."
+              "label": "Evitar archivos pequeños → Compactación cada 5 min y Zstandard",
+              "expectation": "Agrupar escrituras cada 5 minutos con compresión Zstandard en bloques de 128 MB para cuidar el NameNode",
+              "idealPrompt": "Configurar la ingesta hacia HDFS con replicación x3 agrupando escrituras cada 5 minutos en Parquet Zstandard para formar bloques óptimos de 128 MB.",
+              "patch": { "hdfsReplication": "3", "blockSizeMb": "128", "fileFormat": "parquet", "compression": "zstd", "partitionBy": "fecha", "compactionTrigger": "5 minutes" }
             },
             {
-              "label": "Evitar archivos pequeños → Compactación periódica a bloques de 128 MB",
-              "expectation": "Agrupar escrituras cada 5 minutos con compresión Snappy/Zstd para cuidar el NameNode",
-              "idealPrompt": "Configurar la ingesta hacia HDFS agrupando escrituras cada 5 minutos en Parquet comprimido para formar bloques óptimos de 128 MB."
+              "label": "Optimizar lectura analítica → Particionado por fecha y tipo (256 MB)",
+              "expectation": "Particionar HDFS por fecha y tipo con bloques de 256 MB y Parquet Snappy para acelerar consultas selectivas",
+              "idealPrompt": "Almacenar el histórico en HDFS con replicación x3, bloques de 256 MB y formato columnar Parquet particionado por fecha y tipo.",
+              "patch": { "hdfsReplication": "3", "blockSizeMb": "256", "fileFormat": "parquet", "compression": "snappy", "partitionBy": "fecha_tipo" }
             }
           ],
           "benchmark": {
@@ -343,7 +349,7 @@
             "Emisión continua de alertas e indicadores hacia monitoreo en vivo"
           ],
           "codeSpec": "rt_df = spark.readStream.format('kafka')\n  .option('subscribe', 'eventos-plataforma').load()\nalertas = rt_df.withWatermark('ts', '10 seconds')\n  .groupBy(window('ts', '5 seconds'), 'tipo').count()\nalertas.writeStream.outputMode('update').format('console').start()",
-          "userPrompt": "Para mostrar métricas en vivo quiero hacer consultas repetitivas cada segundo sobre los archivos guardados.",
+          "userPrompt": "Procesar streaming desde Kafka con ventanas de 5 s y watermark de 10 s en vivo.",
           "aiProposal": "Definí el Nodo 04 (Análisis en Tiempo Real) conectado directo a Kafka con ventanas de 5 s y manejo de datos tardíos.",
           "bottleneckGuide": {
             "symptom": "Bajo carga crítica (≥ 11,000 ev/s) la latencia supera el límite en vivo de 180 ms por falta de paralelismo en las tareas de ventana.",
@@ -370,14 +376,16 @@
           },
           "redefinePresets": [
             {
-              "label": "Corregir consultas lentas a disco → Ventanas en vivo de 5 s con watermark",
-              "expectation": "Procesar el flujo directo desde Kafka con ventanas de 5 s y watermark de 10 s para datos tardíos",
-              "idealPrompt": "Analizar el flujo en tiempo real desde Kafka usando Spark Structured Streaming con ventanas de 5 segundos, watermark de 10 segundos y emisión continua de alertas."
+              "label": "Asegurar recuperación ante fallos → Checkpoint en HDFS y 6 tareas",
+              "expectation": "Habilitar checkpoint distribuido en HDFS y 6 tareas de paralelismo alineadas a las particiones de Kafka",
+              "idealPrompt": "Configurar Spark Structured Streaming con ventanas de 5 s, watermark de 10 s, 6 tareas shuffle y directorio checkpoint distribuido en HDFS.",
+              "patch": { "watermark": "10 seconds", "shufflePartitions": "6", "checkpoint": "enabled", "outputMode": "update" }
             },
             {
-              "label": "Asegurar recuperación ante fallos → Punto de control (checkpoint) en HDFS",
-              "expectation": "Habilitar checkpoint distribuido y paralelismo alineado a las particiones de Kafka",
-              "idealPrompt": "Configurar el análisis en tiempo real con paralelismo distribuido y directorio de recuperación (checkpoint) sobre HDFS."
+              "label": "Mayor tolerancia a retrasos → Ventanas de 10 s y watermark de 30 s",
+              "expectation": "Ampliar ventanas a 10 s con watermark de 30 s y checkpoint distribuido para eventos con retraso de red",
+              "idealPrompt": "Analizar el flujo en tiempo real desde Kafka usando Spark Structured Streaming con ventanas de 10 segundos, watermark de 30 segundos y checkpoint en HDFS.",
+              "patch": { "windowDuration": "10 seconds", "watermark": "30 seconds", "checkpoint": "enabled", "outputMode": "update" }
             }
           ],
           "benchmark": {
@@ -414,7 +422,7 @@
             "Generación de reportes consolidados en /data/gold/ para el informe"
           ],
           "codeSpec": "df_hist = spark.read.parquet('hdfs://namenode:9000/data/raw/')\nreporte = df_hist.filter('valor IS NOT NULL')\n  .groupBy('fecha', 'categoria')\n  .agg(avg('valor').alias('promedio'), count('*').alias('total'))\nreporte.write.mode('overwrite').parquet('hdfs://namenode:9000/data/gold/')",
-          "userPrompt": "Para sacar el reporte histórico quiero descargar todos los datos a una sola computadora y usar una hoja de cálculo.",
+          "userPrompt": "Ejecutar análisis batch en Spark leyendo bloques Parquet distribuidos desde HDFS.",
           "aiProposal": "Cerré el pipeline con el Nodo 05 (Apache Spark Batch) leyendo directamente los bloques distribuidos de HDFS.",
           "bottleneckGuide": {
             "symptom": "Con millones de registros históricos, las agrupaciones desbalanceadas sobrecargan un solo ejecutor.",
@@ -441,14 +449,16 @@
           },
           "redefinePresets": [
             {
-              "label": "Corregir cálculo en 1 sola PC → Spark Batch distribuido leyendo de HDFS",
-              "expectation": "Procesar el histórico directamente sobre los bloques distribuidos de HDFS con Apache Spark Batch",
-              "idealPrompt": "Ejecutar el análisis en batch con Apache Spark leyendo directamente los bloques Parquet distribuidos en HDFS para generar reportes consolidados."
+              "label": "Optimizar agrupaciones masivas → Ejecución Adaptativa (AQE) activada",
+              "expectation": "Habilitar spark.sql.adaptive.enabled=true y podado por fecha para equilibrar particiones automáticamente en Batch",
+              "idealPrompt": "Configurar Apache Spark Batch sobre HDFS con Adaptive Query Execution (AQE) activado, podado por fecha y salida consolidada en /data/gold/.",
+              "patch": { "aqeEnabled": "true", "partitionPruning": "date_range", "writeMode": "overwrite", "outputFormat": "parquet" }
             },
             {
-              "label": "Optimizar agrupaciones masivas → Ejecución Adaptativa (AQE) activada",
-              "expectation": "Habilitar spark.sql.adaptive.enabled=true para equilibrar particiones automáticamente en Batch",
-              "idealPrompt": "Configurar Apache Spark Batch sobre HDFS con Adaptive Query Execution (AQE) activado y escritura de resultados consolidados en /data/gold/."
+              "label": "Publicar reportes incrementales → Modo append con salida JSON y AQE",
+              "expectation": "Habilitar AQE y escritura incremental en JSON consumible por paneles de reportes",
+              "idealPrompt": "Ejecutar Spark Batch sobre HDFS con AQE activado, podado por rango de fecha y escritura incremental en formato JSON en /data/gold/.",
+              "patch": { "aqeEnabled": "true", "partitionPruning": "date_range", "writeMode": "append", "outputFormat": "json" }
             }
           ],
           "benchmark": {

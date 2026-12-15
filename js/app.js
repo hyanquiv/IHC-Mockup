@@ -144,6 +144,14 @@ window.closeArtifactZoomModal = function() {
   window.closeAccessibleModal('modal-artifact-zoom');
 };
 
+window.openConsignaImageModal = function() {
+  window.openAccessibleModal('modal-consigna-image');
+};
+
+window.closeConsignaImageModal = function() {
+  window.closeAccessibleModal('modal-consigna-image');
+};
+
 // ============================================================================
 // POPOVER DE CONSIGNA EN HEADER (CLICK, HOVER, FOCUS, ESCAPE SC 1.4.13)
 // ============================================================================
@@ -698,8 +706,15 @@ window.triggerAnvilForgeEffect = function(promptContainerEl, accentColor = '#636
 // ATAJOS DE TECLADO (ESC, FOCUS TRAP TAB, ALT+T)
 // ============================================================================
 function bindKeyboardShortcuts() {
+  const consignaModal = document.getElementById('modal-consigna-image');
+  if (consignaModal) {
+    consignaModal.addEventListener('click', (e) => {
+      if (e.target === consignaModal) window.closeConsignaImageModal();
+    });
+  }
+
   window.addEventListener('keydown', (e) => {
-    const modalIds = ['modal-confirm-action', 'modal-deliverable', 'modal-compare-branches', 'modal-artifact-zoom', 'modal-hta-guide'];
+    const modalIds = ['modal-confirm-action', 'modal-consigna-image', 'modal-deliverable', 'modal-compare-branches', 'modal-artifact-zoom', 'modal-hta-guide'];
     const activeModal = modalIds.map(id => document.getElementById(id)).find(m => m && !m.classList.contains('hidden')) || null;
 
     if (e.key === 'Tab' && activeModal) {
@@ -721,6 +736,10 @@ function bindKeyboardShortcuts() {
       if (activeModal) {
         if (activeModal.id === 'modal-confirm-action') window.closeConfirmActionModal();
         else window.closeAccessibleModal(activeModal.id);
+        return;
+      }
+      if (window.StepwiseWorkbench && StepwiseWorkbench._autoTyping) {
+        StepwiseWorkbench.cancelAutoTyping({ clearInput: true, rerenderBar: true });
         return;
       }
       if (AppState.refiningStageId) {
@@ -755,11 +774,11 @@ function getFallbackDataset() {
         problem_statement: 'Configure e implemente los algoritmos necesarios para una plataforma de pipeline de datos con múltiples productores y consumidores, streaming, almacenamiento en HDFS y resultados en tiempo real y batch (equipo máximo 5 personas).',
         evaluation_criteria: ['Procesamiento y almacenamiento distribuido', 'Resultados en tiempo real', 'Resultados en batch', 'Configuraciones e implementación (≤ 5)'],
         nodes: [
-          { id: '01', stepNumber: 1, label: '01 | Productores Múltiples (Ingesta)', subgoal: 'Generar flujos simultáneos desde 2 o más fuentes independientes con formato estructurado y clave de reparto.', userPrompt: 'Necesito iniciar la ingesta con un solo programa secuencial que envíe eventos uno por uno.', studentGuide: { what: 'Emite eventos concurrentes desde sensores y aplicaciones hacia Kafka.', analogy: 'Como varias cajas registradoras atendiendo clientes al mismo tiempo.', input: 'Sensores y apps', process: 'Serializa y asigna clave', output: 'Flujo hacia Kafka' } },
-          { id: '02', stepNumber: 2, label: '02 | Apache Kafka (Framework Streaming)', subgoal: 'Desacoplar productores y consumidores mediante ≥ 3 particiones y dos grupos independientes de lectura.', userPrompt: 'Quiero pasar los datos con una cola simple de una sola partición y un único consumidor compartido.', studentGuide: { what: 'Intermediario de mensajería continua que divide el flujo en paralelo.', analogy: 'Una autopista de carriles con dos salidas independientes.', input: 'Eventos de 01', process: 'Particiona y retiene', output: 'HDFS (03) y Tiempo Real (04)' } },
-          { id: '03', stepNumber: 3, label: '03 | Almacenamiento Distribuido (HDFS)', subgoal: 'Persistir el histórico de forma distribuida en HDFS con replicación x3, formato Parquet y carpetas por fecha.', userPrompt: 'Quiero guardar el historial en archivos CSV dentro de una sola carpeta local sin copias.', studentGuide: { what: 'Almacena bloques distribuidos replicados x3 en formato columnar Parquet.', analogy: 'Archivar tomos por fecha con 3 copias en edificios distintos.', input: 'Kafka (grupo-hdfs)', process: 'Parquet + bloques x3', output: 'Histórico para Batch (05)' } },
-          { id: '04', stepNumber: 4, label: '04 | Análisis en Tiempo Real (Streaming)', subgoal: 'Emitir alertas y métricas en vivo leyendo de Kafka con ventanas de 5–10 s y tolerancia a eventos tardíos.', userPrompt: 'Para mostrar métricas en vivo quiero hacer consultas repetitivas cada segundo sobre los archivos guardados.', studentGuide: { what: 'Calcula métricas y alertas en vivo sobre ventanas cortas con watermark.', analogy: 'Un monitor cardíaco que alerta al instante.', input: 'Kafka (grupo-tiempo-real)', process: 'Ventanas + watermark', output: 'Alertas en vivo' } },
-          { id: '05', stepNumber: 5, label: '05 | Análisis en Batch (Spark Batch)', subgoal: 'Procesar grandes volúmenes históricos desde HDFS en paralelo para generar reportes periódicos consolidados.', userPrompt: 'Para sacar el reporte histórico quiero descargar todos los datos a una sola computadora y usar una hoja de cálculo.', studentGuide: { what: 'Agrega millones de registros históricos directamente desde bloques HDFS.', analogy: 'Elaborar un balance anual repartiendo cada mes entre analistas.', input: 'Bloques Parquet HDFS (03)', process: 'Agregación distribuida', output: 'Reportes /data/gold/' } }
+          { id: '01', stepNumber: 1, label: '01 | Productores Múltiples (Ingesta)', subgoal: 'Generar flujos simultáneos desde 2 o más fuentes independientes con formato estructurado y clave de reparto.', userPrompt: 'Configurar 2 productores concurrentes enviando eventos JSON con clave device_id.', studentGuide: { what: 'Emite eventos concurrentes desde sensores y aplicaciones hacia Kafka.', analogy: 'Como varias cajas registradoras atendiendo clientes al mismo tiempo.', input: 'Sensores y apps', process: 'Serializa y asigna clave', output: 'Flujo hacia Kafka' } },
+          { id: '02', stepNumber: 2, label: '02 | Apache Kafka (Framework Streaming)', subgoal: 'Desacoplar productores y consumidores mediante ≥ 3 particiones y dos grupos independientes de lectura.', userPrompt: 'Crear tópico Apache Kafka con 3 particiones y 2 grupos lectores independientes.', studentGuide: { what: 'Intermediario de mensajería continua que divide el flujo en paralelo.', analogy: 'Una autopista de carriles con dos salidas independientes.', input: 'Eventos de 01', process: 'Particiona y retiene', output: 'HDFS (03) y Tiempo Real (04)' } },
+          { id: '03', stepNumber: 3, label: '03 | Almacenamiento Distribuido (HDFS)', subgoal: 'Persistir el histórico de forma distribuida en HDFS con replicación x3, formato Parquet y carpetas por fecha.', userPrompt: 'Guardar el histórico en HDFS con replicación x3, formato Parquet y partición diaria.', studentGuide: { what: 'Almacena bloques distribuidos replicados x3 en formato columnar Parquet.', analogy: 'Archivar tomos por fecha con 3 copias en edificios distintos.', input: 'Kafka (grupo-hdfs)', process: 'Parquet + bloques x3', output: 'Histórico para Batch (05)' } },
+          { id: '04', stepNumber: 4, label: '04 | Análisis en Tiempo Real (Streaming)', subgoal: 'Emitir alertas y métricas en vivo leyendo de Kafka con ventanas de 5–10 s y tolerancia a eventos tardíos.', userPrompt: 'Procesar streaming desde Kafka con ventanas de 5 s y watermark de 10 s en vivo.', studentGuide: { what: 'Calcula métricas y alertas en vivo sobre ventanas cortas con watermark.', analogy: 'Un monitor cardíaco que alerta al instante.', input: 'Kafka (grupo-tiempo-real)', process: 'Ventanas + watermark', output: 'Alertas en vivo' } },
+          { id: '05', stepNumber: 5, label: '05 | Análisis en Batch (Spark Batch)', subgoal: 'Procesar grandes volúmenes históricos desde HDFS en paralelo para generar reportes periódicos consolidados.', userPrompt: 'Ejecutar análisis batch en Spark leyendo bloques Parquet distribuidos desde HDFS.', studentGuide: { what: 'Agrega millones de registros históricos directamente desde bloques HDFS.', analogy: 'Elaborar un balance anual repartiendo cada mes entre analistas.', input: 'Bloques Parquet HDFS (03)', process: 'Agregación distribuida', output: 'Reportes /data/gold/' } }
         ]
       }
     ]

@@ -176,7 +176,7 @@
               <textarea
                 id="chat-input"
                 rows="1"
-                placeholder="Describe la Etapa 01 (Ingesta de eventos) o haz una pregunta..."
+                placeholder="La IA redactará el requerimiento de cada etapa o escribe una pregunta..."
                 class="flex-1 theme-input rounded-xl px-3.5 py-2.5 text-xs leading-relaxed resize-none"
               ></textarea>
               <button id="btn-chat-send" type="submit" class="btn-secondary px-3.5 py-2 text-xs shrink-0" aria-label="Enviar mensaje">
@@ -255,6 +255,43 @@
         </div>
       </div>
     </aside>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL VISOR AMPLIADO DE IMAGEN DE LA CONSIGNA                  -->
+  <!-- ============================================================== -->
+  <div id="modal-consigna-image" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-consigna-title">
+    <div class="float-panel rounded-2xl w-full max-w-4xl max-h-[92vh] shadow-2xl overflow-hidden flex flex-col animate-attention-once">
+      <div class="p-4 float-surface border-b flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg badge-brand flex items-center justify-center shrink-0">
+            <i data-lucide="image" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 id="modal-consigna-title" class="text-sm font-bold theme-text-primary truncate">Consigna del proyecto</h2>
+            <p class="text-xs font-mono theme-text-secondary truncate">docs/tarea_alvaro.png</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeConsignaImageModal()" aria-label="Cerrar imagen de la consigna" class="modal-close-btn">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-auto p-5 flex items-center justify-center">
+        <figure class="w-full space-y-2.5">
+          <div class="seed-modal-img-frame rounded-xl p-3 flex items-center justify-center">
+            <img
+              id="modal-consigna-img"
+              src="docs/tarea_alvaro.png"
+              alt="Consigna del proyecto: plataforma de pipeline de datos con diferentes productores y consumidores, framework de streaming, almacenamiento en HDFS y resultados en tiempo real y en batch"
+              class="w-full h-auto max-h-[72vh] object-contain block"
+            >
+          </div>
+          <figcaption class="text-xs theme-text-secondary leading-relaxed">
+            Requisitos identificados: múltiples productores y consumidores, framework de streaming, almacenamiento distribuido en HDFS, análisis en tiempo real y análisis en batch (grupos de hasta 5 integrantes).
+          </figcaption>
+        </figure>
+      </div>
+    </div>
   </div>
 
   <!-- ============================================================== -->
