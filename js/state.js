@@ -753,7 +753,7 @@ const AppState = {
     this.lastActionHtaPlan = `Plan 1.2 · Etapa ${targetId} (${st.railTitle}) generada — revisar asunciones y código`;
     this.syncActiveBranchState();
 
-    this.notify('stage_unlocked', { stageId: targetId, autoOpenArtifact: wasFirstStage });
+    this.notify('stage_unlocked', { stageId: targetId, autoOpenArtifact: false });
     return { ok: true, stageId: targetId };
   },
 
@@ -1408,7 +1408,8 @@ const AppState = {
       stageId,
       result,
       newlyUnlockedNext: !wasVerified ? nextAvail : [],
-      autoOpenArtifact: verifiedCount >= 5,
+      autoPeekArtifact: true,
+      autoOpenArtifact: false,
       justCompletedPipeline
     });
     return result;

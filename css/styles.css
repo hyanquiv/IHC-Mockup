@@ -1624,24 +1624,117 @@ body.ux-webgazer-hidden #webgazerGazeDot {
   display: block;
 }
 
-/* Píldora flotante discreta abajo a la izquierda */
+/* HUD vertical discreto en el borde superior derecho (nunca tapa #chat-input ni la pestaña Artefacto) */
 #ux-eval-pill {
   position: fixed;
-  bottom: 14px;
-  left: 14px;
+  top: 64px;
+  right: 10px;
+  bottom: auto;
+  left: auto;
   z-index: 75;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 6px 10px;
+  flex-direction: column;
+  align-items: stretch;
+  width: 74px;
+  padding: 7px 6px;
   border-radius: 14px;
   background-color: var(--float-bg);
   border: 1px solid var(--float-border);
   color: var(--text-primary);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
   font-size: 12px;
-  max-width: calc(100vw - 28px);
+  transition: top 0.2s ease, width 0.18s ease, padding 0.18s ease, border-radius 0.18s ease, opacity 0.18s ease;
+}
+
+/* Cuando el panel de Artefacto está expandido, despejar la cabecera superior derecha del Artefacto */
+body.is-artifact-expanded #ux-eval-pill {
+  top: 146px;
+}
+
+#ux-eval-pill .ux-hud-mini-trigger {
+  display: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#ux-eval-pill .ux-hud-expanded-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+#ux-eval-pill.is-minimized {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border-radius: 9999px;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.82;
+}
+
+#ux-eval-pill.is-minimized:hover {
+  opacity: 1;
+}
+
+#ux-eval-pill.is-minimized .ux-hud-expanded-body {
+  display: none;
+}
+
+#ux-eval-pill.is-minimized .ux-hud-mini-trigger {
+  display: inline-flex;
+}
+
+.ux-hud-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 2px;
+}
+
+.ux-hud-min-btn {
+  width: 22px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid var(--btn-sec-border);
+  background-color: var(--btn-sec-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ux-hud-min-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--btn-sec-hover);
+}
+
+.ux-hud-timer {
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.ux-hud-meta {
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ux-rec-dot {
@@ -1663,8 +1756,15 @@ body.ux-webgazer-hidden #webgazerGazeDot {
   gap: 2px;
 }
 
+.ux-task-seg-vertical {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+
 .ux-task-btn {
-  padding: 3px 8px;
+  padding: 4px 6px;
   border-radius: 6px;
   font-family: "JetBrains Mono", monospace;
   font-size: 12px;
@@ -1673,6 +1773,7 @@ body.ux-webgazer-hidden #webgazerGazeDot {
   background: transparent;
   border: none;
   cursor: pointer;
+  text-align: center;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
@@ -1689,9 +1790,14 @@ body.ux-webgazer-hidden #webgazerGazeDot {
   background-color: #c2410c;
   color: #ffffff;
 }
-.ux-task-btn.is-active[data-ux-task="T3"] {
-  background-color: #047857;
-  color: #ffffff;
+
+.ux-btn-finish-vertical {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  padding: 6px 4px;
+  font-size: 12px;
+  line-height: 1.15;
 }
 
 /* Panel flotante de vista previa de resultados (sobre Heatmap + Scanpath) */

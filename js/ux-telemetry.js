@@ -33,10 +33,48 @@
   ];
 
   const TASK_META = {
-    T1: { code: 'T1', label: 'Construcción (5 etapas)', color: '#38bdf8', stroke: '#0284c7' },
-    T2: { code: 'T2', label: 'Carga 15k y Ajuste',      color: '#fb923c', stroke: '#c2410c' },
-    T3: { code: 'T3', label: 'Exploración de Ramas',    color: '#10b981', stroke: '#047857' }
+    T1: {
+      code: 'T1',
+      shortLabel: 'Arquitectura inicial',
+      label: 'Tarea 1: Estructurar una arquitectura inicial de flujo de datos',
+      color: '#38bdf8',
+      stroke: '#0284c7'
+    },
+    T2: {
+      code: 'T2',
+      shortLabel: 'Refinamiento',
+      label: 'Tarea 2: Refinar un componente específico de un diseño arquitectónico previo',
+      color: '#fb923c',
+      stroke: '#c2410c'
+    }
   };
+
+  const HTA_SUBTASKS = [
+    { code: '1.1', task: 'T1', label: '1.1 Descomponer el problema inicial' },
+    { code: '1.2', task: 'T1', label: '1.2 Definir un componente de la arquitectura' },
+    { code: '1.3', task: 'T1', label: '1.3 Conectar los componentes de la arquitectura' },
+    { code: '1.4', task: 'T1', label: '1.4 Consolidar el diseño arquitectónico final' },
+    { code: '2.1', task: 'T2', label: '2.1 Aislar el componente bajo revisión' },
+    { code: '2.2', task: 'T2', label: '2.2 Probar el límite operativo del componente' },
+    { code: '2.3', task: 'T2', label: '2.3 Ajustar la configuración del componente en forma directa' },
+    { code: '2.4', task: 'T2', label: '2.4 Confirmar la integración del ajuste en el diseño' }
+  ];
+
+  const HTA_SUBTASK_MAP = HTA_SUBTASKS.reduce((acc, item) => {
+    acc[item.code] = item;
+    return acc;
+  }, Object.create(null));
+
+  function createEmptySubtaskDurations() {
+    return {
+      '1.1': 0, '1.2': 0, '1.3': 0, '1.4': 0,
+      '2.1': 0, '2.2': 0, '2.3': 0, '2.4': 0
+    };
+  }
+
+  function getSubtaskLabel(code) {
+    return HTA_SUBTASK_MAP[code] ? HTA_SUBTASK_MAP[code].label : String(code || '');
+  }
 
   function pad2(n) {
     return String(Math.floor(Math.abs(n))).padStart(2, '0');
@@ -168,7 +206,9 @@
     // Estados posibles: 'IDLE' | 'WAITING_START' | 'RUNNING' | 'FINISHING' | 'FINISHED'
     state: 'IDLE',
     isEvalEnabled: false,
+    sessionStarted: false,
     isFinishing: false,
+    hudMinimized: false,
 
     // Configuración de sesión
     participantId: 'Usuario_01',
@@ -178,28 +218,33 @@
     webcamStarting: false,
     calibClicks: { tl: 0, tr: 0, c: 0, bl: 0, br: 0 },
 
-    // Cronómetros (siempre en 0 hasta pulsar "Empezar")
+    // Cronómetros HTA (siempre en 0 hasta pulsar "Empezar")
     t0: null,
     sessionStartDate: null,
     sessionEndMs: null,
     activeTask: 'T1',
     activeTaskStartMs: null,
-    taskDurationsMs: { T1: 0, T2: 0, T3: 0 },
+    taskDurationsMs: { T1: 0, T2: 0 },
+    activeSubtask: '1.1',
+    activeSubtaskStartMs: null,
+    subtaskDurationsMs: createEmptySubtaskDurations(),
 
-    // Hitos automáticos de tareas
+    // Hitos automáticos de las 2 tareas del HTA
     milestones: {
       t1Completed: false,
       t2LoadTested: false,
       t2AdjustmentMade: false,
-      t2Completed: false,
-      t3BranchExplored: false,
-      t3Completed: false
+      t2Reverified: false
     },
 
     // Datos recolectados (vacíos hasta pulsar "Empezar")
     actions: [],
+    actionsLog: [],
     heatmapPoints: [],
+    heatmapPointsByTask: { T1: [], T2: [] },
     scanpathPoints: [],
+    scanpathByTask: { T1: [], T2: [] },
+    fixationPoints: { T1: [], T2: [] },
     pendingFixation: null,
     lastSampleMs: 0,
     lastCursorPos: null,
@@ -211,13 +256,13 @@
     heatmapInstance: null,
     timerInterval: null,
     dwellInterval: null,
-    autoFinishTimer: null,
     appStateSubscribed: false,
     compareHookInstalled: false,
     boundPointerMove: null,
     boundDocumentClick: null,
     boundResize: null,
     previewMode: 'both', // 'both' | 'heatmap' | 'scanpath' | 'none'
+    previewTaskFilter: 'T1', // 'T1' | 'T2' | 'all'
 
     // =========================================================================
     // INICIALIZACIÓN Y ACTIVACIÓN (?eval=1 o Alt+E)
@@ -247,6 +292,7 @@
 
     activateEvaluation() {
       this.isEvalEnabled = true;
+      this.sessionStarted = false;
       this.cleanupPreviewOverlays();
       this.resetTelemetryBuffers();
       this.state = 'WAITING_START';
@@ -254,28 +300,45 @@
       this.ensureOverlayLayers();
       this.ensureStartModal();
       this.showStartModal();
+
+      try {
+        if (
+          window.StepwiseWorkbench &&
+          typeof window.StepwiseWorkbench.freezeForEvalGate === 'function' &&
+          (!window.AppState || window.AppState.getUnlockedCount() === 0)
+        ) {
+          window.StepwiseWorkbench.freezeForEvalGate();
+        }
+      } catch (_) {}
+
       this.probeCameraAvailability();
     },
 
     resetTelemetryBuffers() {
       this.isFinishing = false;
+      this.hudMinimized = false;
       this.t0 = null;
       this.sessionStartDate = null;
       this.sessionEndMs = null;
       this.activeTask = 'T1';
       this.activeTaskStartMs = null;
-      this.taskDurationsMs = { T1: 0, T2: 0, T3: 0 };
+      this.taskDurationsMs = { T1: 0, T2: 0 };
+      this.activeSubtask = '1.1';
+      this.activeSubtaskStartMs = null;
+      this.subtaskDurationsMs = createEmptySubtaskDurations();
       this.milestones = {
         t1Completed: false,
         t2LoadTested: false,
         t2AdjustmentMade: false,
-        t2Completed: false,
-        t3BranchExplored: false,
-        t3Completed: false
+        t2Reverified: false
       };
       this.actions = [];
+      this.actionsLog = this.actions;
       this.heatmapPoints = [];
+      this.heatmapPointsByTask = { T1: [], T2: [] };
       this.scanpathPoints = [];
+      this.scanpathByTask = { T1: [], T2: [] };
+      this.fixationPoints = this.scanpathByTask;
       this.pendingFixation = null;
       this.lastSampleMs = 0;
       this.lastCursorPos = null;
@@ -283,8 +346,6 @@
       this.lastZipBlob = null;
       this.lastZipFilename = '';
       this.calibClicks = { tl: 0, tr: 0, c: 0, bl: 0, br: 0 };
-      clearTimeout(this.autoFinishTimer);
-      this.autoFinishTimer = null;
     },
 
     // =========================================================================
@@ -360,7 +421,7 @@
                 Configuración y Calibración Rápida — DATAFORGE
               </h2>
               <p class="text-xs theme-text-secondary leading-relaxed">
-                La medición de tiempos (T1, T2, T3), mirada, clics y puntos <strong>no iniciará</strong> hasta pulsar <strong>Empezar</strong>.
+                La medición de tiempos (T1 y T2 del HTA), mirada, clics y puntos <strong>no iniciará</strong> hasta pulsar <strong>Empezar</strong>.
               </p>
             </div>
           </div>
@@ -735,15 +796,24 @@
 
       // Fijar t0 exactamente al pulsar Empezar
       const now = performance.now();
+      this.sessionStarted = true;
+      this.hudMinimized = false;
       this.t0 = now;
       this.sessionStartDate = new Date();
       this.sessionEndMs = null;
       this.activeTask = 'T1';
       this.activeTaskStartMs = now;
-      this.taskDurationsMs = { T1: 0, T2: 0, T3: 0 };
+      this.taskDurationsMs = { T1: 0, T2: 0 };
+      this.activeSubtask = '1.1';
+      this.activeSubtaskStartMs = now;
+      this.subtaskDurationsMs = createEmptySubtaskDurations();
       this.actions = [];
+      this.actionsLog = this.actions;
       this.heatmapPoints = [];
+      this.heatmapPointsByTask = { T1: [], T2: [] };
       this.scanpathPoints = [];
+      this.scanpathByTask = { T1: [], T2: [] };
+      this.fixationPoints = this.scanpathByTask;
       this.pendingFixation = null;
       this.lastSampleMs = 0;
       this.lastCursorPos = null;
@@ -763,8 +833,14 @@
       this.recordAction(
         'sesion_iniciada',
         '-',
-        `Participante ${this.participantId} · Modo ${this.trackingMode}`
+        `Participante ${this.participantId} · Modo ${this.trackingMode}`,
+        '1.1'
       );
+
+      // Liberar el motor del chat justo al pulsar "Empezar" (imagen consigna + prompt prellenado)
+      if (window.StepwiseWorkbench && typeof window.StepwiseWorkbench.startAfterEvalGate === 'function') {
+        window.StepwiseWorkbench.startAfterEvalGate();
+      }
     },
 
     initHeatmapInstance() {
@@ -800,7 +876,7 @@
     },
 
     // =========================================================================
-    // PÍLDORA FLOTANTE DISCRETA ABAJO A LA IZQUIERDA
+    // HUD FLOTANTE VERTICAL DISCRETO EN EL BORDE DERECHO (CON MODO MINIMIZADO)
     // =========================================================================
     renderFloatingPill() {
       let pill = document.getElementById('ux-eval-pill');
@@ -808,27 +884,83 @@
 
       pill = document.createElement('div');
       pill.id = 'ux-eval-pill';
+      pill.className = `ux-hud-vertical${this.hudMinimized ? ' is-minimized' : ''}`;
       pill.setAttribute('data-ux-telemetry-ui', 'true');
       pill.setAttribute('role', 'region');
       pill.setAttribute('aria-label', 'Control de evaluación UX en curso');
 
       pill.innerHTML = `
-        <span class="ux-rec-dot" aria-hidden="true"></span>
-        <span id="ux-pill-timer" class="font-mono font-bold text-xs tabular-nums">0.0s</span>
-        <div class="ux-task-seg" role="group" aria-label="Tarea activa (cambio manual opcional)">
-          <button type="button" class="ux-task-btn is-active" data-ux-task="T1" title="Tarea 1: Construcción del pipeline (5 etapas)">T1</button>
-          <button type="button" class="ux-task-btn" data-ux-task="T2" title="Tarea 2: Prueba de carga 15k y ajuste/refinamiento">T2</button>
-          <button type="button" class="ux-task-btn" data-ux-task="T3" title="Tarea 3: Exploración de alternativas / ramas">T3</button>
-        </div>
-        <span id="ux-pill-meta" class="font-mono text-xs theme-text-secondary">
-          ${this.trackingMode === 'webcam' ? 'Webcam' : 'Cursor'} · 0 pts
-        </span>
-        <button id="ux-btn-finish-export" type="button" class="ux-btn-finish">
-          <span>Finalizar y Exportar ZIP</span>
+        <button
+          id="ux-btn-restore-hud"
+          type="button"
+          class="ux-hud-mini-trigger"
+          title="Mostrar control UX y botón Finalizar ZIP"
+          aria-label="Mostrar reloj y control de evaluación UX"
+        >
+          <span class="ux-rec-dot" aria-hidden="true"></span>
         </button>
+
+        <div class="ux-hud-expanded-body">
+          <div class="ux-hud-top-row">
+            <span class="ux-rec-dot" aria-hidden="true"></span>
+            <button
+              id="ux-btn-toggle-hud"
+              type="button"
+              class="ux-hud-min-btn"
+              title="Ocultar reloj (minimizar a un punto)"
+              aria-label="Ocultar reloj y minimizar panel UX"
+            >—</button>
+          </div>
+
+          <span id="ux-pill-timer" class="ux-hud-timer font-mono font-bold tabular-nums" title="Tiempo transcurrido">0.0s</span>
+
+          <div class="ux-task-seg ux-task-seg-vertical" role="group" aria-label="Tarea HTA activa (T1 o T2)">
+            <button
+              type="button"
+              class="ux-task-btn is-active"
+              data-ux-task="T1"
+              title="${escHtml(TASK_META.T1.label)}"
+            >T1</button>
+            <button
+              type="button"
+              class="ux-task-btn"
+              data-ux-task="T2"
+              title="${escHtml(TASK_META.T2.label)}"
+            >T2</button>
+          </div>
+
+          <span id="ux-pill-meta" class="ux-hud-meta font-mono theme-text-secondary" title="Subtarea HTA activa y puntos de fijación de la tarea actual">
+            1.1 · 0p
+          </span>
+
+          <button
+            id="ux-btn-finish-export"
+            type="button"
+            class="ux-btn-finish ux-btn-finish-vertical"
+            title="Finalizar evaluación y exportar ZIP"
+          >
+            <span>Finalizar<br>ZIP</span>
+          </button>
+        </div>
       `;
 
       document.body.appendChild(pill);
+
+      const minBtn = pill.querySelector('#ux-btn-toggle-hud');
+      if (minBtn) {
+        minBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.setHudMinimized(true);
+        });
+      }
+
+      const restoreBtn = pill.querySelector('#ux-btn-restore-hud');
+      if (restoreBtn) {
+        restoreBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.setHudMinimized(false);
+        });
+      }
 
       pill.querySelectorAll('[data-ux-task]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
@@ -851,6 +983,16 @@
       this.updateFloatingPillUI();
     },
 
+    setHudMinimized(minimized) {
+      this.hudMinimized = Boolean(minimized);
+      const pill = document.getElementById('ux-eval-pill');
+      if (pill) {
+        pill.classList.toggle('is-minimized', this.hudMinimized);
+        pill.setAttribute('data-hud-minimized', this.hudMinimized ? 'true' : 'false');
+      }
+      this.updateFloatingPillUI();
+    },
+
     updateFloatingPillUI() {
       const timerEl = document.getElementById('ux-pill-timer');
       if (timerEl && this.t0 !== null) {
@@ -860,6 +1002,8 @@
 
       const pill = document.getElementById('ux-eval-pill');
       if (pill) {
+        pill.classList.toggle('is-minimized', this.hudMinimized);
+        pill.setAttribute('data-hud-minimized', this.hudMinimized ? 'true' : 'false');
         pill.querySelectorAll('[data-ux-task]').forEach((btn) => {
           const t = btn.getAttribute('data-ux-task');
           const isAct = t === this.activeTask;
@@ -870,20 +1014,20 @@
 
       const metaEl = document.getElementById('ux-pill-meta');
       if (metaEl) {
-        const modeLabel = this.trackingMode === 'webcam' ? 'Webcam' : 'Cursor';
-        metaEl.textContent = `${modeLabel} · ${this.scanpathPoints.length} pts`;
+        const taskPts = (this.scanpathByTask[this.activeTask] || []).length;
+        metaEl.textContent = `${this.activeSubtask} · ${taskPts}p`;
+        metaEl.title = `${getSubtaskLabel(this.activeSubtask)} · ${taskPts} puntos en ${this.activeTask}`;
       }
     },
 
     // =========================================================================
-    // CRONÓMETROS Y TRANSICIONES DE TAREA (T1 -> T2 -> T3)
+    // CRONÓMETROS Y TRANSICIONES HTA OFICIALES (T1 <-> T2 y SUBTAREAS 1.1–2.4)
     // =========================================================================
     getCurrentTaskTimesMs(refNow) {
       const now = Number.isFinite(refNow) ? refNow : (this.sessionEndMs || performance.now());
       const totals = {
         T1: this.taskDurationsMs.T1,
-        T2: this.taskDurationsMs.T2,
-        T3: this.taskDurationsMs.T3
+        T2: this.taskDurationsMs.T2
       };
       if (this.state === 'RUNNING' && this.activeTaskStartMs !== null && totals[this.activeTask] !== undefined) {
         totals[this.activeTask] += Math.max(0, now - this.activeTaskStartMs);
@@ -891,22 +1035,58 @@
       return totals;
     },
 
+    getCurrentSubtaskTimesMs(refNow) {
+      const now = Number.isFinite(refNow) ? refNow : (this.sessionEndMs || performance.now());
+      const totals = { ...this.subtaskDurationsMs };
+      if (this.state === 'RUNNING' && this.activeSubtaskStartMs !== null && totals[this.activeSubtask] !== undefined) {
+        totals[this.activeSubtask] += Math.max(0, now - this.activeSubtaskStartMs);
+      }
+      return totals;
+    },
+
+    switchActiveSubtask(subCode, refNow) {
+      if (this.state !== 'RUNNING') return;
+      const meta = HTA_SUBTASK_MAP[subCode];
+      if (!meta || meta.task !== this.activeTask) return;
+      if (subCode === this.activeSubtask) return;
+
+      const now = Number.isFinite(refNow) ? refNow : performance.now();
+      if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
+        this.subtaskDurationsMs[this.activeSubtask] += Math.max(0, now - this.activeSubtaskStartMs);
+      }
+      this.activeSubtask = subCode;
+      this.activeSubtaskStartMs = now;
+      this.updateFloatingPillUI();
+    },
+
     switchActiveTask(nextTask, source) {
       if (this.state !== 'RUNNING') return;
       if (!TASK_META[nextTask] || nextTask === this.activeTask) return;
 
       const now = performance.now();
-      if (this.activeTaskStartMs !== null) {
+      // Cerrar cualquier fijación pendiente estrictamente dentro de la tarea anterior
+      this.commitPendingFixation(now);
+
+      if (this.activeTaskStartMs !== null && this.taskDurationsMs[this.activeTask] !== undefined) {
         this.taskDurationsMs[this.activeTask] += Math.max(0, now - this.activeTaskStartMs);
       }
+      if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
+        this.subtaskDurationsMs[this.activeSubtask] += Math.max(0, now - this.activeSubtaskStartMs);
+      }
+
       const prevTask = this.activeTask;
       this.activeTask = nextTask;
       this.activeTaskStartMs = now;
+      this.activeSubtask = nextTask === 'T1'
+        ? (window.AppState && window.AppState.getUnlockedCount() > 0 ? '1.2' : '1.1')
+        : '2.1';
+      this.activeSubtaskStartMs = now;
 
       this.recordAction(
         source === 'manual' ? 'cambio_tarea_manual' : 'cambio_tarea_auto',
         '-',
-        `${prevTask} -> ${nextTask} (${TASK_META[nextTask].label})`
+        `${prevTask} -> ${nextTask} (${TASK_META[nextTask].label})`,
+        this.activeSubtask
       );
       this.updateFloatingPillUI();
     },
@@ -936,14 +1116,14 @@
 
       this.boundResize = () => {
         if (this.state !== 'RUNNING') return;
-        this.syncHeatmapCanvasData();
+        this.syncHeatmapCanvasData(this.previewTaskFilter);
       };
 
       document.addEventListener('pointermove', this.boundPointerMove, { passive: true });
       document.addEventListener('click', this.boundDocumentClick, true);
       window.addEventListener('resize', this.boundResize);
 
-      // Cronómetro visible en píldora (cada 100 ms)
+      // Cronómetro visible en HUD vertical (cada 100 ms)
       this.timerInterval = setInterval(() => {
         if (this.state !== 'RUNNING') return;
         this.updateFloatingPillUI();
@@ -968,18 +1148,16 @@
         });
       }
 
-      // Hook limpio no destructivo para detectar apertura del Modal Comparar Ramas
+      // Hook limpio no destructivo para detectar apertura del Modal Comparar Ramas (subtarea 2.3 en T2 / 1.3 en T1)
       if (!this.compareHookInstalled && window.BranchManager && typeof window.BranchManager.openCompareModal === 'function') {
         this.compareHookInstalled = true;
         const origOpenCompare = window.BranchManager.openCompareModal.bind(window.BranchManager);
         window.BranchManager.openCompareModal = (...args) => {
           const ret = origOpenCompare(...args);
           if (this.state === 'RUNNING') {
-            if (this.activeTask === 'T2') {
-              this.milestones.t2Completed = true;
-              this.switchActiveTask('T3', 'auto');
-            }
-            this.recordAction('ramas_comparadas', '-', 'Modal de comparación de ramas abierto');
+            const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
+            this.switchActiveSubtask(sub);
+            this.recordAction('ramas_comparadas', '-', 'Modal de comparación de ramas abierto', sub);
           }
           return ret;
         };
@@ -1003,12 +1181,10 @@
       this.timerInterval = null;
       clearInterval(this.dwellInterval);
       this.dwellInterval = null;
-      clearTimeout(this.autoFinishTimer);
-      this.autoFinishTimer = null;
     },
 
     // =========================================================================
-    // MUESTRAS DE ATENCIÓN -> HEATMAP.JS + CLUSTER I-DT DE FIJACIONES (SCANPATH)
+    // MUESTRAS DE ATENCIÓN SEPARADAS POR TAREA (T1 Y T2) -> HEATMAP + SCANPATH
     // =========================================================================
     handleAttentionSample(rawX, rawY, source, targetEl) {
       if (this.state !== 'RUNNING') return;
@@ -1026,7 +1202,7 @@
       if (!zone) return; // Ignorar zonas propias de la UI de evaluación
 
       this.lastSampleMs = now;
-      this.pushHeatmapPoint(x, y, source === 'webcam' ? 2 : 2, source);
+      this.pushHeatmapPoint(x, y, 2, source);
       this.feedFixationCluster(x, y, now, zone, source);
     },
 
@@ -1034,22 +1210,25 @@
       const rx = Math.round(x);
       const ry = Math.round(y);
       const tSec = this.t0 !== null ? round2((performance.now() - this.t0) / 1000) : 0;
+      const taskKey = this.activeTask === 'T2' ? 'T2' : 'T1';
 
-      // Almacenar en O(1) durante la sesión activa para mantener 60 FPS en el hilo principal;
-      // heatmap.js renderiza todo el lote de coordenadas mediante setData() al finalizar/previsualizar.
-      this.heatmapPoints.push({
+      const pt = {
         x: rx,
         y: ry,
         value,
         t: tSec,
-        task: this.activeTask,
+        task: taskKey,
+        subtarea_hta: getSubtaskLabel(this.activeSubtask),
         source
-      });
+      };
+      this.heatmapPoints.push(pt);
+      this.heatmapPointsByTask[taskKey].push(pt);
     },
 
     feedFixationCluster(x, y, now, zone, source) {
       const pf = this.pendingFixation;
-      if (!pf) {
+      if (!pf || pf.task !== this.activeTask) {
+        if (pf) this.commitPendingFixation(now);
         this.pendingFixation = {
           sumX: x,
           sumY: y,
@@ -1059,6 +1238,7 @@
           startMs: now,
           lastMs: now,
           task: this.activeTask,
+          subtask: this.activeSubtask,
           zone,
           source
         };
@@ -1085,6 +1265,7 @@
           startMs: now,
           lastMs: now,
           task: this.activeTask,
+          subtask: this.activeSubtask,
           zone,
           source
         };
@@ -1108,21 +1289,23 @@
         timestampMs: pf.startMs,
         duracionMs: durationMs,
         tarea: pf.task,
+        subtareaHta: getSubtaskLabel(pf.subtask || this.activeSubtask),
         zonaUi: pf.zone || 'Interfaz General',
         tipo: pf.source === 'webcam' ? 'fijacion_mirada' : 'fijacion_cursor'
       });
     },
 
-    appendScanpathPoint({ x, y, timestampMs, duracionMs, tarea, zonaUi, tipo }) {
+    appendScanpathPoint({ x, y, timestampMs, duracionMs, tarea, subtareaHta, zonaUi, tipo }) {
       if (this.t0 === null) return;
 
+      const taskKey = tarea === 'T2' ? 'T2' : 'T1';
+      const taskList = this.scanpathByTask[taskKey];
       const tsSec = round2(Math.max(0, (timestampMs - this.t0) / 1000));
-      const last = this.scanpathPoints[this.scanpathPoints.length - 1];
+      const last = taskList[taskList.length - 1];
 
-      // Fusionar si es esencialmente el mismo punto consecutivo en menos de 450 ms
+      // Fusionar únicamente puntos consecutivos de la MISMA tarea en menos de 450 ms
       if (
         last &&
-        last.tarea === tarea &&
         Math.hypot(x - last.x, y - last.y) <= 28 &&
         Math.abs(tsSec - last.timestamp_seg) < 0.45
       ) {
@@ -1134,24 +1317,107 @@
         return;
       }
 
-      const orden = this.scanpathPoints.length + 1;
-      this.scanpathPoints.push({
+      // Numeración cronológica independiente por tarea (reinicia en 1, 2, 3... para T1 y T2)
+      const orden = taskList.length + 1;
+      const point = {
         orden,
         x: Math.round(x),
         y: Math.round(y),
         timestamp_seg: tsSec,
         duracion_ms: Math.max(180, Math.round(duracionMs)),
-        tarea,
+        tarea: taskKey,
+        subtarea_hta: subtareaHta || getSubtaskLabel(this.activeSubtask),
         zona_ui: zonaUi || 'Interfaz General',
         tipo: tipo || 'fijacion'
-      });
+      };
+      taskList.push(point);
+      this.scanpathPoints.push(point);
 
       this.updateFloatingPillUI();
     },
 
     // =========================================================================
-    // CLICS RELEVANTES Y EVENTOS SEMÁNTICOS DE DATAFORGE
+    // CLICS RELEVANTES Y EVENTOS SEMÁNTICOS DE DATAFORGE (ETIQUETADOS POR HTA)
     // =========================================================================
+    inferSubtaskForClick(target, zone, actionAttr) {
+      if (this.activeTask === 'T1') {
+        if (
+          target.closest('#header-task-wrapper') ||
+          target.closest('#modal-consigna-image') ||
+          target.closest('#btn-open-consigna-preview') ||
+          actionAttr === 'open-consigna-modal'
+        ) {
+          return '1.1';
+        }
+        if (
+          target.closest('#btn-open-deliverable') ||
+          target.closest('#modal-deliverable') ||
+          target.closest('#btn-complete-download-png') ||
+          target.closest('#btn-complete-download-svg') ||
+          target.closest('#btn-complete-export-guide')
+        ) {
+          return '1.4';
+        }
+        if (
+          target.closest('#artifact-panel') ||
+          target.closest('#btn-edge-artifact') ||
+          target.closest('#btn-toggle-artifact-header') ||
+          target.closest('#modal-artifact-zoom') ||
+          target.closest('[data-parallel-choice-bar]')
+        ) {
+          return '1.3';
+        }
+        if (window.AppState && window.AppState.getUnlockedCount() === 0 && target.closest('#seed-consigna-preview-card')) {
+          return '1.1';
+        }
+        return '1.2';
+      }
+
+      // En T2 (Refinamiento)
+      if (
+        target.closest('#artifact-load-selector') ||
+        target.closest('#header-collapsed-load-pill') ||
+        target.closest('#artifact-live-metrics') ||
+        actionAttr === 'set-global-load-rate' ||
+        actionAttr === 'set-load-rate'
+      ) {
+        return '2.2';
+      }
+      if (
+        actionAttr === 'set-assumption-chip' ||
+        actionAttr === 'toggle-advanced-assumptions' ||
+        actionAttr === 'remove-custom-assumption' ||
+        actionAttr === 'start-refine' ||
+        actionAttr === 'apply-refine-preset' ||
+        actionAttr === 'apply-optimal-fix' ||
+        actionAttr === 'toggle-code-edit' ||
+        actionAttr === 'fork-from-stage' ||
+        actionAttr === 'open-fork-modal' ||
+        actionAttr === 'open-compare-modal' ||
+        target.closest('[data-core-assumptions]') ||
+        target.closest('[data-advanced-assumptions]') ||
+        target.closest('[data-manual-code]') ||
+        target.closest('#fork-contextual-popover') ||
+        target.closest('#modal-compare-branches')
+      ) {
+        return '2.3';
+      }
+      if (
+        actionAttr === 'verify-stage' ||
+        actionAttr === 'sync-reverify' ||
+        actionAttr === 'sync-all-dependents' ||
+        actionAttr === 'reset-stage' ||
+        actionAttr === 'adopt-active-branch' ||
+        actionAttr === 'delete-active-branch' ||
+        actionAttr === 'undo-remove-branch' ||
+        target.closest('#btn-open-deliverable') ||
+        target.closest('#modal-deliverable')
+      ) {
+        return '2.4';
+      }
+      return '2.1';
+    },
+
     handleUiClick(e) {
       if (this.state !== 'RUNNING') return;
       const target = e.target instanceof Element ? e.target : null;
@@ -1163,10 +1429,15 @@
       const zone = resolveUiZone(x, y, target) || 'Interfaz General';
       const stageId = inferStageFromElement(target);
 
+      const clickable = target.closest('button, a, [role="button"], input, select, textarea');
+      const actionAttr = clickable ? clickable.getAttribute('data-action') : null;
+      const inferredSub = this.inferSubtaskForClick(target, zone, actionAttr);
+      this.switchActiveSubtask(inferredSub, now);
+
       // Peso mayor en heatmap para clics explícitos
       this.pushHeatmapPoint(x, y, 6, 'clic');
 
-      // Cerrar fijación pendiente previa y registrar punto de clic en scanpath
+      // Cerrar fijación pendiente previa y registrar punto de clic en scanpath de la tarea activa
       this.commitPendingFixation(now);
       this.appendScanpathPoint({
         x,
@@ -1174,26 +1445,18 @@
         timestampMs: now,
         duracionMs: 220,
         tarea: this.activeTask,
+        subtareaHta: getSubtaskLabel(this.activeSubtask),
         zonaUi: zone,
         tipo: 'clic'
       });
 
-      // Registrar detalle legible en la evolución temporal de acciones
-      const clickable = target.closest('button, a, [role="button"], input, select, textarea');
-      const actionAttr = clickable ? clickable.getAttribute('data-action') : null;
       const labelText = clickable
         ? (clickable.getAttribute('aria-label') || clickable.innerText || clickable.id || actionAttr || clickable.tagName)
         : zone;
       const cleanLabel = String(labelText || '').replace(/\s+/g, ' ').trim().slice(0, 72);
 
-      // Si el usuario inicia bifurcación manualmente desde T2, avanzar a T3 inmediatamente
-      if ((actionAttr === 'fork-from-stage' || actionAttr === 'open-fork-modal') && this.activeTask === 'T2') {
-        this.milestones.t2Completed = true;
-        this.switchActiveTask('T3', 'auto');
-      }
-
       if (clickable) {
-        this.recordAction('clic_ui', stageId, `${zone}: ${cleanLabel}`);
+        this.recordAction('clic_ui', stageId, `${zone}: ${cleanLabel}`, this.activeSubtask);
       }
     },
 
@@ -1202,37 +1465,58 @@
       const p = payload || {};
 
       switch (event) {
-        case 'stage_unlocked':
-          this.recordAction('etapa_desbloqueada', p.stageId || '-', `Etapa ${p.stageId} desbloqueada`);
+        case 'stage_unlocked': {
+          const sub = this.activeTask === 'T1'
+            ? ((p.stageId === '03' || p.stageId === '04') ? '1.3' : '1.2')
+            : '2.1';
+          this.switchActiveSubtask(sub);
+          this.recordAction('etapa_desbloqueada', p.stageId || '-', `Etapa ${p.stageId} desbloqueada`, sub);
           break;
+        }
 
         case 'stage_verified': {
           const verifiedCount = window.AppState ? window.AppState.getVerifiedCount() : 0;
           const totalStages = window.AppState ? window.AppState.getTotalStages() : 5;
           const status = p.result && p.result.status ? p.result.status : 'ok';
-          this.recordAction(
-            'etapa_verificada',
-            p.stageId || '-',
-            `Etapa ${p.stageId} verificada (${verifiedCount}/${totalStages} · estado: ${status})`
-          );
 
-          // T1 -> T2 automático al verificar 5/5 (etapa 05 completada)
-          if (this.activeTask === 'T1' && !this.milestones.t1Completed && (p.justCompletedPipeline || verifiedCount >= totalStages)) {
-            this.milestones.t1Completed = true;
-            this.switchActiveTask('T2', 'auto');
-          } else if (this.activeTask === 'T2' && !this.milestones.t2Completed && this.milestones.t2AdjustmentMade) {
-            // T2 -> T3 automático al verificar una mejora / ajuste o refinamiento
-            this.milestones.t2Completed = true;
-            this.switchActiveTask('T3', 'auto');
+          if (this.activeTask === 'T1') {
+            const completesT1 = !this.milestones.t1Completed && (p.justCompletedPipeline || verifiedCount >= totalStages);
+            const sub = completesT1 ? '1.4' : '1.2';
+            this.switchActiveSubtask(sub);
+            this.recordAction(
+              'etapa_verificada',
+              p.stageId || '-',
+              `Etapa ${p.stageId} verificada (${verifiedCount}/${totalStages} · estado: ${status})`,
+              sub
+            );
+            if (completesT1) {
+              this.milestones.t1Completed = true;
+              this.switchActiveTask('T2', 'auto');
+            }
+          } else {
+            this.switchActiveSubtask('2.4');
+            this.milestones.t2Reverified = true;
+            this.recordAction(
+              'etapa_verificada',
+              p.stageId || '-',
+              `Etapa ${p.stageId} re-verificada en refinamiento (${verifiedCount}/${totalStages} · estado: ${status})`,
+              '2.4'
+            );
           }
           break;
         }
 
         case 'all_verified':
-          this.recordAction('pipeline_completado', '05', 'Todas las etapas verificadas (5/5)');
-          if (this.activeTask === 'T1' && !this.milestones.t1Completed) {
-            this.milestones.t1Completed = true;
-            this.switchActiveTask('T2', 'auto');
+          if (this.activeTask === 'T1') {
+            this.switchActiveSubtask('1.4');
+            this.recordAction('pipeline_completado', '05', 'Todas las etapas verificadas (5/5)', '1.4');
+            if (!this.milestones.t1Completed) {
+              this.milestones.t1Completed = true;
+              this.switchActiveTask('T2', 'auto');
+            }
+          } else {
+            this.switchActiveSubtask('2.4');
+            this.recordAction('pipeline_completado', '05', 'Todas las etapas verificadas (5/5)', '2.4');
           }
           break;
 
@@ -1241,7 +1525,9 @@
           const bStr = Array.isArray(p.bottleneckStages) && p.bottleneckStages.length
             ? ` · cuellos: ${p.bottleneckStages.join(', ')}`
             : ' · saludable';
-          this.recordAction('carga_global_cambiada', '-', `Carga global ${rate} ev/s${bStr}`);
+          const sub = this.activeTask === 'T2' ? '2.2' : '1.3';
+          this.switchActiveSubtask(sub);
+          this.recordAction('carga_global_cambiada', '-', `Carga global ${rate} ev/s${bStr}`, sub);
           if (this.activeTask === 'T2') {
             this.milestones.t2LoadTested = true;
           }
@@ -1250,96 +1536,131 @@
 
         case 'assumption_updated': {
           const keys = Array.isArray(p.changedKeys) ? p.changedKeys.join(', ') : 'parámetros';
-          this.recordAction('asuncion_editada', p.stageId || '-', `Ajuste en Etapa ${p.stageId}: ${keys}`);
+          const sub = this.activeTask === 'T2' ? '2.3' : '1.2';
+          this.switchActiveSubtask(sub);
+          this.recordAction('asuncion_editada', p.stageId || '-', `Ajuste en Etapa ${p.stageId}: ${keys}`, sub);
           if (this.activeTask === 'T2') {
             this.milestones.t2AdjustmentMade = true;
           }
           break;
         }
 
-        case 'intent_refined':
-          this.recordAction('intencion_refinada', p.stageId || '-', `Prompt refinado en Etapa ${p.stageId}`);
+        case 'intent_refined': {
+          const sub = this.activeTask === 'T2' ? '2.3' : '1.2';
+          this.switchActiveSubtask(sub);
+          this.recordAction('intencion_refinada', p.stageId || '-', `Prompt refinado en Etapa ${p.stageId}`, sub);
           if (this.activeTask === 'T2') {
             this.milestones.t2AdjustmentMade = true;
           }
           break;
+        }
 
-        case 'code_edited':
-          this.recordAction('codigo_editado', p.stageId || '-', `Código editado manualmente en Etapa ${p.stageId}`);
+        case 'code_edited': {
+          const sub = this.activeTask === 'T2' ? '2.3' : '1.2';
+          this.switchActiveSubtask(sub);
+          this.recordAction('codigo_editado', p.stageId || '-', `Código editado manualmente en Etapa ${p.stageId}`, sub);
           if (this.activeTask === 'T2') {
             this.milestones.t2AdjustmentMade = true;
           }
           break;
+        }
 
-        case 'stage_reset':
-          this.recordAction('etapa_restablecida', p.stageId || '-', `Etapa ${p.stageId} restablecida`);
+        case 'stage_reset': {
+          const sub = this.activeTask === 'T2' ? '2.4' : '1.2';
+          this.switchActiveSubtask(sub);
+          this.recordAction('etapa_restablecida', p.stageId || '-', `Etapa ${p.stageId} restablecida`, sub);
           break;
+        }
 
         case 'dependents_synced': {
           const ids = Array.isArray(p.stageIds) ? p.stageIds.join(', ') : '-';
-          this.recordAction('dependientes_sincronizados', ids, `Etapas dependientes sincronizadas: ${ids}`);
-          if (this.activeTask === 'T2' && !this.milestones.t2Completed && this.milestones.t2AdjustmentMade) {
-            this.milestones.t2Completed = true;
-            this.switchActiveTask('T3', 'auto');
+          const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
+          this.switchActiveSubtask(sub);
+          this.recordAction('dependientes_sincronizados', ids, `Etapas dependientes sincronizadas: ${ids}`, sub);
+          break;
+        }
+
+        case 'branch_created': {
+          const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
+          this.switchActiveSubtask(sub);
+          this.recordAction(
+            'rama_creada',
+            p.forkedFromStageId || '-',
+            `${p.shortName || p.name || 'Nueva hipótesis'} (${p.title || ''})`.trim(),
+            sub
+          );
+          break;
+        }
+
+        case 'branch_changed': {
+          const sub = this.activeTask === 'T2' ? '2.3' : '1.3';
+          this.switchActiveSubtask(sub);
+          this.recordAction('rama_cambiada', p.activeStageId || '-', `Cambio a ${p.shortName || p.name || p.id}`, sub);
+          break;
+        }
+
+        case 'branch_adopted': {
+          const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
+          this.switchActiveSubtask(sub);
+          this.recordAction(
+            'rama_adoptada',
+            '-',
+            `${p.adopted ? p.adopted.shortName : 'Hipótesis'} adoptada como Rama A · Base`,
+            sub
+          );
+          break;
+        }
+
+        case 'branch_deleted': {
+          const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
+          this.switchActiveSubtask(sub);
+          this.recordAction(
+            'rama_podada',
+            '-',
+            `${p.removed ? p.removed.shortName : 'Hipótesis'} eliminada`,
+            sub
+          );
+          break;
+        }
+
+        case 'branch_restored': {
+          const sub = this.activeTask === 'T2' ? '2.4' : '1.3';
+          this.switchActiveSubtask(sub);
+          this.recordAction('rama_restaurada', '-', `Rama restaurada: ${p.shortName || p.name || ''}`, sub);
+          break;
+        }
+
+        case 'stage_focused': {
+          const sub = this.activeTask === 'T2' ? '2.1' : '1.3';
+          this.switchActiveSubtask(sub);
+          this.recordAction('etapa_enfocada', p.stageId || '-', `Inspección de Etapa ${p.stageId}`, sub);
+          break;
+        }
+
+        case 'stage_qa_added': {
+          const sub = this.activeTask === 'T2' ? '2.1' : '1.2';
+          this.switchActiveSubtask(sub);
+          this.recordAction('pregunta_etapa', p.stageId || '-', `Pregunta anidada en Etapa ${p.stageId}`, sub);
+          break;
+        }
+
+        case 'general_qa_added': {
+          const sub = this.activeTask === 'T1' ? '1.1' : '2.1';
+          this.switchActiveSubtask(sub);
+          this.recordAction('pregunta_general', '-', 'Consulta general enviada al asistente', sub);
+          break;
+        }
+
+        case 'ephemeral_notice_changed': {
+          if (p && p.message && this.activeTask === 'T1') {
+            this.switchActiveSubtask('1.3');
+            this.recordAction('validacion_flujo_aviso', p.stageId || '-', String(p.message).slice(0, 96), '1.3');
           }
           break;
         }
 
-        case 'branch_created':
-          if (this.activeTask === 'T2' && !this.milestones.t2Completed) {
-            this.milestones.t2Completed = true;
-            this.switchActiveTask('T3', 'auto');
-          }
-          this.milestones.t3BranchExplored = true;
-          this.recordAction(
-            'rama_creada',
-            p.forkedFromStageId || '-',
-            `${p.shortName || p.name || 'Nueva hipótesis'} (${p.title || ''})`.trim()
-          );
-          break;
-
-        case 'branch_changed':
-          this.recordAction('rama_cambiada', p.activeStageId || '-', `Cambio a ${p.shortName || p.name || p.id}`);
-          break;
-
-        case 'branch_adopted':
-          this.recordAction(
-            'rama_adoptada',
-            '-',
-            `${p.adopted ? p.adopted.shortName : 'Hipótesis'} adoptada como Rama A · Base`
-          );
-          if (this.activeTask === 'T3' && this.milestones.t3BranchExplored && !this.milestones.t3Completed) {
-            this.milestones.t3Completed = true;
-            this.scheduleAutoFinish('t3_adopted');
-          }
-          break;
-
-        case 'branch_deleted':
-          this.recordAction(
-            'rama_podada',
-            '-',
-            `${p.removed ? p.removed.shortName : 'Hipótesis'} eliminada`
-          );
-          if (this.activeTask === 'T3' && this.milestones.t3BranchExplored && !this.milestones.t3Completed) {
-            this.milestones.t3Completed = true;
-            this.scheduleAutoFinish('t3_pruned');
-          }
-          break;
-
-        case 'branch_restored':
-          this.recordAction('rama_restaurada', '-', `Rama restaurada: ${p.shortName || p.name || ''}`);
-          break;
-
-        case 'stage_qa_added':
-          this.recordAction('pregunta_etapa', p.stageId || '-', `Pregunta anidada en Etapa ${p.stageId}`);
-          break;
-
-        case 'general_qa_added':
-          this.recordAction('pregunta_general', '-', 'Consulta general enviada al asistente');
-          break;
-
         case 'theme_changed':
-          this.recordAction('tema_cambiado', '-', `Tema cambiado a ${String(payload)}`);
+          this.recordAction('tema_cambiado', '-', `Tema cambiado a ${String(payload)}`, this.activeSubtask);
           break;
 
         default:
@@ -1347,23 +1668,16 @@
       }
     },
 
-    scheduleAutoFinish(reason) {
-      clearTimeout(this.autoFinishTimer);
-      this.autoFinishTimer = setTimeout(() => {
-        if (this.state === 'RUNNING' && !this.isFinishing) {
-          this.finishAndExport(reason);
-        }
-      }, 550);
-    },
-
-    recordAction(accion, etapa, detalle) {
+    recordAction(accion, etapa, detalle, subtaskCode) {
       if (this.state !== 'RUNNING' && this.state !== 'FINISHING') return;
       if (this.t0 === null) return;
 
+      const subCode = (subtaskCode && HTA_SUBTASK_MAP[subtaskCode]) ? subtaskCode : this.activeSubtask;
       const tsSec = round2(Math.max(0, (performance.now() - this.t0) / 1000));
       this.actions.push({
         timestamp_seg: tsSec,
         tarea: this.activeTask,
+        subtarea_hta: getSubtaskLabel(subCode),
         accion: String(accion || 'evento'),
         etapa: String(etapa || '-'),
         detalle: String(detalle || '')
@@ -1401,9 +1715,90 @@
     },
 
     // =========================================================================
-    // RENDERIZADO DE HEATMAP (heatmap.js) Y SCANPATH NUMERADO (SVG + CANVAS)
+    // RENDERIZADO DE HEATMAP (heatmap.js) Y SCANPATH SEPARADO POR TAREA (T1/T2)
     // =========================================================================
-    syncHeatmapCanvasData() {
+    getHeatmapPointsForScope(scope) {
+      if (scope === 'T1') return this.heatmapPointsByTask.T1 || [];
+      if (scope === 'T2') return this.heatmapPointsByTask.T2 || [];
+      return this.heatmapPoints || [];
+    },
+
+    getScanpathPointsForScope(scope) {
+      if (scope === 'T1') return this.scanpathByTask.T1 || [];
+      if (scope === 'T2') return this.scanpathByTask.T2 || [];
+      return [
+        ...(this.scanpathByTask.T1 || []),
+        ...(this.scanpathByTask.T2 || [])
+      ];
+    },
+
+    renderHeatmapOffscreenCanvas(points, vw, vh) {
+      const out = document.createElement('canvas');
+      out.width = vw;
+      out.height = vh;
+      if (!window.h337 || !Array.isArray(points) || points.length === 0) {
+        return out;
+      }
+
+      const tempHost = document.createElement('div');
+      tempHost.setAttribute('data-ux-telemetry-ui', 'true');
+      tempHost.style.position = 'fixed';
+      tempHost.style.left = '-99999px';
+      tempHost.style.top = '0';
+      tempHost.style.width = `${vw}px`;
+      tempHost.style.height = `${vh}px`;
+      tempHost.style.pointerEvents = 'none';
+      document.body.appendChild(tempHost);
+
+      try {
+        const inst = window.h337.create({
+          container: tempHost,
+          radius: 44,
+          maxOpacity: 0.72,
+          minOpacity: 0.06,
+          blur: 0.85,
+          gradient: {
+            0.2: '#38bdf8',
+            0.45: '#34d399',
+            0.7: '#facc15',
+            0.88: '#f97316',
+            1.0: '#ef4444'
+          }
+        });
+
+        const gridBins = Object.create(null);
+        const mapped = points.map((pt) => {
+          const bx = Math.floor(pt.x / 40);
+          const by = Math.floor(pt.y / 40);
+          const key = `${bx},${by}`;
+          gridBins[key] = (gridBins[key] || 0) + pt.value;
+          return { x: pt.x, y: pt.y, value: pt.value };
+        });
+        const binValues = Object.values(gridBins).sort((a, b) => a - b);
+        const p90Bin = binValues.length > 0
+          ? binValues[Math.min(binValues.length - 1, Math.floor(binValues.length * 0.9))]
+          : 8;
+
+        inst.setData({
+          max: Math.max(8, Math.round(p90Bin * 1.1)),
+          min: 0,
+          data: mapped
+        });
+
+        const renderedCanvas = tempHost.querySelector('canvas');
+        if (renderedCanvas && renderedCanvas.width > 0 && renderedCanvas.height > 0) {
+          const ctx = out.getContext('2d');
+          ctx.drawImage(renderedCanvas, 0, 0, vw, vh);
+        }
+      } catch (_) {
+      } finally {
+        tempHost.remove();
+      }
+
+      return out;
+    },
+
+    syncHeatmapCanvasData(scope = 'all') {
       const layer = document.getElementById('ux-heatmap-layer');
       if (!layer || !window.h337) return null;
 
@@ -1432,10 +1827,9 @@
         }
       });
 
-      // Calcular max dinámico balanceado (percentil 90 por grilla de 40 px) para que zonas
-      // secundarias también se visualicen claramente sin perder el contraste del foco principal
+      const sourcePts = this.getHeatmapPointsForScope(scope);
       const gridBins = Object.create(null);
-      const points = this.heatmapPoints.map((pt) => {
+      const points = sourcePts.map((pt) => {
         const bx = Math.floor(pt.x / 40);
         const by = Math.floor(pt.y / 40);
         const key = `${bx},${by}`;
@@ -1458,7 +1852,7 @@
       return host.querySelector('canvas');
     },
 
-    renderScanpathSvgOverlay() {
+    renderScanpathSvgOverlay(scope = 'T1') {
       const svg = document.getElementById('ux-scanpath-layer');
       if (!svg) return;
 
@@ -1468,7 +1862,10 @@
       svg.setAttribute('width', String(vw));
       svg.setAttribute('height', String(vh));
 
-      const pts = this.scanpathPoints;
+      const taskLists = scope === 'all'
+        ? [this.scanpathByTask.T1 || [], this.scanpathByTask.T2 || []]
+        : [this.scanpathByTask[scope] || []];
+
       const defs = `
         <defs>
           ${Object.values(TASK_META).map(tm => `
@@ -1481,58 +1878,62 @@
 
       const getRadius = (p) => Math.max(13, Math.min(24, 12 + Math.sqrt((p.duracion_ms || 200) / 50)));
 
-      // Líneas direccionales entre puntos consecutivos
       let linesHtml = '';
-      for (let i = 0; i < pts.length - 1; i++) {
-        const a = pts[i];
-        const b = pts[i + 1];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 4) continue;
+      let circlesHtml = '';
 
-        const rA = getRadius(a) + 2;
-        const rB = getRadius(b) + 5;
-        if (dist <= rA + rB) continue;
+      // Nunca mezclar conexiones entre T1 y T2: cada tarea dibuja su propia cadena 1 -> 2 -> 3...
+      taskLists.forEach((pts) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i];
+          const b = pts[i + 1];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 4) continue;
 
-        const ux = dx / dist;
-        const uy = dy / dist;
-        const x1 = (a.x + ux * rA).toFixed(1);
-        const y1 = (a.y + uy * rA).toFixed(1);
-        const x2 = (b.x - ux * rB).toFixed(1);
-        const y2 = (b.y - uy * rB).toFixed(1);
-        const tm = TASK_META[b.tarea] || TASK_META.T1;
+          const rA = getRadius(a) + 2;
+          const rB = getRadius(b) + 5;
+          if (dist <= rA + rB) continue;
 
-        linesHtml += `
-          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-            stroke="#0f172a" stroke-opacity="0.55" stroke-width="4.5" stroke-linecap="round" />
-          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-            stroke="${tm.color}" stroke-opacity="0.92" stroke-width="2.4" stroke-linecap="round"
-            marker-end="url(#ux-arrow-${tm.code})" />
-        `;
-      }
+          const ux = dx / dist;
+          const uy = dy / dist;
+          const x1 = (a.x + ux * rA).toFixed(1);
+          const y1 = (a.y + uy * rA).toFixed(1);
+          const x2 = (b.x - ux * rB).toFixed(1);
+          const y2 = (b.y - uy * rB).toFixed(1);
+          const tm = TASK_META[b.tarea] || TASK_META.T1;
 
-      // Puntos numerados (1, 2, 3...)
-      const circlesHtml = pts.map((p) => {
-        const r = getRadius(p).toFixed(1);
-        const tm = TASK_META[p.tarea] || TASK_META.T1;
-        const tooltip = `#${p.orden} (${p.tarea}) · ${p.zona_ui} · t=${p.timestamp_seg}s · ${p.duracion_ms}ms`;
-        return `
-          <g class="ux-scanpath-node" data-orden="${p.orden}">
-            <title>${escHtml(tooltip)}</title>
-            <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${tm.stroke}" fill-opacity="0.92" stroke="#ffffff" stroke-width="2.4" />
-            <text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="central"
-              fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">${p.orden}</text>
-          </g>
-        `;
-      }).join('');
+          linesHtml += `
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+              stroke="#0f172a" stroke-opacity="0.55" stroke-width="4.5" stroke-linecap="round" />
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+              stroke="${tm.color}" stroke-opacity="0.92" stroke-width="2.4" stroke-linecap="round"
+              marker-end="url(#ux-arrow-${tm.code})" />
+          `;
+        }
+
+        circlesHtml += pts.map((p) => {
+          const r = getRadius(p).toFixed(1);
+          const tm = TASK_META[p.tarea] || TASK_META.T1;
+          const tooltip = `#${p.orden} (${p.tarea} · ${p.subtarea_hta || ''}) · ${p.zona_ui} · t=${p.timestamp_seg}s · ${p.duracion_ms}ms`;
+          return `
+            <g class="ux-scanpath-node" data-task="${p.tarea}" data-orden="${p.orden}">
+              <title>${escHtml(tooltip)}</title>
+              <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${tm.stroke}" fill-opacity="0.92" stroke="#ffffff" stroke-width="2.4" />
+              <text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="central"
+                fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">${p.orden}</text>
+            </g>
+          `;
+        }).join('');
+      });
 
       svg.innerHTML = `${defs}<g id="ux-scanpath-edges">${linesHtml}</g><g id="ux-scanpath-nodes">${circlesHtml}</g>`;
     },
 
-    drawLegendBanner(ctx, vw, vh, title, subtitle, showTaskChips) {
-      const boxW = Math.min(440, vw - 28);
-      const boxH = showTaskChips ? 66 : 46;
+    drawLegendBanner(ctx, vw, vh, title, subtitle, taskChipCode) {
+      const showChips = Boolean(taskChipCode);
+      const boxW = Math.min(480, vw - 28);
+      const boxH = showChips ? 66 : 46;
       const bx = vw - boxW - 14;
       const by = Math.max(14, vh - boxH - 14);
 
@@ -1558,12 +1959,18 @@
       ctx.font = '500 12px "JetBrains Mono", monospace';
       ctx.fillText(subtitle, bx + 12, by + 26);
 
-      if (showTaskChips) {
-        const items = [
-          { color: '#38bdf8', txt: 'T1 Construcción' },
-          { color: '#fb923c', txt: 'T2 Carga/Ajuste' },
-          { color: '#10b981', txt: 'T3 Ramas' }
-        ];
+      if (showChips) {
+        const items = taskChipCode === 'all'
+          ? [
+              { color: TASK_META.T1.color, txt: 'T1 Arquitectura inicial' },
+              { color: TASK_META.T2.color, txt: 'T2 Refinamiento' }
+            ]
+          : [
+              {
+                color: (TASK_META[taskChipCode] || TASK_META.T1).color,
+                txt: (TASK_META[taskChipCode] || TASK_META.T1).label
+              }
+            ];
         let cx = bx + 12;
         const cy = by + 46;
         items.forEach((it) => {
@@ -1580,11 +1987,12 @@
       ctx.restore();
     },
 
-    drawScanpathOnCanvas(ctx, vw, vh) {
-      const pts = this.scanpathPoints;
+    drawScanpathForTaskOnCanvas(ctx, vw, vh, taskCode) {
+      const tm = TASK_META[taskCode] || TASK_META.T1;
+      const pts = this.scanpathByTask[tm.code] || [];
       const getRadius = (p) => Math.max(13, Math.min(24, 12 + Math.sqrt((p.duracion_ms || 200) / 50)));
 
-      // Conexiones direccionales con punta de flecha
+      // Conexiones direccionales exclusivamente para esta tarea (1 -> 2 -> 3...)
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i];
         const b = pts[i + 1];
@@ -1603,7 +2011,6 @@
         const y1 = a.y + uy * rA;
         const x2 = b.x - ux * rB;
         const y2 = b.y - uy * rB;
-        const tm = TASK_META[b.tarea] || TASK_META.T1;
 
         ctx.save();
         ctx.lineCap = 'round';
@@ -1621,7 +2028,6 @@
         ctx.lineTo(x2, y2);
         ctx.stroke();
 
-        // Punta de flecha direccional
         const angle = Math.atan2(dy, dx);
         const headLen = 9;
         ctx.fillStyle = tm.color;
@@ -1634,10 +2040,9 @@
         ctx.restore();
       }
 
-      // Círculos numerados 1, 2, 3...
+      // Círculos numerados 1, 2, 3... exclusivos de esta tarea
       pts.forEach((p) => {
         const r = getRadius(p);
-        const tm = TASK_META[p.tarea] || TASK_META.T1;
         ctx.save();
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
@@ -1661,10 +2066,37 @@
         ctx,
         vw,
         vh,
-        `DATAFORGE · Recorrido Visual (Scanpath) — ${this.participantId}`,
-        `${pts.length} puntos · modo: ${this.trackingMode}`,
-        true
+        `DATAFORGE · Recorrido ${tm.code} (${tm.shortLabel}) — ${this.participantId}`,
+        `${pts.length} puntos (1 → ${pts.length}) · modo: ${this.trackingMode}`,
+        tm.code
       );
+    },
+
+    buildHeatmapPngBase64(baseCanvas, points, vw, vh, title, subtitle) {
+      const heatCanvas = this.renderHeatmapOffscreenCanvas(points, vw, vh);
+      const out = document.createElement('canvas');
+      out.width = vw;
+      out.height = vh;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(baseCanvas, 0, 0, vw, vh);
+      if (heatCanvas && heatCanvas.width > 0 && heatCanvas.height > 0 && points.length > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.92;
+        ctx.drawImage(heatCanvas, 0, 0, vw, vh);
+        ctx.restore();
+      }
+      this.drawLegendBanner(ctx, vw, vh, title, subtitle, null);
+      return out.toDataURL('image/png').split(',')[1];
+    },
+
+    buildScanpathPngBase64(baseCanvas, vw, vh, taskCode) {
+      const out = document.createElement('canvas');
+      out.width = vw;
+      out.height = vh;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(baseCanvas, 0, 0, vw, vh);
+      this.drawScanpathForTaskOnCanvas(ctx, vw, vh, taskCode);
+      return out.toDataURL('image/png').split(',')[1];
     },
 
     async captureBaseScreenshotCanvas(vw, vh) {
@@ -1715,32 +2147,34 @@
     },
 
     // =========================================================================
-    // FINALIZACIÓN, VISTA PREVIA Y EXPORTACIÓN AUTOMÁTICA EN ZIP (DOBLE GUARDADO)
+    // FINALIZACIÓN, VISTA PREVIA Y EXPORTACIÓN AUTOMÁTICA EN ZIP (2 TAREAS HTA)
     // =========================================================================
     async finishAndExport(reason) {
       if (this.state !== 'RUNNING' || this.isFinishing) return null;
 
       this.isFinishing = true;
       this.state = 'FINISHING';
-      clearTimeout(this.autoFinishTimer);
-      this.autoFinishTimer = null;
 
       const finishBtn = document.getElementById('ux-btn-finish-export');
       if (finishBtn) {
         finishBtn.disabled = true;
-        finishBtn.innerHTML = '<span>Generando ZIP...</span>';
+        finishBtn.innerHTML = '<span>ZIP...</span>';
       }
 
       // 1. Detener inmediatamente cronómetros, WebGazer y listeners
       const endMs = performance.now();
       this.sessionEndMs = endMs;
-      if (this.activeTaskStartMs !== null) {
+      if (this.activeTaskStartMs !== null && this.taskDurationsMs[this.activeTask] !== undefined) {
         this.taskDurationsMs[this.activeTask] += Math.max(0, endMs - this.activeTaskStartMs);
         this.activeTaskStartMs = null;
       }
+      if (this.activeSubtaskStartMs !== null && this.subtaskDurationsMs[this.activeSubtask] !== undefined) {
+        this.subtaskDurationsMs[this.activeSubtask] += Math.max(0, endMs - this.activeSubtaskStartMs);
+        this.activeSubtaskStartMs = null;
+      }
 
       this.commitPendingFixation(endMs);
-      this.recordAction('sesion_finalizada', '-', `Motivo: ${reason || 'manual'}`);
+      this.recordAction('sesion_finalizada', '-', `Motivo: ${reason || 'manual'}`, this.activeSubtask);
 
       this.detachLiveListeners();
       this.stopWebGazerSafely();
@@ -1748,48 +2182,43 @@
       const vw = window.innerWidth || 1280;
       const vh = window.innerHeight || 720;
 
-      // 2. Preparar mapa de calor (heatmap.js) y recorrido visual SVG
-      const heatmapCanvas = this.syncHeatmapCanvasData();
-      this.renderScanpathSvgOverlay();
-
-      // Ocultar píldora temporalmente para capturar limpia la interfaz base
+      // 2. Ocultar HUD temporalmente para capturar limpia la interfaz base
       const pill = document.getElementById('ux-eval-pill');
       if (pill) pill.style.display = 'none';
 
       const baseCanvas = await this.captureBaseScreenshotCanvas(vw, vh);
 
-      // Generar 01_mapa_calor.png
-      const heatOut = document.createElement('canvas');
-      heatOut.width = vw;
-      heatOut.height = vh;
-      const hCtx = heatOut.getContext('2d');
-      hCtx.drawImage(baseCanvas, 0, 0, vw, vh);
-      if (heatmapCanvas && heatmapCanvas.width > 0 && heatmapCanvas.height > 0) {
-        hCtx.save();
-        hCtx.globalAlpha = 0.92;
-        hCtx.drawImage(heatmapCanvas, 0, 0, vw, vh);
-        hCtx.restore();
-      }
-      this.drawLegendBanner(
-        hCtx,
+      // Generar 3 mapas de calor (Total, T1, T2)
+      const heatTotalPngBase64 = this.buildHeatmapPngBase64(
+        baseCanvas,
+        this.heatmapPoints,
         vw,
         vh,
-        `DATAFORGE · Mapa de Calor — ${this.participantId}`,
-        `${this.heatmapPoints.length} muestras · modo: ${this.trackingMode}`,
-        false
+        `DATAFORGE · Mapa de Calor Total — ${this.participantId}`,
+        `${this.heatmapPoints.length} muestras (T1: ${this.heatmapPointsByTask.T1.length} · T2: ${this.heatmapPointsByTask.T2.length}) · modo: ${this.trackingMode}`
       );
-      const heatmapPngBase64 = heatOut.toDataURL('image/png').split(',')[1];
+      const heatT1PngBase64 = this.buildHeatmapPngBase64(
+        baseCanvas,
+        this.heatmapPointsByTask.T1,
+        vw,
+        vh,
+        `DATAFORGE · Mapa de Calor T1 (${TASK_META.T1.shortLabel}) — ${this.participantId}`,
+        `${this.heatmapPointsByTask.T1.length} muestras · modo: ${this.trackingMode}`
+      );
+      const heatT2PngBase64 = this.buildHeatmapPngBase64(
+        baseCanvas,
+        this.heatmapPointsByTask.T2,
+        vw,
+        vh,
+        `DATAFORGE · Mapa de Calor T2 (${TASK_META.T2.shortLabel}) — ${this.participantId}`,
+        `${this.heatmapPointsByTask.T2.length} muestras · modo: ${this.trackingMode}`
+      );
 
-      // Generar 02_recorrido_puntos_scanpath.png
-      const scanOut = document.createElement('canvas');
-      scanOut.width = vw;
-      scanOut.height = vh;
-      const sCtx = scanOut.getContext('2d');
-      sCtx.drawImage(baseCanvas, 0, 0, vw, vh);
-      this.drawScanpathOnCanvas(sCtx, vw, vh);
-      const scanpathPngBase64 = scanOut.toDataURL('image/png').split(',')[1];
+      // Generar 2 recorridos visuales (Scanpath) estrictamente separados por tarea (1 -> N en cada uno)
+      const scanT1PngBase64 = this.buildScanpathPngBase64(baseCanvas, vw, vh, 'T1');
+      const scanT2PngBase64 = this.buildScanpathPngBase64(baseCanvas, vw, vh, 'T2');
 
-      // 3. Construir CSVs y JSONs exactamente según especificación
+      // 3. Construir CSVs y JSONs exactamente alineados al HTA oficial (2 tareas + 8 subtareas)
       const exportDate = new Date();
       const timestampSlug = formatLocalTimestampFile(exportDate);
       const fechaHoraStr = formatLocalIsoDisplay(exportDate);
@@ -1797,29 +2226,41 @@
 
       const t1Seg = round2(this.taskDurationsMs.T1 / 1000);
       const t2Seg = round2(this.taskDurationsMs.T2 / 1000);
-      const t3Seg = round2(this.taskDurationsMs.T3 / 1000);
-      const totalSeg = round2(t1Seg + t2Seg + t3Seg);
+      const totalSeg = round2(t1Seg + t2Seg);
 
-      const timesCsv = '\uFEFF' + [
-        ['participante', 'fecha_hora', 'tiempo_T1_seg', 'tiempo_T2_seg', 'tiempo_T3_seg', 'tiempo_total_seg', 'modo_rastreo'].join(','),
-        [
-          csvEscape(this.participantId),
-          csvEscape(fechaHoraStr),
-          t1Seg.toFixed(2),
-          t2Seg.toFixed(2),
-          t3Seg.toFixed(2),
-          totalSeg.toFixed(2),
-          csvEscape(this.trackingMode)
-        ].join(',')
-      ].join('\r\n') + '\r\n';
+      const subSegs = {};
+      HTA_SUBTASKS.forEach((st) => {
+        subSegs[st.code] = round2((this.subtaskDurationsMs[st.code] || 0) / 1000);
+      });
+
+      const timesCsvHeaders = [
+        'participante',
+        'fecha_hora',
+        'tiempo_T1_seg',
+        'tiempo_T2_seg',
+        'tiempo_total_seg',
+        'modo_rastreo',
+        ...HTA_SUBTASKS.map((st) => `subtarea_${st.code.replace('.', '_')}_seg`)
+      ];
+      const timesCsvValues = [
+        csvEscape(this.participantId),
+        csvEscape(fechaHoraStr),
+        t1Seg.toFixed(2),
+        t2Seg.toFixed(2),
+        totalSeg.toFixed(2),
+        csvEscape(this.trackingMode),
+        ...HTA_SUBTASKS.map((st) => subSegs[st.code].toFixed(2))
+      ];
+      const timesCsv = '\uFEFF' + [timesCsvHeaders.join(','), timesCsvValues.join(',')].join('\r\n') + '\r\n';
 
       const actionsCsvRows = [
-        ['timestamp_seg', 'tarea', 'accion', 'etapa', 'detalle'].join(',')
+        ['timestamp_seg', 'tarea', 'subtarea_hta', 'accion', 'etapa', 'detalle'].join(',')
       ];
       this.actions.forEach((a) => {
         actionsCsvRows.push([
           Number(a.timestamp_seg).toFixed(2),
           csvEscape(a.tarea),
+          csvEscape(a.subtarea_hta || ''),
           csvEscape(a.accion),
           csvEscape(a.etapa),
           csvEscape(a.detalle)
@@ -1831,7 +2272,12 @@
         participante: this.participantId,
         fecha_hora: fechaHoraStr,
         modo_rastreo: this.trackingMode,
-        tiempos_tareas_seg: { T1: t1Seg, T2: t2Seg, T3: t3Seg, total: totalSeg },
+        tareas_hta: {
+          T1: TASK_META.T1.label,
+          T2: TASK_META.T2.label
+        },
+        tiempos_tareas_seg: { T1: t1Seg, T2: t2Seg, total: totalSeg },
+        tiempos_subtareas_hta_seg: subSegs,
         total_acciones: this.actions.length,
         acciones: this.actions
       }, null, 2);
@@ -1842,21 +2288,29 @@
         modo_rastreo: this.trackingMode,
         viewport: { width: vw, height: vh },
         parametros_fijacion: { radio_max_px: FIXATION_RADIUS_PX, duracion_min_ms: FIXATION_MIN_MS },
-        total_puntos: this.scanpathPoints.length,
-        puntos: this.scanpathPoints
+        totales: {
+          T1: this.scanpathByTask.T1.length,
+          T2: this.scanpathByTask.T2.length,
+          total: this.scanpathByTask.T1.length + this.scanpathByTask.T2.length
+        },
+        T1: this.scanpathByTask.T1,
+        T2: this.scanpathByTask.T2
       }, null, 2);
 
-      // 4. Empaquetar con JSZip
+      // 4. Empaquetar con JSZip exactamente los entregables por tarea HTA
       if (typeof window.JSZip !== 'function') {
         throw new Error('JSZip no está disponible en js/vendor/jszip.min.js');
       }
       const zip = new window.JSZip();
-      zip.file('01_mapa_calor.png', heatmapPngBase64, { base64: true });
-      zip.file('02_recorrido_puntos_scanpath.png', scanpathPngBase64, { base64: true });
-      zip.file('03_tiempos_tareas.csv', timesCsv);
+      zip.file('01_mapa_calor_total.png', heatTotalPngBase64, { base64: true });
+      zip.file('01a_mapa_calor_T1.png', heatT1PngBase64, { base64: true });
+      zip.file('01b_mapa_calor_T2.png', heatT2PngBase64, { base64: true });
+      zip.file('02a_recorrido_puntos_T1.png', scanT1PngBase64, { base64: true });
+      zip.file('02b_recorrido_puntos_T2.png', scanT2PngBase64, { base64: true });
+      zip.file('03_tiempos_tareas_y_subtareas.csv', timesCsv);
       zip.file('04_evolucion_temporal_acciones.csv', actionsCsv);
       zip.file('04_evolucion_temporal_acciones.json', actionsJson);
-      zip.file('05_puntos_fijacion_scanpath.json', scanpathJson);
+      zip.file('05_puntos_fijacion_por_tarea.json', scanpathJson);
 
       const zipBlob = await zip.generateAsync({
         type: 'blob',
@@ -1875,9 +2329,14 @@
         filename: zipFilename,
         fechaHora: fechaHoraStr,
         bytes: zipBlob.size,
-        tiempos: { T1: t1Seg, T2: t2Seg, T3: t3Seg, total: totalSeg },
+        tiempos: { T1: t1Seg, T2: t2Seg, total: totalSeg },
+        subtareas: subSegs,
         actionsCount: this.actions.length,
-        scanpathCount: this.scanpathPoints.length,
+        scanpathCounts: {
+          T1: this.scanpathByTask.T1.length,
+          T2: this.scanpathByTask.T2.length,
+          total: this.scanpathByTask.T1.length + this.scanpathByTask.T2.length
+        },
         heatmapCount: this.heatmapPoints.length,
         serverSaved: serverSave.ok,
         serverPath: serverSave.path || '',
@@ -1888,7 +2347,10 @@
       this.state = 'FINISHED';
       this.isFinishing = false;
 
-      // 6. Mostrar vista previa rápida superpuesta en vivo (Heatmap + Puntos 1 -> 2 -> 3...)
+      // 6. Mostrar vista previa rápida superpuesta filtrable por tarea (T1 / T2 / Total)
+      this.previewTaskFilter = this.scanpathByTask.T2.length > 0 ? 'T2' : 'T1';
+      this.syncHeatmapCanvasData(this.previewTaskFilter);
+      this.renderScanpathSvgOverlay(this.previewTaskFilter);
       this.showLiveResultsPreview();
 
       if (window.showToast) {
@@ -1939,7 +2401,7 @@
     },
 
     // =========================================================================
-    // VISTA PREVIA EN VIVO (HEATMAP + PUNTOS NUMERADOS 1 -> 2 -> 3...)
+    // VISTA PREVIA EN VIVO (FILTRABLE POR TAREA HTA: T1 / T2 / TOTAL)
     // =========================================================================
     showLiveResultsPreview() {
       this.previewMode = 'both';
@@ -1949,7 +2411,12 @@
       if (dock) dock.remove();
 
       const exp = this.lastExport || {};
-      const t = exp.tiempos || { T1: 0, T2: 0, T3: 0, total: 0 };
+      const t = exp.tiempos || { T1: 0, T2: 0, total: 0 };
+      const sc = exp.scanpathCounts || {
+        T1: this.scanpathByTask.T1.length,
+        T2: this.scanpathByTask.T2.length,
+        total: this.scanpathByTask.T1.length + this.scanpathByTask.T2.length
+      };
       const saveStatusHtml = exp.serverSaved
         ? `<span class="px-2 py-0.5 rounded badge-success font-mono text-xs">Guardado local ✓</span>`
         : `<span class="px-2 py-0.5 rounded badge-warn font-mono text-xs">Descargado en navegador</span>`;
@@ -1964,7 +2431,7 @@
         <div class="p-3.5 float-surface border-b theme-border flex items-center justify-between gap-2">
           <div class="min-w-0">
             <h3 class="text-xs font-extrabold theme-text-primary truncate">
-              Vista Previa — ${escHtml(this.participantId)}
+              Vista Previa HTA — ${escHtml(this.participantId)}
             </h3>
             <p class="text-xs font-mono theme-text-secondary truncate" title="${escHtml(exp.filename || '')}">
               ${escHtml(exp.filename || '')}
@@ -1974,19 +2441,15 @@
         </div>
 
         <div class="p-3.5 space-y-3">
-          <!-- Tiempos por tarea -->
-          <div class="grid grid-cols-4 gap-1.5 text-center font-mono text-xs">
-            <div class="p-2 rounded-lg surface-2 border theme-border">
-              <span class="block text-xs theme-text-secondary">T1</span>
+          <!-- Tiempos por las 2 tareas oficiales HTA -->
+          <div class="grid grid-cols-3 gap-1.5 text-center font-mono text-xs">
+            <div class="p-2 rounded-lg surface-2 border theme-border" title="${escHtml(TASK_META.T1.label)}">
+              <span class="block text-xs theme-text-secondary">T1 · Arq.</span>
               <strong class="theme-text-primary">${t.T1.toFixed(1)}s</strong>
             </div>
-            <div class="p-2 rounded-lg surface-2 border theme-border">
-              <span class="block text-xs theme-text-secondary">T2</span>
+            <div class="p-2 rounded-lg surface-2 border theme-border" title="${escHtml(TASK_META.T2.label)}">
+              <span class="block text-xs theme-text-secondary">T2 · Refin.</span>
               <strong class="theme-text-primary">${t.T2.toFixed(1)}s</strong>
-            </div>
-            <div class="p-2 rounded-lg surface-2 border theme-border">
-              <span class="block text-xs theme-text-secondary">T3</span>
-              <strong class="theme-text-primary">${t.T3.toFixed(1)}s</strong>
             </div>
             <div class="p-2 rounded-lg badge-brand">
               <span class="block text-xs">Total</span>
@@ -1994,11 +2457,11 @@
             </div>
           </div>
 
-          <!-- Resumen de capturas -->
+          <!-- Resumen de capturas separadas por tarea -->
           <div class="flex items-center justify-between gap-2 text-xs font-mono theme-text-secondary flex-wrap">
             <span>Modo: <strong class="theme-text-primary">${escHtml(this.trackingMode)}</strong></span>
             <span>Acciones: <strong class="theme-text-primary">${this.actions.length}</strong></span>
-            <span>Puntos: <strong class="theme-text-primary">${this.scanpathPoints.length}</strong></span>
+            <span>Puntos: <strong class="theme-text-primary">T1:${sc.T1} · T2:${sc.T2}</strong></span>
           </div>
 
           ${exp.serverSaved ? `
@@ -2006,6 +2469,16 @@
               Carpeta local: <strong class="theme-text-primary">evaluaciones_usuarios/${escHtml(exp.filename || '')}</strong>
             </div>
           ` : ''}
+
+          <!-- Filtro por tarea HTA para evitar mezclar recorridos -->
+          <div class="space-y-1.5">
+            <span class="block text-xs font-bold theme-text-primary">Tarea visualizada:</span>
+            <div class="flex items-center gap-1.5 flex-wrap" id="ux-preview-task-btns">
+              <button type="button" class="ux-layer-toggle-btn ${this.previewTaskFilter === 'T1' ? 'is-active' : ''}" data-preview-task="T1">T1 (${sc.T1} pts)</button>
+              <button type="button" class="ux-layer-toggle-btn ${this.previewTaskFilter === 'T2' ? 'is-active' : ''}" data-preview-task="T2">T2 (${sc.T2} pts)</button>
+              <button type="button" class="ux-layer-toggle-btn ${this.previewTaskFilter === 'all' ? 'is-active' : ''}" data-preview-task="all">Total</button>
+            </div>
+          </div>
 
           <!-- Selector de capas superpuestas -->
           <div class="space-y-1.5">
@@ -2036,6 +2509,19 @@
       `;
 
       document.body.appendChild(dock);
+
+      dock.querySelectorAll('[data-preview-task]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const scope = btn.getAttribute('data-preview-task') || 'T1';
+          this.previewTaskFilter = scope;
+          dock.querySelectorAll('[data-preview-task]').forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+          });
+          this.syncHeatmapCanvasData(scope);
+          this.renderScanpathSvgOverlay(scope);
+          this.applyPreviewLayerVisibility();
+        });
+      });
 
       dock.querySelectorAll('[data-layer-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -2090,22 +2576,38 @@
         ? Math.max(0, (this.sessionEndMs || performance.now()) - this.t0)
         : 0;
       const tMs = this.getCurrentTaskTimesMs();
+      const sMs = this.getCurrentSubtaskTimesMs();
+      const subTimesSec = {};
+      HTA_SUBTASKS.forEach((st) => {
+        subTimesSec[st.code] = round2((sMs[st.code] || 0) / 1000);
+      });
       return {
         state: this.state,
         isEvalEnabled: this.isEvalEnabled,
+        sessionStarted: this.sessionStarted,
+        hudMinimized: this.hudMinimized,
         participantId: this.participantId,
         trackingMode: this.trackingMode,
         calibratedCount: this.getCalibratedDotsCount(),
         elapsedSec: round2(elapsedMs / 1000),
         activeTask: this.activeTask,
+        activeSubtask: this.activeSubtask,
         taskTimesSec: {
           T1: round2(tMs.T1 / 1000),
-          T2: round2(tMs.T2 / 1000),
-          T3: round2(tMs.T3 / 1000)
+          T2: round2(tMs.T2 / 1000)
         },
+        subtaskTimesSec: subTimesSec,
         actionsCount: this.actions.length,
-        scanpathCount: this.scanpathPoints.length,
-        heatmapCount: this.heatmapPoints.length,
+        scanpathCounts: {
+          T1: this.scanpathByTask.T1.length,
+          T2: this.scanpathByTask.T2.length,
+          total: this.scanpathByTask.T1.length + this.scanpathByTask.T2.length
+        },
+        heatmapCounts: {
+          T1: this.heatmapPointsByTask.T1.length,
+          T2: this.heatmapPointsByTask.T2.length,
+          total: this.heatmapPoints.length
+        },
         lastExport: this.lastExport
       };
     }

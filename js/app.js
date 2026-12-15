@@ -7,6 +7,10 @@
 let _pendingConfirmCallback = null;
 let _lastFocusedBeforeModal = null;
 let _activeToastTimer = null;
+let _artifactPeekTimer = null;
+let _isArtifactPeeking = false;
+window.isArtifactUserPinned = false;
+const ARTIFACT_PEEK_DURATION_MS = 3500;
 
 document.addEventListener('DOMContentLoaded', async () => {
   let savedTheme = 'dark';
@@ -44,6 +48,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   StepwiseWorkbench.init();
 
   syncArtifactEdgeUI();
+  bindArtifactPanelPinInteractions();
   bindTaskPopoverControls();
   bindBranchControls();
   bindDeliverableControls();
@@ -84,8 +89,49 @@ window.toggleTheme = function() {
 };
 
 // ============================================================================
-// PANEL LATERAL DERECHO: ARTEFACTO VISUAL COLAPSABLE + AUTO-APERTURA
+// PANEL LATERAL DERECHO: ARTEFACTO VISUAL (AUTO-PEEK 3.5 S vs. APERTURA FIJA)
 // ============================================================================
+function clearArtifactPeekTimer() {
+  if (_artifactPeekTimer) {
+    clearTimeout(_artifactPeekTimer);
+    _artifactPeekTimer = null;
+  }
+  _isArtifactPeeking = false;
+}
+
+window.isArtifactPanelExpanded = function() {
+  const panel = document.getElementById('artifact-panel');
+  return Boolean(panel && !panel.classList.contains('panel-collapsed-right'));
+};
+
+window.isArtifactPanelPeeking = function() {
+  return Boolean(_isArtifactPeeking && !window.isArtifactUserPinned);
+};
+
+window.pinArtifactPanelIfPeeking = function() {
+  if (!_isArtifactPeeking || window.isArtifactUserPinned) return false;
+  clearArtifactPeekTimer();
+  window.isArtifactUserPinned = true;
+  syncArtifactEdgeUI();
+  return true;
+};
+
+function bindArtifactPanelPinInteractions() {
+  const panel = document.getElementById('artifact-panel');
+  if (!panel || panel.dataset.pinListenersBound === 'true') return;
+  panel.dataset.pinListenersBound = 'true';
+
+  const clip = panel.querySelector('.artifact-panel-clip') || panel;
+  const promoteOnInteract = (e) => {
+    if (e.target && e.target.closest && e.target.closest('#btn-edge-artifact')) return;
+    window.pinArtifactPanelIfPeeking();
+  };
+
+  clip.addEventListener('pointerdown', promoteOnInteract, true);
+  clip.addEventListener('click', promoteOnInteract, true);
+  clip.addEventListener('keydown', promoteOnInteract, true);
+}
+
 function syncArtifactEdgeUI() {
   const panel = document.getElementById('artifact-panel');
   const edgeBtn = document.getElementById('btn-edge-artifact');
@@ -94,7 +140,14 @@ function syncArtifactEdgeUI() {
   if (!panel) return;
 
   const isExpanded = !panel.classList.contains('panel-collapsed-right');
-  const label = isExpanded ? 'Contraer mapa del pipeline' : 'Abrir mapa del pipeline';
+  const isPeeking = Boolean(isExpanded && _isArtifactPeeking && !window.isArtifactUserPinned);
+  panel.dataset.artifactPinned = window.isArtifactUserPinned ? 'true' : 'false';
+  panel.dataset.artifactPeeking = isPeeking ? 'true' : 'false';
+  document.body.classList.toggle('is-artifact-expanded', isExpanded);
+
+  const label = isPeeking
+    ? 'Fijar mapa del pipeline abierto'
+    : (isExpanded ? 'Contraer mapa del pipeline' : 'Abrir mapa del pipeline');
   if (edgeBtn) {
     edgeBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
     edgeBtn.setAttribute('aria-label', label);
@@ -106,6 +159,9 @@ function syncArtifactEdgeUI() {
   if (collapsedLoadPill) {
     collapsedLoadPill.classList.toggle('hidden', isExpanded);
   }
+  if (window.ArtifactRenderer && typeof ArtifactRenderer.syncPinIndicator === 'function') {
+    ArtifactRenderer.syncPinIndicator();
+  }
   if (window.StepwiseWorkbench && typeof StepwiseWorkbench.renderWorkspaceBranchBar === 'function') {
     StepwiseWorkbench.renderWorkspaceBranchBar();
   }
@@ -114,23 +170,89 @@ function syncArtifactEdgeUI() {
 window.toggleArtifactPanel = function() {
   const panel = document.getElementById('artifact-panel');
   if (!panel) return;
-  panel.classList.toggle('panel-collapsed-right');
+
+  const isCollapsed = panel.classList.contains('panel-collapsed-right');
+  if (isCollapsed) {
+    // Apertura manual persistente
+    clearArtifactPeekTimer();
+    window.isArtifactUserPinned = true;
+    panel.classList.remove('panel-collapsed-right');
+    syncArtifactEdgeUI();
+    return;
+  }
+
+  // Si estaba en auto-peek temporal (3.5 s), pulsar la pestaña o botón lo fija abierto
+  if (_isArtifactPeeking && !window.isArtifactUserPinned) {
+    clearArtifactPeekTimer();
+    window.isArtifactUserPinned = true;
+    syncArtifactEdgeUI();
+    return;
+  }
+
+  // Cierre manual explícito
+  clearArtifactPeekTimer();
+  window.isArtifactUserPinned = false;
+  panel.classList.add('panel-collapsed-right');
   syncArtifactEdgeUI();
 };
 
-window.openArtifactPanel = function() {
+window.openArtifactPanel = function(options = {}) {
   const panel = document.getElementById('artifact-panel');
   if (!panel) return;
+  const shouldPin = options && options.pin === false ? false : true;
+  clearArtifactPeekTimer();
+  if (shouldPin) {
+    window.isArtifactUserPinned = true;
+  }
   panel.classList.remove('panel-collapsed-right');
   syncArtifactEdgeUI();
 };
 
-function collapseArtifactPanel() {
+window.peekArtifactPanel = function(durationMs = ARTIFACT_PEEK_DURATION_MS) {
   const panel = document.getElementById('artifact-panel');
   if (!panel) return;
+
+  // Si el usuario abrió manualmente el panel, respetar siempre su estado fijo abierto
+  if (window.isArtifactUserPinned) {
+    clearArtifactPeekTimer();
+    panel.classList.remove('panel-collapsed-right');
+    syncArtifactEdgeUI();
+    return;
+  }
+
+  clearArtifactPeekTimer();
+  _isArtifactPeeking = true;
+  panel.classList.remove('panel-collapsed-right');
+  syncArtifactEdgeUI();
+
+  const waitMs = Math.max(500, Number(durationMs) || ARTIFACT_PEEK_DURATION_MS);
+  _artifactPeekTimer = setTimeout(() => {
+    _artifactPeekTimer = null;
+    _isArtifactPeeking = false;
+    if (window.isArtifactUserPinned) {
+      syncArtifactEdgeUI();
+      return;
+    }
+    const livePanel = document.getElementById('artifact-panel');
+    if (livePanel) {
+      livePanel.classList.add('panel-collapsed-right');
+      syncArtifactEdgeUI();
+    }
+  }, waitMs);
+};
+
+function collapseArtifactPanel(options = {}) {
+  const panel = document.getElementById('artifact-panel');
+  if (!panel) return;
+  const clearPin = options && options.clearPin === false ? false : true;
+  clearArtifactPeekTimer();
+  if (clearPin) {
+    window.isArtifactUserPinned = false;
+  }
   panel.classList.add('panel-collapsed-right');
   syncArtifactEdgeUI();
 }
+window.collapseArtifactPanel = collapseArtifactPanel;
 
 window.openArtifactZoomModal = function() {
   const host = document.getElementById('artifact-zoom-svg-host');

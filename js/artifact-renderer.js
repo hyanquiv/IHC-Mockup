@@ -51,6 +51,32 @@ const ArtifactRenderer = {
     return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   },
 
+  isUserPinned() {
+    return Boolean(window.isArtifactUserPinned);
+  },
+
+  isPeeking() {
+    return Boolean(window.isArtifactPanelPeeking && window.isArtifactPanelPeeking());
+  },
+
+  syncPinIndicator() {
+    const el = document.getElementById('artifact-gen-status');
+    if (!el || this._generatingStageId) return;
+    if (this.isPeeking()) {
+      el.classList.remove('hidden');
+      el.setAttribute('data-peek-banner', 'true');
+      el.innerHTML = `
+        <span class="artifact-gen-pill badge-brand w-full">
+          <span class="truncate">Vista rápida del mapa (3.5 s) · Haz clic dentro para dejarlo fijo</span>
+        </span>
+      `;
+    } else if (el.getAttribute('data-peek-banner') === 'true') {
+      el.classList.add('hidden');
+      el.removeAttribute('data-peek-banner');
+      el.innerHTML = '';
+    }
+  },
+
   escXml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -1307,7 +1333,8 @@ const ArtifactRenderer = {
       `;
     }
 
-    // Sincronizar también el modal de zoom si está abierto
+    // Sincronizar también indicador de peek/fijado y el modal de zoom si está abierto
+    this.syncPinIndicator();
     const zoomHost = document.getElementById('artifact-zoom-svg-host');
     const zoomModal = document.getElementById('modal-artifact-zoom');
     if (zoomHost && zoomModal && !zoomModal.classList.contains('hidden')) {
