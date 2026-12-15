@@ -178,6 +178,7 @@ const AppState = {
       codeEditMode: false,
       unlocked: false,
       verified: false,
+      unverifiedChanges: false,
       collapsed: false,
       loadRate: this.globalLoadRate,
       executionResult: null,
@@ -281,16 +282,25 @@ const AppState = {
   },
 
   getVerifiedCount() {
-    return CodeTemplates.STAGE_ORDER.filter(id => this.stages[id] && this.stages[id].verified && !this.stages[id].staleUpstream).length;
+    return CodeTemplates.STAGE_ORDER.filter(id => this.isStageVerified(id)).length;
   },
 
   getUnlockedCount() {
     return CodeTemplates.STAGE_ORDER.filter(id => this.stages[id] && this.stages[id].unlocked).length;
   },
 
+  getStageVerificationState(stageId) {
+    const st = this.stages[stageId];
+    if (!st || !st.unlocked) return 'locked';
+    if (st.staleUpstream) return 'stale';
+    if (st.verified && st.unverifiedChanges) return 'unverified_changes';
+    if (st.verified) return 'verified';
+    return 'pending';
+  },
+
   isStageVerified(stageId) {
     const st = this.stages[stageId];
-    return Boolean(st && st.verified && !st.staleUpstream);
+    return Boolean(st && st.verified && !st.staleUpstream && !st.unverifiedChanges);
   },
 
   isStageUnlocked(stageId) {
@@ -345,21 +355,24 @@ const AppState = {
   getPendingVerificationStageIds() {
     return CodeTemplates.STAGE_ORDER.filter(id => {
       const st = this.stages[id];
-      return st && st.unlocked && (!st.verified || Boolean(st.staleUpstream));
+      return st && st.unlocked && (!st.verified || Boolean(st.staleUpstream) || Boolean(st.unverifiedChanges));
     });
   },
 
   getNextAvailableStageIds() {
     const s = this.stages;
     if (!s['01'] || !s['01'].unlocked) return ['01'];
-    if (!s['01'].verified && !this.isFreeMode) return [];
+    if (!this.isStageVerified('01') && !this.isFreeMode) return [];
     if (!s['02'].unlocked) return ['02'];
-    if (!s['02'].verified && !this.isFreeMode) return [];
+    if (!this.isStageVerified('02') && !this.isFreeMode) return [];
+
+    const anyParallelPending = ['03', '04'].some(id => s[id].unlocked && !this.isStageVerified(id));
+    if (anyParallelPending && !this.isFreeMode) return [];
 
     const pendingParallel = ['03', '04'].filter(id => !s[id].unlocked);
     if (pendingParallel.length > 0) return pendingParallel;
 
-    if ((!s['03'].verified || !s['04'].verified) && !this.isFreeMode) return [];
+    if ((!this.isStageVerified('03') || !this.isStageVerified('04')) && !this.isFreeMode) return [];
     if (!s['05'].unlocked) return ['05'];
     return [];
   },
@@ -370,24 +383,24 @@ const AppState = {
 
     if (targetStageId === '02') {
       if (!s['01'].unlocked) return 'Para configurar Apache Kafka (02), comienza primero por la Etapa 01 (Ingesta de eventos).';
-      if (!s['01'].verified) return 'Verifica primero el código de la Etapa 01 (Ingesta) para desbloquear Apache Kafka (02).';
+      if (!this.isStageVerified('01')) return 'Verifica primero el código de la Etapa 01 (Ingesta) para desbloquear Apache Kafka (02).';
     }
     if (targetStageId === '03' || targetStageId === '04') {
       const name = targetStageId === '03' ? 'HDFS' : 'Tiempo Real';
-      if (!s['01'].verified) return `Para abrir la Etapa ${targetStageId} (${name}), completa primero Ingesta (01) y Apache Kafka (02).`;
-      if (!s['02'].verified) return `Verifica primero Apache Kafka (02) para habilitar en paralelo HDFS (03) y Tiempo Real (04).`;
+      if (!this.isStageVerified('01')) return `Para abrir la Etapa ${targetStageId} (${name}), completa primero Ingesta (01) y Apache Kafka (02).`;
+      if (!this.isStageVerified('02')) return `Verifica primero Apache Kafka (02) para habilitar en paralelo HDFS (03) y Tiempo Real (04).`;
     }
     if (targetStageId === '05') {
-      if (!s['02'].verified) {
+      if (!this.isStageVerified('02')) {
         return 'Para abrir Análisis Batch (05), completa primero Apache Kafka (02), HDFS (03) y Tiempo Real (04).';
       }
-      if (!s['03'].verified && !s['04'].verified) {
+      if (!this.isStageVerified('03') && !this.isStageVerified('04')) {
         return 'Para habilitar Análisis Batch (05), completa primero HDFS (03) y Tiempo Real (04) en cualquier orden.';
       }
-      if (!s['03'].verified) {
+      if (!this.isStageVerified('03')) {
         return 'Spark Batch (05) lee datos desde HDFS; completa y verifica primero la Etapa 03 (HDFS).';
       }
-      if (!s['04'].verified) {
+      if (!this.isStageVerified('04')) {
         return 'Completa y verifica la Etapa 04 (Tiempo Real) para habilitar Análisis Batch (05).';
       }
     }
@@ -698,7 +711,7 @@ const AppState = {
     // Auto-contraer fases ya verificadas (y sin cambios pendientes) para dar protagonismo visual a la fase activa
     CodeTemplates.STAGE_ORDER.forEach(id => {
       const prev = this.stages[id];
-      if (prev && id !== targetId && prev.unlocked && prev.verified && !prev.staleUpstream) {
+      if (prev && id !== targetId && prev.unlocked && prev.verified && !prev.staleUpstream && !prev.unverifiedChanges) {
         prev.collapsed = true;
       }
     });
@@ -839,6 +852,9 @@ const AppState = {
     st.codeEditMode = false;
     st.autoSyncNotice = null;
     st.collapsed = false;
+    if (st.verified) {
+      st.unverifiedChanges = true;
+    }
 
     const upstream = this.getUpstreamContext();
     const generated = CodeTemplates.generateStageCode(
@@ -941,6 +957,9 @@ const AppState = {
     st.manualCode = null;
     st.codeEditMode = false;
     st.autoSyncNotice = null;
+    if (st.verified) {
+      st.unverifiedChanges = true;
+    }
     if (this.hasAdvancedKey(stageId, [key])) {
       st.showAdvancedAssumptions = true;
     }
@@ -1008,6 +1027,9 @@ const AppState = {
     st.manualCode = null;
     st.codeEditMode = false;
     st.autoSyncNotice = null;
+    if (st.verified) {
+      st.unverifiedChanges = true;
+    }
     const expandedAdvanced = this.hasAdvancedKey(stageId, changedKeys);
     if (expandedAdvanced) {
       st.showAdvancedAssumptions = true;
@@ -1059,6 +1081,9 @@ const AppState = {
     st.manualCode = null;
     st.codeEditMode = false;
     st.showAdvancedAssumptions = true;
+    if (st.verified) {
+      st.unverifiedChanges = true;
+    }
 
     const upstream = this.getUpstreamContext();
     const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, [`custom:${newIdx}`, 'custom']);
@@ -1095,6 +1120,9 @@ const AppState = {
 
     st.customAssumptions.splice(index, 1);
     st.manualCode = null;
+    if (st.verified) {
+      st.unverifiedChanges = true;
+    }
     const upstream = this.getUpstreamContext();
     const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, ['custom']);
     this.flashSeq += 1;
@@ -1230,6 +1258,7 @@ const AppState = {
     st.autoSyncNotice = null;
     st.manualCode = null;
     st.codeEditMode = false;
+    st.unverifiedChanges = false;
 
     const upstream = this.getUpstreamContext();
     const generated = CodeTemplates.generateStageCode(stageId, st.params, st.customAssumptions, upstream, changedKeys);
@@ -1265,6 +1294,7 @@ const AppState = {
         changedKeys.push(k);
       });
       st.staleUpstream = null;
+      st.unverifiedChanges = false;
       st.autoSyncNotice = {
         sourceStageId: 'upstream',
         message: `Etapa ${stageId} sincronizada y re-verificada.`,
@@ -1339,8 +1369,9 @@ const AppState = {
     st.autoSyncNotice = null;
 
     const prevVerifiedCount = this.getVerifiedCount();
-    const wasVerified = st.verified;
+    const wasVerified = this.isStageVerified(stageId);
     st.verified = true;
+    st.unverifiedChanges = false;
     this.activeStageId = stageId;
 
     const verifiedCount = this.getVerifiedCount();
@@ -1396,16 +1427,24 @@ const AppState = {
   setManualCode(stageId, codeText) {
     const st = this.stages[stageId];
     if (!st || !st.unlocked) return;
-    st.manualCode = String(codeText || '');
+    const nextCode = String(codeText || '');
+    const currentCode = this.getStageCodeText(stageId);
+    if (nextCode === currentCode) return;
+
+    st.manualCode = nextCode;
+    const transitioned = Boolean(st.verified && !st.unverifiedChanges);
+    if (st.verified) {
+      st.unverifiedChanges = true;
+    }
     this.syncActiveBranchState();
+    if (transitioned) {
+      this.notify('code_edited', { stageId });
+    }
   },
 
   toggleCodeEditMode(stageId) {
     const st = this.stages[stageId];
     if (!st || !st.unlocked) return;
-    if (!st.codeEditMode && st.manualCode === null) {
-      st.manualCode = this.getStageCodeText(stageId);
-    }
     st.codeEditMode = !st.codeEditMode;
     this.syncActiveBranchState();
     this.notify('stage_ui_toggled', { stageId });
@@ -1425,6 +1464,9 @@ const AppState = {
     st.staleUpstream = null;
     st.autoSyncNotice = null;
     st.showAdvancedAssumptions = false;
+    if (st.verified) {
+      st.unverifiedChanges = true;
+    }
 
     const upstream = this.getUpstreamContext();
     const gen = CodeTemplates.generateStageCode(stageId, st.params, [], upstream, Object.keys(st.params));
@@ -1506,6 +1548,7 @@ const AppState = {
       const st = this.stages[id];
       st.unlocked = true;
       st.staleUpstream = null;
+      st.unverifiedChanges = false;
       st.collapsed = id !== '05';
       if (!this.unlockOrder.includes(id)) this.unlockOrder.push(id);
       if (!this.chatTurns.some(t => t.type === 'stage' && t.stageId === id)) {
@@ -1617,6 +1660,9 @@ const AppState = {
     }
     targetStage.manualCode = null;
     targetStage.collapsed = false;
+    if (targetStage.verified && changedKeys.length > 0) {
+      targetStage.unverifiedChanges = true;
+    }
     if (this.hasAdvancedKey(targetId, changedKeys)) {
       targetStage.showAdvancedAssumptions = true;
     }

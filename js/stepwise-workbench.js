@@ -122,6 +122,7 @@ const StepwiseWorkbench = {
 
         const pulseId = (payload && (payload.stageId || payload.forkedFromStageId)) || null;
         const artifactOpts = {
+          verifyStageId: event === 'stage_verified' && payload ? payload.stageId : null,
           celebrateComplete: Boolean((event === 'stage_verified' || event === 'all_verified') && payload && payload.justCompletedPipeline),
           instant: event === 'theme_changed' || event === 'scenario_changed' || event === 'mode_changed'
         };
@@ -175,6 +176,20 @@ const StepwiseWorkbench = {
           const pulseIds = [payload.stageId, ...(payload.impactedDownstream || [])];
           ArtifactRenderer.render(null, { pulseStageIds: pulseIds, highlightSaturation: true });
         }
+      } else if (event === 'code_edited' && payload && payload.stageId) {
+        this.patchStageVerificationUI(payload.stageId);
+        const syncPill = document.getElementById(`code-sync-status-${payload.stageId}`);
+        if (syncPill) {
+          syncPill.innerText = 'Cambios locales';
+          syncPill.className = 'text-xs font-mono px-2 py-0.5 rounded badge-warn';
+        }
+        this.renderHeaderSync();
+        this.renderComposerContextBar();
+        this.syncChatInputState();
+        if (window.ArtifactRenderer) {
+          ArtifactRenderer.render(payload.stageId);
+        }
+        if (window.lucide) lucide.createIcons();
       } else if (event === 'global_load_changed' && payload) {
         this.cancelAllSequences();
         CodeTemplates.STAGE_ORDER.forEach(id => {
@@ -308,7 +323,7 @@ const StepwiseWorkbench = {
       if (thinkText) thinkText.textContent = 'Generando código real reactivo...';
     });
 
-    // t = 760 ms — Paso 3: Código Real Reactivo + Botón Verificar y Ejecutar
+    // t = 760 ms — Paso 3: Código Real Reactivo + Acción protagonista "Verificar código y etapa"
     this.scheduleSeq(760, () => {
       if (!this._buildingStage || this._buildingStage.stageId !== stageId) return;
       this._buildingStage.step = 3;
@@ -321,6 +336,12 @@ const StepwiseWorkbench = {
       if (step3) {
         step3.classList.remove('seq-block-hidden');
         step3.classList.add('seq-block-enter');
+        const verifyBtn = step3.querySelector(`#btn-verify-stage-${stageId}`);
+        if (verifyBtn && !this.prefersReducedMotion()) {
+          verifyBtn.classList.remove('verify-cta-arrive');
+          void verifyBtn.offsetWidth;
+          verifyBtn.classList.add('verify-cta-arrive');
+        }
       }
     });
 
@@ -726,14 +747,15 @@ const StepwiseWorkbench = {
     const pal = AppState.getStagePalette(stageId);
     const available = availableIds || AppState.getNextAvailableStageIds();
     const unlocked = AppState.isStageUnlocked(stageId);
-    const verified = AppState.isStageVerified(stageId);
-    const isStale = Boolean(st && st.staleUpstream);
+    const vState = AppState.getStageVerificationState(stageId);
+    const verified = vState === 'verified';
     const isAvail = !unlocked && available.includes(stageId);
     const isFocused = unlocked && !st.collapsed && (AppState.activeStageId === stageId || !verified);
 
     let stateKind = 'pending';
-    if (isStale) stateKind = 'stale';
-    else if (verified) stateKind = 'verified';
+    if (vState === 'stale') stateKind = 'stale';
+    else if (vState === 'unverified_changes') stateKind = 'unverified_changes';
+    else if (vState === 'verified') stateKind = 'verified';
     else if (unlocked) stateKind = 'active';
     else if (isAvail) stateKind = 'available';
 
@@ -741,7 +763,7 @@ const StepwiseWorkbench = {
     let markerStyle = '';
     if (stateKind === 'verified') {
       markerIcon = '✓';
-    } else if (stateKind === 'stale') {
+    } else if (stateKind === 'stale' || stateKind === 'unverified_changes') {
       markerIcon = '↻';
     } else if (stateKind === 'active') {
       markerIcon = stageId;
@@ -1175,25 +1197,26 @@ const StepwiseWorkbench = {
   },
 
   // ============================================================================
-  // TARJETA DE FASE STEPWISE (COLAPSABLE SI VERIFICADA, DESPLEGADA SI ACTIVA)
+  // TARJETA DE FASE STEPWISE (3 ESTADOS INEQUÍVOCOS DE VERIFICACIÓN)
   // ============================================================================
   buildStageStatusBadgeHtml(stageId) {
     const st = AppState.stages[stageId];
-    const isVerified = AppState.isStageVerified(stageId);
-    const isStale = Boolean(st && st.staleUpstream);
-    const hasBottleneck = Boolean(st && st.executionResult && st.executionResult.status === 'bottleneck');
+    const vState = AppState.getStageVerificationState(stageId);
+    const hasLoadAlert = Boolean(st && st.executionResult && (st.executionResult.status === 'bottleneck' || st.executionResult.status === 'degraded'));
 
-    if (isStale) {
-      return `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-warn inline-flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3 h-3"></i><span>Conflicto</span></span>`;
+    if (vState === 'stale') {
+      return `<span class="stage-status-badge text-xs font-mono font-bold px-2.5 py-1 rounded-full badge-warn inline-flex items-center gap-1.5" data-stage-status="${stageId}" data-verify-state="stale"><i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i><span>Cambios sin verificar</span></span>`;
     }
-    if (hasBottleneck) {
-      return `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-error inline-flex items-center gap-1"><i data-lucide="alert-octagon" class="w-3 h-3"></i><span>Cuello de botella</span></span>`;
+    if (vState === 'unverified_changes') {
+      return `<span class="stage-status-badge text-xs font-mono font-bold px-2.5 py-1 rounded-full badge-warn inline-flex items-center gap-1.5" data-stage-status="${stageId}" data-verify-state="unverified_changes"><i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i><span>Cambios sin verificar</span></span>`;
     }
-    if (isVerified) {
-      const latTxt = st.executionResult ? ` · ${st.executionResult.latencyMs} ms` : '';
-      return `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-success inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3 h-3"></i><span>Verificada${latTxt}</span></span>`;
+    if (vState === 'verified') {
+      if (hasLoadAlert) {
+        return `<span class="stage-status-badge text-xs font-mono font-bold px-2.5 py-1 rounded-full badge-warn inline-flex items-center gap-1.5" data-stage-status="${stageId}" data-verify-state="verified"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i><span>Verificada · Ajuste sugerido</span></span>`;
+      }
+      return `<span class="stage-status-badge text-xs font-mono font-bold px-2.5 py-1 rounded-full badge-success inline-flex items-center gap-1.5" data-stage-status="${stageId}" data-verify-state="verified"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i><span>Verificada</span></span>`;
     }
-    return `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-brand inline-flex items-center gap-1"><i data-lucide="edit-3" class="w-3 h-3"></i><span>En curso</span></span>`;
+    return `<span class="stage-status-badge text-xs font-mono font-bold px-2.5 py-1 rounded-full badge-brand inline-flex items-center gap-1.5" data-stage-status="${stageId}" data-verify-state="pending"><i data-lucide="clock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i><span>Pendiente de verificación</span></span>`;
   },
 
   buildStageCardHtml(stageId) {
@@ -1204,11 +1227,11 @@ const StepwiseWorkbench = {
     const qaCount = (st.nestedQuestions || []).length;
     const statusBadge = `<span data-stage-status-wrap="${stageId}">${this.buildStageStatusBadgeHtml(stageId)}</span>`;
 
-    // Punto de creación local de ramas (Fork It, CHI '21): visible en tarjetas de etapas verificadas
+    // Punto de creación local de ramas: estilo contorno discreto para no competir con Verificar
     const forkButtonHtml = st.verified ? `
-      <button type="button" data-action="fork-from-stage" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1 text-xs" title="Explorar una alternativa técnica desde esta etapa sin alterar la rama base">
-        <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-500"></i>
-        <span>Bifurcar etapa</span>
+      <button type="button" data-action="fork-from-stage" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Explorar una alternativa técnica desde esta etapa sin alterar la rama base">
+        <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-500" aria-hidden="true"></i>
+        <span>Bifurcar</span>
       </button>
     ` : '';
 
@@ -1264,13 +1287,13 @@ const StepwiseWorkbench = {
 
             <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
               ${forkButtonHtml}
-              <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1 text-xs" title="Hacer una pregunta anidada en esta etapa">
-                <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500"></i>
+              <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Hacer una pregunta anidada en esta etapa">
+                <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500" aria-hidden="true"></i>
                 <span>Preguntar</span>
               </button>
-              <button type="button" data-action="toggle-collapse" data-stage-id="${stageId}" aria-expanded="false" class="btn-secondary px-2.5 py-1 text-xs">
+              <button type="button" data-action="toggle-collapse" data-stage-id="${stageId}" aria-expanded="false" class="btn-ghost-action px-2.5 py-1 text-xs">
                 <span>Expandir</span>
-                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5" aria-hidden="true"></i>
               </button>
             </div>
           </div>
@@ -1309,17 +1332,17 @@ const StepwiseWorkbench = {
 
             <div class="flex items-center gap-1.5 flex-wrap shrink-0">
               ${statusBadge}
-              <button type="button" data-action="start-refine" data-stage-id="${stageId}" class="btn-warning px-2.5 py-1 text-xs" title="Refinar intención desde el compositor del chat">
-                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              <button type="button" data-action="start-refine" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Refinar intención desde el compositor del chat">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5 text-amber-500" aria-hidden="true"></i>
                 <span>Refinar prompt</span>
               </button>
-              <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1 text-xs" title="Preguntar o pedir explicación anidada en esta etapa">
-                <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500"></i>
+              <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Preguntar o pedir explicación anidada en esta etapa">
+                <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500" aria-hidden="true"></i>
                 <span>Preguntar</span>
               </button>
               ${forkButtonHtml}
-              <button type="button" data-action="toggle-collapse" data-stage-id="${stageId}" aria-expanded="true" aria-label="Contraer Etapa ${stageId}" class="btn-secondary px-2 py-1 text-xs">
-                <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+              <button type="button" data-action="toggle-collapse" data-stage-id="${stageId}" aria-expanded="true" aria-label="Contraer Etapa ${stageId}" class="btn-ghost-action px-2 py-1 text-xs">
+                <i data-lucide="chevron-up" class="w-3.5 h-3.5" aria-hidden="true"></i>
               </button>
             </div>
           </div>
@@ -1482,20 +1505,25 @@ const StepwiseWorkbench = {
 
     if (st.codeEditMode) {
       const val = st.manualCode !== null ? st.manualCode : gen.rawCode;
+      const lineCount = val.split('\n').length;
       return `
         <textarea
           data-manual-code="${stageId}"
           aria-label="Editor de código ${this.esc(st.filename)}"
-          rows="${Math.max(11, gen.lines.length + 1)}"
+          rows="${Math.max(11, lineCount + 1)}"
           class="code-editor-textarea w-full p-3 font-mono text-xs leading-relaxed focus:outline-none"
           spellcheck="false"
         >${this.esc(val)}</textarea>
       `;
     }
 
+    const displayLines = st.manualCode !== null
+      ? st.manualCode.split('\n').map(text => ({ text }))
+      : gen.lines;
+
     return `
       <div class="code-lines-container py-2 font-mono text-xs" role="region" aria-label="Código reactivo ${this.esc(st.filename)}">
-        ${gen.lines.map((lineObj, idx) => {
+        ${displayLines.map((lineObj, idx) => {
           const lineNum = idx + 1;
           const highlighted = CodeTemplates.highlightLine(lineObj.text, st.language);
           return `
@@ -1509,21 +1537,84 @@ const StepwiseWorkbench = {
     `;
   },
 
-  buildExecutionOutputHtml(st) {
-    const res = st.executionResult;
-    if (!res) return '';
+  buildVerificationPanelHtml(st) {
+    const vState = AppState.getStageVerificationState(st.id);
 
-    let statusPill = `<span class="px-2 py-0.5 rounded-md badge-success font-mono font-bold text-xs inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span>✓ Saludable</span></span>`;
-    if (res.status === 'bottleneck') {
-      statusPill = `<span class="px-2 py-0.5 rounded-md badge-error font-mono font-bold text-xs inline-flex items-center gap-1"><i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i><span>✕ Cuello de botella</span></span>`;
-    } else if (res.status === 'degraded') {
-      statusPill = `<span class="px-2 py-0.5 rounded-md badge-warn font-mono font-bold text-xs inline-flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i><span>▲ Degradado</span></span>`;
+    // ESTADO 1: Pendiente de verificación -> Único foco de acción primaria protagonista
+    if (vState === 'pending') {
+      return `
+        <div class="verify-cta-bar is-pending" data-verify-bar="${st.id}" data-verify-state="pending">
+          <button
+            id="btn-verify-stage-${st.id}"
+            type="button"
+            data-action="verify-stage"
+            data-stage-id="${st.id}"
+            class="btn-verify-primary w-full"
+          >
+            <i data-lucide="play" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span>Verificar código y etapa</span>
+          </button>
+        </div>
+      `;
     }
+
+    // ESTADO 3: Cambios sin verificar (tras editar asunción o código después de verificar)
+    if (vState === 'unverified_changes' || vState === 'stale') {
+      const hintText = vState === 'stale'
+        ? 'Un cambio en una etapa previa afecta esta configuración. Vuelve a comprobar para sincronizar.'
+        : 'Ajustaste una asunción o editaste el código después de verificar. Comprueba nuevamente para validar el resultado.';
+      return `
+        <div class="verify-cta-bar is-reverify space-y-2" data-verify-bar="${st.id}" data-verify-state="${vState}">
+          <div class="verify-recheck-hint flex items-start gap-2 text-xs leading-snug">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+            <span>${this.esc(hintText)}</span>
+          </div>
+          <button
+            id="btn-verify-stage-${st.id}"
+            type="button"
+            data-action="verify-stage"
+            data-stage-id="${st.id}"
+            class="btn-verify-recheck w-full"
+          >
+            <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span>Re-verificar cambios</span>
+          </button>
+        </div>
+      `;
+    }
+
+    // ESTADO 2: Verificada -> Panel de Resultado Pedagógico + Cierre calmado
+    const res = st.executionResult || PipelineSimulator.evaluateStage(
+      st.id,
+      st.params,
+      AppState.globalLoadRate,
+      st.customAssumptions,
+      AppState.getUpstreamContext()
+    );
+    const isHealthy = res.status === 'healthy';
+    const healthLabel = res.healthLabel || (isHealthy
+      ? 'Óptimo'
+      : (res.loadRate >= 10000 ? 'Requiere ajuste bajo carga alta' : 'Requiere ajuste en configuración'));
+    const healthBadgeCls = isHealthy
+      ? 'badge-success'
+      : (res.status === 'bottleneck' ? 'badge-error' : 'badge-warn');
+    const healthIcon = isHealthy
+      ? 'shield-check'
+      : (res.status === 'bottleneck' ? 'alert-octagon' : 'alert-triangle');
+
+    const checks = Array.isArray(res.checks) && res.checks.length > 0
+      ? res.checks.slice(0, 3)
+      : [
+          {
+            status: isHealthy ? 'ok' : 'warn',
+            text: `Latencia estimada: ${res.latencyMs} ms bajo ${PipelineSimulator.formatRateShort(res.loadRate)} (objetivo ≤ ${res.slaTargetMs} ms)`
+          }
+        ];
 
     const bottleneckHtml = (res.issues && res.issues.length > 0) ? `
       <div class="p-3 rounded-xl ${res.status === 'bottleneck' ? 'badge-error' : 'badge-warn'} space-y-2 animate-attention-once" role="alert">
         <div class="flex items-start gap-2">
-          <i data-lucide="${res.status === 'bottleneck' ? 'alert-octagon' : 'alert-triangle'}" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <i data-lucide="${res.status === 'bottleneck' ? 'alert-octagon' : 'alert-triangle'}" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
           <div class="space-y-1 text-xs">
             <strong class="font-bold block">Diagnóstico en ${PipelineSimulator.formatInt(res.loadRate)} ev/s:</strong>
             <ul class="list-disc pl-4 space-y-0.5 leading-snug">
@@ -1534,12 +1625,12 @@ const StepwiseWorkbench = {
         ${res.optimalFix ? `
           <div class="flex items-center gap-2 flex-wrap pt-1">
             <button type="button" data-action="apply-optimal-fix" data-stage-id="${st.id}" class="btn-primary px-3 py-1.5 text-xs">
-              <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+              <i data-lucide="zap" class="w-3.5 h-3.5" aria-hidden="true"></i>
               <span>${this.esc(res.optimalFix.label)}</span>
             </button>
             ${AppState.isStageDirty(st.id) ? `
-              <button type="button" data-action="reset-stage" data-stage-id="${st.id}" class="btn-secondary px-2.5 py-1.5 text-xs">
-                <i data-lucide="history" class="w-3.5 h-3.5"></i>
+              <button type="button" data-action="reset-stage" data-stage-id="${st.id}" class="btn-ghost-action px-2.5 py-1.5 text-xs">
+                <i data-lucide="history" class="w-3.5 h-3.5" aria-hidden="true"></i>
                 <span>Restablecer</span>
               </button>
             ` : ''}
@@ -1549,32 +1640,82 @@ const StepwiseWorkbench = {
     ` : '';
 
     return `
-      <div class="space-y-2.5 pt-1" data-exec-panel="${st.id}">
+      <div
+        class="verify-result-card ${isHealthy ? 'is-optimal' : 'is-needs-adjust'} verify-result-enter"
+        data-verify-bar="${st.id}"
+        data-verify-state="verified"
+        data-exec-panel="${st.id}"
+        role="region"
+        aria-label="Resultado de verificación de la Etapa ${st.id}"
+      >
+        <!-- Encabezado calmado (Cierre Gestalt): reemplaza el CTA primario por estado sereno + enlace discreto -->
+        <div class="verify-result-header flex items-center justify-between gap-2.5 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="verify-result-title inline-flex items-center gap-1.5 text-xs font-extrabold theme-text-primary">
+              <span class="verify-check-icon-ok font-mono text-sm leading-none" aria-hidden="true">✓</span>
+              <span>Etapa verificada</span>
+            </span>
+            <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${healthBadgeCls}" data-verify-health="${st.id}">
+              <i data-lucide="${healthIcon}" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span>${this.esc(healthLabel)}</span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+            <span class="text-xs font-mono theme-text-secondary">✓ Verificada · ${this.esc(res.executedAt)}</span>
+            <button
+              id="btn-verify-stage-${st.id}"
+              type="button"
+              data-action="verify-stage"
+              data-stage-id="${st.id}"
+              class="btn-verify-rerun text-xs"
+            >
+              <i data-lucide="rotate-cw" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span>Volver a ejecutar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2–3 comprobaciones concretas en lenguaje natural derivadas de las asunciones activas -->
+        <ul class="verify-checks-list space-y-1.5" data-verify-checks="${st.id}" aria-label="Comprobaciones validadas en Etapa ${st.id}">
+          ${checks.map(chk => {
+            const iconName = chk.status === 'ok' ? 'check' : (chk.status === 'warn' ? 'alert-triangle' : 'x-circle');
+            return `
+              <li class="verify-check-item flex items-start gap-2 text-xs leading-snug">
+                <i data-lucide="${iconName}" class="w-3.5 h-3.5 shrink-0 mt-0.5 verify-check-icon-${chk.status}" aria-hidden="true"></i>
+                <span class="theme-text-primary">${this.esc(chk.text)}</span>
+              </li>
+            `;
+          }).join('')}
+        </ul>
+
+        <!-- Métricas técnicas en grilla simétrica -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div class="p-2.5 rounded-xl surface-2 space-y-0.5">
-            <span class="theme-text-secondary block">Registros</span>
+          <div class="p-2.5 rounded-xl surface-1 space-y-0.5">
+            <span class="theme-text-secondary block">Carga simulada</span>
             <strong class="font-mono theme-text-primary block">${PipelineSimulator.formatInt(res.processedPerSec)} ev/s</strong>
           </div>
-          <div class="p-2.5 rounded-xl surface-2 space-y-0.5">
-            <span class="theme-text-secondary block">Latencia RT</span>
+          <div class="p-2.5 rounded-xl surface-1 space-y-0.5">
+            <span class="theme-text-secondary block">Latencia estimada</span>
             <strong class="font-mono theme-text-primary block">${res.latencyMs} ms <span class="font-normal theme-text-secondary">/ ${res.slaTargetMs}</span></strong>
           </div>
-          <div class="p-2.5 rounded-xl surface-2 space-y-0.5">
+          <div class="p-2.5 rounded-xl surface-1 space-y-0.5">
             <span class="theme-text-secondary block">HDFS (x${res.hdfsReplication})</span>
             <strong class="font-mono theme-text-primary block">${res.hdfsGbPerHour} GB/h</strong>
           </div>
-          <div class="p-2.5 rounded-xl surface-2 space-y-1">
-            <span class="theme-text-secondary block">Estado</span>
-            <div>${statusPill}</div>
+          <div class="p-2.5 rounded-xl surface-1 space-y-0.5">
+            <span class="theme-text-secondary block">Salud técnica</span>
+            <strong class="font-mono theme-text-primary block">${isHealthy ? 'Óptimo' : (res.status === 'bottleneck' ? 'Saturado' : 'Ajustable')}</strong>
           </div>
         </div>
 
         ${bottleneckHtml}
 
-        <div class="rounded-xl code-surface border theme-border overflow-hidden">
-          <div class="px-3 py-1.5 code-header-surface border-b theme-border flex items-center justify-between gap-2 text-xs">
+        <!-- Muestra de salida ejecutable -->
+        <div class="rounded-xl code-surface overflow-hidden">
+          <div class="px-3 py-1.5 code-header-surface flex items-center justify-between gap-2 text-xs">
             <span class="font-mono font-bold code-header-text">${this.esc(res.previewTitle)}</span>
-            <span class="font-mono code-muted-text">${this.esc(res.executedAt)}</span>
+            <span class="font-mono code-muted-text">${this.esc(PipelineSimulator.formatRateShort(res.loadRate))}</span>
           </div>
           <pre class="p-3 font-mono text-xs leading-relaxed overflow-x-auto code-output-text">${this.esc(res.previewLines.join('\n'))}</pre>
         </div>
@@ -1582,36 +1723,35 @@ const StepwiseWorkbench = {
     `;
   },
 
+  buildExecutionOutputHtml(st) {
+    return this.buildVerificationPanelHtml(st);
+  },
+
   buildCodeSectionInnerHtml(st) {
-    const isVerified = AppState.isStageVerified(st.id);
+    const vState = AppState.getStageVerificationState(st.id);
+    const syncLabel = st.codeEditMode
+      ? 'Edición manual'
+      : (vState === 'unverified_changes' ? 'Cambios locales' : 'Sincronizado');
+    const syncCls = vState === 'unverified_changes' ? 'badge-warn' : 'badge-success';
 
     return `
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 id="code-head-${st.id}" class="text-xs font-extrabold theme-text-primary">Código reactivo</h3>
           <span class="text-xs font-mono px-2 py-0.5 rounded surface-2 theme-text-primary">${this.esc(st.filename)}</span>
-          <span id="code-sync-status-${st.id}" class="text-xs font-mono px-2 py-0.5 rounded badge-success" aria-live="polite">
-            ${st.codeEditMode ? 'Edición manual' : 'Sincronizado'}
+          <span id="code-sync-status-${st.id}" class="text-xs font-mono px-2 py-0.5 rounded ${syncCls}" aria-live="polite">
+            ${syncLabel}
           </span>
         </div>
 
         <div class="flex items-center gap-1.5">
-          <button type="button" data-action="toggle-code-edit" data-stage-id="${st.id}" class="btn-secondary px-2.5 py-1 text-xs">
-            <i data-lucide="${st.codeEditMode ? 'eye' : 'code-2'}" class="w-3.5 h-3.5"></i>
-            <span>${st.codeEditMode ? 'Ver resaltado' : 'Editar'}</span>
+          <button type="button" data-action="toggle-code-edit" data-stage-id="${st.id}" class="btn-ghost-action px-2.5 py-1 text-xs">
+            <i data-lucide="${st.codeEditMode ? 'eye' : 'code-2'}" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span>${st.codeEditMode ? 'Ver resaltado' : 'Editar código'}</span>
           </button>
-          <button type="button" data-action="copy-stage-code" data-stage-id="${st.id}" class="btn-secondary px-2.5 py-1 text-xs">
-            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <button type="button" data-action="copy-stage-code" data-stage-id="${st.id}" class="btn-ghost-action px-2.5 py-1 text-xs">
+            <i data-lucide="copy" class="w-3.5 h-3.5" aria-hidden="true"></i>
             <span>Copiar</span>
-          </button>
-          <button
-            type="button"
-            data-action="verify-stage"
-            data-stage-id="${st.id}"
-            class="${isVerified ? 'btn-secondary' : 'btn-brand'} px-3.5 py-1.5 text-xs shadow-sm"
-          >
-            <i data-lucide="${isVerified ? 'refresh-cw' : 'play'}" class="w-3.5 h-3.5"></i>
-            <span>${isVerified ? 'Re-verificar' : 'Verificar y Ejecutar'}</span>
           </button>
         </div>
       </div>
@@ -1620,8 +1760,8 @@ const StepwiseWorkbench = {
         ${this.buildCodeLinesHtml(st.id)}
       </div>
 
-      <div id="exec-output-${st.id}">
-        ${this.buildExecutionOutputHtml(st)}
+      <div id="verify-panel-${st.id}" data-verify-panel="${st.id}">
+        ${this.buildVerificationPanelHtml(st)}
       </div>
     `;
   },
@@ -1694,23 +1834,26 @@ const StepwiseWorkbench = {
       clearTimeout(this._flashTimers[`pill-${stageId}`]);
       this._flashTimers[`pill-${stageId}`] = setTimeout(() => {
         if (syncPill) {
-          syncPill.innerText = 'Sincronizado';
-          syncPill.className = 'text-xs font-mono px-2 py-0.5 rounded badge-success';
+          const isUnverified = AppState.getStageVerificationState(stageId) === 'unverified_changes';
+          syncPill.innerText = isUnverified ? 'Cambios locales' : 'Sincronizado';
+          syncPill.className = `text-xs font-mono px-2 py-0.5 rounded ${isUnverified ? 'badge-warn' : 'badge-success'}`;
         }
       }, 1700);
     }
 
-    this.patchCardExecutionOutput(stageId);
+    this.patchStageVerificationUI(stageId);
 
     if (Array.isArray(impactedDownstream) && impactedDownstream.length > 0) {
       impactedDownstream.forEach(depId => this.rerenderSinglePhaseSection(depId));
     }
 
     this.renderHeaderSync();
+    this.renderComposerContextBar();
+    this.syncChatInputState();
     if (window.lucide) lucide.createIcons();
   },
 
-  patchCardExecutionOutput(stageId) {
+  patchStageVerificationUI(stageId) {
     const st = AppState.stages[stageId];
     if (!st) return;
 
@@ -1719,11 +1862,48 @@ const StepwiseWorkbench = {
       statusWrap.innerHTML = this.buildStageStatusBadgeHtml(stageId);
     }
 
-    const outEl = document.getElementById(`exec-output-${stageId}`);
-    if (outEl) {
-      outEl.innerHTML = this.buildExecutionOutputHtml(st);
-      if (window.lucide) lucide.createIcons();
+    const panelEl = document.getElementById(`verify-panel-${stageId}`);
+    if (panelEl) {
+      panelEl.innerHTML = this.buildVerificationPanelHtml(st);
     }
+
+    const sectionEl = document.getElementById(`phase-section-${stageId}`);
+    if (sectionEl) {
+      const vState = AppState.getStageVerificationState(stageId);
+      const pal = AppState.getStagePalette(stageId);
+      const stateKind = vState === 'pending' ? 'active' : vState;
+      sectionEl.dataset.phaseState = stateKind;
+      sectionEl.classList.remove('is-pending', 'is-active', 'is-verified', 'is-stale', 'is-unverified_changes', 'is-available');
+      sectionEl.classList.add(`is-${stateKind}`);
+
+      const marker = sectionEl.querySelector('.phase-rail-marker');
+      if (marker) {
+        marker.classList.remove('state-pending', 'state-active', 'state-verified', 'state-stale', 'state-unverified_changes', 'state-available');
+        marker.classList.add(`state-${stateKind}`);
+        if (stateKind === 'verified') {
+          marker.textContent = '✓';
+          marker.removeAttribute('style');
+        } else if (stateKind === 'stale' || stateKind === 'unverified_changes') {
+          marker.textContent = '↻';
+          marker.removeAttribute('style');
+        } else if (stateKind === 'active') {
+          marker.textContent = stageId;
+          marker.setAttribute('style', `border-color: ${pal.accent}; background-color: ${pal.badgeBg}; color: ${pal.badgeText};`);
+        }
+      }
+
+      const line = sectionEl.querySelector('.phase-rail-line');
+      if (line) {
+        line.classList.remove('state-pending', 'state-active', 'state-verified', 'state-stale', 'state-unverified_changes', 'state-available');
+        line.classList.add(`state-${stateKind}`);
+      }
+    }
+
+    if (window.lucide) lucide.createIcons();
+  },
+
+  patchCardExecutionOutput(stageId) {
+    this.patchStageVerificationUI(stageId);
   },
 
   rerenderSinglePhaseSection(stageId) {
@@ -1790,7 +1970,10 @@ const StepwiseWorkbench = {
     const available = AppState.getNextAvailableStageIds();
     const pendingVal = AppState.getPendingVerificationStageIds();
     if (available.length === 0 && pendingVal.length > 0) {
-      return { mode: 'waiting', waitingId: pendingVal[0], targetId: null, prompt: '' };
+      const preferredWait = (AppState.activeStageId && pendingVal.includes(AppState.activeStageId))
+        ? AppState.activeStageId
+        : pendingVal[0];
+      return { mode: 'waiting', waitingId: preferredWait, targetId: null, prompt: '' };
     }
     if (available.length === 0) {
       return { mode: 'complete', targetId: null, prompt: '' };
@@ -1903,15 +2086,28 @@ const StepwiseWorkbench = {
     const info = this.getGuidedPromptInfo();
 
     if (info.mode === 'waiting') {
-      const waitSt = AppState.stages[info.waitingId];
+      const waitId = info.waitingId;
+      const vState = AppState.getStageVerificationState(waitId);
+      const isReverify = vState === 'unverified_changes' || vState === 'stale';
+      const guideText = isReverify
+        ? `Re-verifica los cambios de la Etapa ${waitId} en la tarjeta superior para continuar`
+        : (waitId === '05'
+          ? `Verifica la Etapa ${waitId} en la tarjeta superior para completar el pipeline`
+          : `Verifica la Etapa ${waitId} en la tarjeta superior para desbloquear el siguiente paso`);
       bar.innerHTML = `
-        <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
-          <span class="theme-text-secondary">
-            Verifica el código de <strong class="theme-text-primary">Etapa ${this.esc(info.waitingId)} (${this.esc(waitSt.railTitle)})</strong> para habilitar la siguiente fase, o haz una pregunta abajo.
-          </span>
-          <button type="button" data-action="verify-stage" data-stage-id="${info.waitingId}" class="btn-brand px-3 py-1 text-xs shrink-0">
-            <i data-lucide="play" class="w-3.5 h-3.5"></i>
-            <span>Verificar Etapa ${info.waitingId}</span>
+        <div
+          class="composer-verify-guide ${isReverify ? 'is-reverify' : 'is-pending'} flex items-center justify-between gap-2 text-xs"
+          data-composer-verify-guide="${this.esc(waitId)}"
+          data-verify-state="${this.esc(vState)}"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="${isReverify ? 'refresh-cw' : 'arrow-up-circle'}" class="w-4 h-4 shrink-0 ${isReverify ? 'verify-guide-icon-warn' : 'verify-guide-icon-pending'}" aria-hidden="true"></i>
+            <span class="theme-text-primary font-medium truncate">${this.esc(guideText)}</span>
+          </div>
+          <button type="button" data-action="focus-verify-stage" data-stage-id="${this.esc(waitId)}" class="btn-ghost-link text-xs shrink-0">
+            <span>Ir a Etapa ${this.esc(waitId)}</span>
           </button>
         </div>
       `;
@@ -2213,6 +2409,17 @@ const StepwiseWorkbench = {
         AppState.setGlobalLoadRate(parseInt(btn.getAttribute('data-rate'), 10));
       } else if (action === 'verify-stage') {
         AppState.verifyAndExecuteStage(stageId);
+      } else if (action === 'focus-verify-stage') {
+        if (stageId && AppState.stages[stageId]) {
+          AppState.stages[stageId].collapsed = false;
+          AppState.activeStageId = stageId;
+          this.rerenderSinglePhaseSection(stageId);
+          this.scrollToElement(`verify-panel-${stageId}`);
+          setTimeout(() => {
+            const btnFocus = document.getElementById(`btn-verify-stage-${stageId}`);
+            if (btnFocus) btnFocus.focus();
+          }, 120);
+        }
       } else if (action === 'apply-optimal-fix') {
         AppState.applyOptimalBottleneckFix(stageId);
       } else if (action === 'sync-reverify') {

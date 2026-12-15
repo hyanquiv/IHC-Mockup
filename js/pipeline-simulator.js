@@ -16,6 +16,246 @@ const PipelineSimulator = {
     return Math.round(num || 0).toLocaleString('en-US');
   },
 
+  formatRateShort(rate) {
+    const num = parseInt(rate, 10) || 5000;
+    if (num >= 1000 && num % 1000 === 0) return `${num / 1000}k ev/s`;
+    return `${this.formatInt(num)} ev/s`;
+  },
+
+  buildVerificationChecks(stageId, p, metrics, upstreamContext = {}) {
+    const rateShort = this.formatRateShort(metrics.loadRate);
+    const topic = upstreamContext.topicName || p.topicName || 'eventos-plataforma';
+    const upstreamFmt = (upstreamContext.fileFormat || 'parquet').toUpperCase();
+    const latencyOk = metrics.latencyMs <= metrics.slaTargetMs;
+    const checks = [];
+
+    if (stageId === '01') {
+      const producers = parseInt(p.producers, 10) || 2;
+      const fmtLabel = p.format === 'avro' ? 'Apache Avro' : 'JSON';
+      const linger = parseInt(p.lingerMs, 10) || 0;
+
+      if (producers < 2) {
+        checks.push({
+          status: 'error',
+          text: `Solo 1 productor secuencial activo en formato ${fmtLabel} (se requieren ≥ 2 fuentes concurrentes)`
+        });
+      } else if (p.partitionKey === 'none') {
+        checks.push({
+          status: 'warn',
+          text: `Formato ${fmtLabel} y ${producers} productores definidos, pero sin clave de partición por fuente`
+        });
+      } else {
+        checks.push({
+          status: 'ok',
+          text: `Formato ${fmtLabel}, ${producers} productores concurrentes y clave de partición ${p.partitionKey} definidos`
+        });
+      }
+
+      if (p.compression !== 'none' && linger >= 10) {
+        checks.push({
+          status: 'ok',
+          text: `Compresión ${p.compression.toUpperCase()} y micro-lotes linger.ms=${linger} activos hacia el tópico «${topic}»`
+        });
+      } else if (p.compression !== 'none') {
+        checks.push({
+          status: 'ok',
+          text: `Compresión ${p.compression.toUpperCase()} habilitada hacia «${topic}» (envío inmediato linger.ms=${linger})`
+        });
+      } else if (metrics.loadRate >= 15000) {
+        checks.push({
+          status: 'warn',
+          text: `Sin compresión ni micro-lotes (linger.ms=${linger}): activa LZ4 y linger 10 ms para picos de ${rateShort}`
+        });
+      } else {
+        checks.push({
+          status: 'ok',
+          text: `Conexión de ingesta validada hacia «${topic}» con entrega confiable (acks='all')`
+        });
+      }
+
+      checks.push({
+        status: latencyOk ? 'ok' : 'error',
+        text: `Latencia estimada: ${metrics.latencyMs} ms bajo ${rateShort} (objetivo ≤ ${metrics.slaTargetMs} ms)`
+      });
+    } else if (stageId === '02') {
+      const parts = parseInt(p.partitions, 10) || 3;
+      const repl = parseInt(p.replication, 10) || 1;
+      const twoGroups = p.consumerGroups === '2_independent';
+
+      if (parts === 1) {
+        checks.push({
+          status: 'error',
+          text: `Tópico «${p.topicName}» con 1 sola partición: impide el paralelismo (usa ≥ 3 particiones)`
+        });
+      } else if (metrics.loadRate >= 15000 && parts < 6) {
+        checks.push({
+          status: 'warn',
+          text: `Tópico «${p.topicName}» con ${parts} particiones queda corto bajo ${rateShort} (recomendado ≥ 6)`
+        });
+      } else {
+        checks.push({
+          status: 'ok',
+          text: `Tópico «${p.topicName}» con ${parts} particiones paralelas y retención de ${p.retentionHours} h`
+        });
+      }
+
+      if (!twoGroups) {
+        checks.push({
+          status: 'error',
+          text: `1 solo grupo compartido hace competir a Tiempo Real y HDFS (configura 2 grupos independientes)`
+        });
+      } else if (repl >= 3) {
+        checks.push({
+          status: 'ok',
+          text: `Replicación x${repl} configurada para tolerancia a fallos y 2 grupos independientes (Tiempo Real y HDFS)`
+        });
+      } else if (metrics.loadRate >= 15000) {
+        checks.push({
+          status: 'warn',
+          text: `2 grupos independientes activos, pero replicación x${repl} es vulnerable bajo carga alta (subir a x3)`
+        });
+      } else {
+        checks.push({
+          status: 'ok',
+          text: `2 grupos independientes (Tiempo Real y HDFS) configurados con replicación x${repl}`
+        });
+      }
+
+      checks.push({
+        status: latencyOk ? 'ok' : 'error',
+        text: `Latencia estimada: ${metrics.latencyMs} ms bajo ${rateShort} (objetivo ≤ ${metrics.slaTargetMs} ms)`
+      });
+    } else if (stageId === '03') {
+      const repl = parseInt(p.hdfsReplication, 10) || 3;
+      const blockMb = parseInt(p.blockSizeMb, 10) || 128;
+      const fmtMap = { parquet: 'Parquet', orc: 'ORC', csv: 'CSV' };
+      const fmtLabel = fmtMap[p.fileFormat] || 'Parquet';
+      const comp = p.compression || 'snappy';
+      const partBy = p.partitionBy || 'fecha';
+      const trigger = p.compactionTrigger || '1 minute';
+
+      if (p.fileFormat === 'csv') {
+        checks.push({
+          status: 'error',
+          text: `Formato CSV sin columnas multiplica el espacio en HDFS (cambia a Parquet u ORC)`
+        });
+      } else if (partBy === 'none') {
+        checks.push({
+          status: 'warn',
+          text: `Formato columnar ${fmtLabel} (${comp}) definido, pero sin particionado por fecha`
+        });
+      } else {
+        const partLabel = partBy === 'fecha_tipo' ? 'fecha y tipo' : 'fecha';
+        checks.push({
+          status: 'ok',
+          text: `Formato columnar ${fmtLabel} (${comp}) y directorios particionados por ${partLabel} definidos`
+        });
+      }
+
+      if (repl >= 3) {
+        checks.push({
+          status: 'ok',
+          text: `Replicación x${repl} y bloques de ${blockMb} MB configurados para tolerancia a fallos en HDFS`
+        });
+      } else {
+        checks.push({
+          status: 'warn',
+          text: `Replicación x${repl} en bloques de ${blockMb} MB (se recomienda x3 para tolerancia a fallos)`
+        });
+      }
+
+      if (trigger === '10 seconds' || (metrics.loadRate >= 15000 && trigger !== '5 minutes')) {
+        checks.push({
+          status: 'warn',
+          text: `Latencia estimada: ${metrics.latencyMs} ms bajo ${rateShort} · escritura cada ${trigger} presiona el NameNode`
+        });
+      } else {
+        checks.push({
+          status: latencyOk ? 'ok' : 'error',
+          text: `Latencia estimada: ${metrics.latencyMs} ms bajo ${rateShort} · volumen replicado ${metrics.hdfsGbPerHour} GB/h`
+        });
+      }
+    } else if (stageId === '04') {
+      const shuffle = parseInt(p.shufflePartitions, 10) || 3;
+      const hasWatermark = p.watermark !== 'none';
+      const hasCkpt = p.checkpoint === 'enabled';
+
+      if (hasWatermark) {
+        checks.push({
+          status: 'ok',
+          text: `Ventanas de ${p.windowDuration} con watermark de ${p.watermark} configurados para eventos tardíos`
+        });
+      } else {
+        checks.push({
+          status: 'error',
+          text: `Ventanas de ${p.windowDuration} sin watermark: el estado en RAM crecerá sin límite`
+        });
+      }
+
+      if (!hasCkpt) {
+        checks.push({
+          status: 'warn',
+          text: `Checkpoint distribuido en HDFS desactivado (${shuffle} tareas · modo ${p.outputMode})`
+        });
+      } else if (metrics.loadRate >= 15000 && shuffle < 6) {
+        checks.push({
+          status: 'warn',
+          text: `Checkpoint activo, pero ${shuffle} tareas de paralelismo saturan bajo ${rateShort} (subir a ≥ 6)`
+        });
+      } else {
+        checks.push({
+          status: 'ok',
+          text: `Paralelismo de ${shuffle} tareas, modo ${p.outputMode} y checkpoint en HDFS configurados`
+        });
+      }
+
+      checks.push({
+        status: latencyOk ? 'ok' : 'error',
+        text: `Latencia estimada: ${metrics.latencyMs} ms bajo ${rateShort} (objetivo ≤ ${metrics.slaTargetMs} ms)`
+      });
+    } else if (stageId === '05') {
+      const aqe = p.aqeEnabled === 'true';
+      const prune = p.partitionPruning === 'date_range';
+      const outFmt = (p.outputFormat || 'parquet').toUpperCase();
+
+      if (prune) {
+        checks.push({
+          status: 'ok',
+          text: `Lectura distribuida desde HDFS (${upstreamFmt}) con podado por rango de fecha activo`
+        });
+      } else {
+        checks.push({
+          status: 'error',
+          text: `Escaneo completo sin podado por fecha sobre HDFS (${upstreamFmt})`
+        });
+      }
+
+      if (aqe) {
+        checks.push({
+          status: 'ok',
+          text: `Ejecución adaptativa (AQE) activada y reporte consolidado en ${outFmt} (modo ${p.writeMode})`
+        });
+      } else if (metrics.loadRate >= 15000) {
+        checks.push({
+          status: 'warn',
+          text: `AQE desactivado bajo ${rateShort}: actívalo para equilibrar particiones en ${outFmt}`
+        });
+      } else {
+        checks.push({
+          status: 'ok',
+          text: `Salida consolidada en /data/gold/ en formato ${outFmt} (modo ${p.writeMode})`
+        });
+      }
+
+      checks.push({
+        status: latencyOk ? 'ok' : 'error',
+        text: `Latencia estimada: ${metrics.latencyMs} ms bajo ${rateShort} (objetivo ≤ ${metrics.slaTargetMs} ms)`
+      });
+    }
+
+    return checks;
+  },
+
   evaluateStage(stageId, params, loadRate = 5000, customAssumptions = [], upstreamContext = {}) {
     const rate = parseInt(loadRate, 10) || 5000;
     const p = { ...(window.CodeTemplates ? CodeTemplates.getDefaultParams(stageId) : {}), ...(params || {}) };
@@ -261,6 +501,17 @@ const PipelineSimulator = {
       status = 'degraded';
     }
 
+    const healthLabel = status === 'healthy'
+      ? 'Óptimo'
+      : (rate >= 10000 ? 'Requiere ajuste bajo carga alta' : 'Requiere ajuste en configuración');
+
+    const checks = this.buildVerificationChecks(
+      stageId,
+      p,
+      { loadRate: rate, latencyMs, slaTargetMs, hdfsGbPerHour },
+      upstreamContext
+    );
+
     return {
       stageId,
       loadRate: rate,
@@ -272,6 +523,8 @@ const PipelineSimulator = {
       hdfsGbPerHour,
       hdfsReplication: repl03,
       status,
+      healthLabel,
+      checks,
       issues,
       optimalFix,
       previewTitle,

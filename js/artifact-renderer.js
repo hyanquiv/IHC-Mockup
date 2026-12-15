@@ -84,8 +84,8 @@ const ArtifactRenderer = {
     const svg = document.getElementById('artifact-pipeline-svg');
     if (svg) {
       svg.dataset.generating = 'false';
-      svg.querySelectorAll('.artifact-node-materialize, .artifact-node-pulse, .artifact-node-update-pulse, .artifact-node-reforge-pulse, .artifact-complete-finish').forEach(el => {
-        el.classList.remove('artifact-node-materialize', 'artifact-node-pulse', 'artifact-node-update-pulse', 'artifact-node-reforge-pulse', 'artifact-complete-finish');
+      svg.querySelectorAll('.artifact-node-materialize, .artifact-node-pulse, .artifact-node-update-pulse, .artifact-node-verify-pulse, .artifact-node-reforge-pulse, .artifact-complete-finish').forEach(el => {
+        el.classList.remove('artifact-node-materialize', 'artifact-node-pulse', 'artifact-node-update-pulse', 'artifact-node-verify-pulse', 'artifact-node-reforge-pulse', 'artifact-complete-finish');
       });
       svg.querySelectorAll('.artifact-edge-draw-path').forEach(el => {
         el.classList.remove('artifact-edge-draw-path');
@@ -493,7 +493,7 @@ const ArtifactRenderer = {
             ${this.escXml(`${pal.symbol} ${stageId}`)}
           </text>
         `;
-        return { unlocked: false, status: 'empty-slot', sig, markup, accent: pal.accent };
+        return { unlocked: false, verified: false, status: 'empty-slot', sig, markup, accent: pal.accent };
       }
 
       // Silueta de Cierre (Gestalt Closure): muestra estructura futura sin ruido visual
@@ -514,16 +514,20 @@ const ArtifactRenderer = {
           Pendiente en el chat
         </text>
       `;
-      return { unlocked: false, status: 'locked', sig, markup, accent: pal.accent };
+      return { unlocked: false, verified: false, status: 'locked', sig, markup, accent: pal.accent };
     }
 
-    const verified = AppState.isStageVerified(stageId);
-    const isStale = Boolean(st.staleUpstream);
+    const vState = AppState.getStageVerificationState
+      ? AppState.getStageVerificationState(stageId)
+      : (AppState.isStageVerified(stageId) ? 'verified' : 'pending');
+    const verified = vState === 'verified';
+    const hasUnverifiedChanges = vState === 'unverified_changes';
+    const isStale = vState === 'stale';
     const res = snapshot.evals[stageId];
-    const isBottleneck = Boolean(res && res.status === 'bottleneck');
-    const isDegraded = Boolean(res && res.status === 'degraded');
+    const isBottleneck = Boolean(verified && res && res.status === 'bottleneck');
+    const isDegraded = Boolean(verified && res && res.status === 'degraded');
 
-    let nodeStatus = verified ? 'healthy' : 'active';
+    let nodeStatus = verified ? 'healthy' : 'pending';
     let cardFill = c.cardBg;
     let subBg = c.cardSubBg;
     let subText = c.textSecondary;
@@ -531,7 +535,7 @@ const ArtifactRenderer = {
     let strokeW = 2.2;
     let pillBg = c.pillBrandBg;
     let pillText = c.pillBrandText;
-    let pillLabel = 'En curso';
+    let pillLabel = '○ Pendiente';
 
     if (isStale) {
       nodeStatus = 'stale';
@@ -543,6 +547,16 @@ const ArtifactRenderer = {
       pillBg = c.pillWarnBg;
       pillText = c.pillWarnText;
       pillLabel = '↻ Conflicto';
+    } else if (hasUnverifiedChanges) {
+      nodeStatus = 'unverified_changes';
+      cardFill = c.cardWarnBg;
+      subBg = c.cardSubWarnBg;
+      subText = c.pillWarnText;
+      borderColor = c.edgeWarn;
+      strokeW = 2.6;
+      pillBg = c.pillWarnBg;
+      pillText = c.pillWarnText;
+      pillLabel = '↻ Sin verif.';
     } else if (isBottleneck) {
       nodeStatus = 'bottleneck';
       cardFill = c.cardBottleneckBg;
@@ -552,7 +566,7 @@ const ArtifactRenderer = {
       strokeW = 2.9;
       pillBg = c.pillErrorBg;
       pillText = c.pillErrorText;
-      pillLabel = `✕ ${res.latencyMs} ms`;
+      pillLabel = `✓ ✕ ${res.latencyMs}ms`;
     } else if (isDegraded) {
       nodeStatus = 'degraded';
       cardFill = c.cardWarnBg;
@@ -562,7 +576,7 @@ const ArtifactRenderer = {
       strokeW = 2.6;
       pillBg = c.pillWarnBg;
       pillText = c.pillWarnText;
-      pillLabel = `▲ ${res.latencyMs} ms`;
+      pillLabel = `✓ ▲ ${res.latencyMs}ms`;
     } else if (verified) {
       nodeStatus = 'healthy';
       pillBg = c.pillHealthyBg;
@@ -571,7 +585,7 @@ const ArtifactRenderer = {
     }
 
     const paramLine = this.getNodeParamSummary(st);
-    const sig = `${AppState.theme}|active|${nodeStatus}|${pillLabel}|${paramLine}|${interactive}`;
+    const sig = `${AppState.theme}|active|${nodeStatus}|${verified}|${pillLabel}|${paramLine}|${interactive}`;
 
     const markup = `
       <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
@@ -586,12 +600,12 @@ const ArtifactRenderer = {
         </g>
       </g>
 
-      <!-- Identificador y estado -->
-      <text x="${p.x + 47}" y="${p.y + 29}" fill="${pal.badgeText}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
+      <!-- Identificador y estado de verificación -->
+      <text x="${p.x + 45}" y="${p.y + 29}" fill="${pal.badgeText}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
         ${this.escXml(`${pal.symbol} ${stageId}`)}
       </text>
-      <rect x="${p.x + nodeW - 94}" y="${p.y + 13}" width="84" height="23" rx="6" fill="${pillBg}"/>
-      <text x="${p.x + nodeW - 52}" y="${p.y + 29}" fill="${pillText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace" data-node-pill="${stageId}">
+      <rect x="${p.x + nodeW - 114}" y="${p.y + 13}" width="104" height="23" rx="6" fill="${pillBg}"/>
+      <text x="${p.x + nodeW - 62}" y="${p.y + 29}" fill="${pillText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace" data-node-pill="${stageId}">
         ${this.escXml(pillLabel)}
       </text>
 
@@ -610,7 +624,7 @@ const ArtifactRenderer = {
       </text>
     `;
 
-    return { unlocked: true, status: nodeStatus, sig, markup, accent: pal.accent };
+    return { unlocked: true, verified, status: nodeStatus, sig, markup, accent: pal.accent };
   },
 
   buildLaneInnerMarkup(laneKey, c) {
@@ -689,6 +703,7 @@ const ArtifactRenderer = {
         <g class="${cls.trim()}"
            data-artifact-node="${id}"
            data-node-status="${built.status}"
+           data-node-verified="${built.verified ? 'true' : 'false'}"
            data-x="${p.x}"
            data-y="${p.y}"
            data-state-sig="${this.escXml(built.sig)}"
@@ -777,6 +792,7 @@ const ArtifactRenderer = {
   // Actualización quirúrgica in-place del SVG montado (sin destruir el nodo <svg>)
   syncLiveSvg({
     pulseStageIds = [],
+    verifyStageId = null,
     reforgeStageId = null,
     highlightSaturation = false,
     celebrateComplete = false,
@@ -903,6 +919,7 @@ const ArtifactRenderer = {
       const built = this.buildNodeInnerMarkup(id, c, snapshot, { interactive: true });
       nodeEl.style.setProperty('--stage-accent', built.accent);
       nodeEl.dataset.nodeStatus = built.status;
+      nodeEl.dataset.nodeVerified = built.verified ? 'true' : 'false';
       nodeEl.classList.toggle('is-active', built.unlocked);
       nodeEl.classList.toggle('is-locked', !built.unlocked);
       nodeEl.classList.toggle('is-bottleneck', built.status === 'bottleneck');
@@ -914,13 +931,16 @@ const ArtifactRenderer = {
       }
     });
 
-    // 6. Pulsos finitos de atención localizada (<= 480 ms, 1 ejecución, omitidos en reduced-motion)
+    // 6. Pulsos finitos de atención localizada (<= 450 ms, 1 ejecución, omitidos en reduced-motion)
     if (!reduced) {
+      if (verifyStageId) {
+        this.applySingleShotClass(svg.querySelector(`[data-artifact-node="${verifyStageId}"]`), 'artifact-node-verify-pulse', `verify-${verifyStageId}`, 450);
+      }
       if (reforgeStageId) {
-        this.applySingleShotClass(svg.querySelector(`[data-artifact-node="${reforgeStageId}"]`), 'artifact-node-reforge-pulse', `reforge-${reforgeStageId}`, 470);
+        this.applySingleShotClass(svg.querySelector(`[data-artifact-node="${reforgeStageId}"]`), 'artifact-node-reforge-pulse', `reforge-${reforgeStageId}`, 450);
       }
       (pulseStageIds || []).forEach(id => {
-        if (!id || id === reforgeStageId) return;
+        if (!id || id === reforgeStageId || id === verifyStageId) return;
         this.applySingleShotClass(svg.querySelector(`[data-artifact-node="${id}"]`), 'artifact-node-update-pulse', `pulse-${id}`, 420);
       });
       if (celebrateComplete && snapshot.isComplete) {
@@ -1029,6 +1049,7 @@ const ArtifactRenderer = {
 
       nodeEl.style.setProperty('--stage-accent', built.accent);
       nodeEl.dataset.nodeStatus = built.status;
+      nodeEl.dataset.nodeVerified = built.verified ? 'true' : 'false';
       nodeEl.classList.add('is-active');
       nodeEl.classList.remove('is-locked');
       nodeEl.classList.toggle('is-bottleneck', built.status === 'bottleneck');
@@ -1095,6 +1116,7 @@ const ArtifactRenderer = {
 
     this.syncLiveSvg({
       pulseStageIds: pulseIds,
+      verifyStageId: options.verifyStageId || null,
       reforgeStageId: options.reforgeStageId || null,
       highlightSaturation: Boolean(options.highlightSaturation),
       celebrateComplete: Boolean(options.celebrateComplete),
@@ -1191,16 +1213,20 @@ const ArtifactRenderer = {
     let anyBottleneck = false;
     let anyDegraded = false;
     let anyStale = false;
+    let anyUnverifiedChanges = false;
 
     snapshot.unlockedIds.forEach(id => {
       const st = AppState.stages[id];
       const ev = snapshot.evals[id];
       if (st && st.staleUpstream) anyStale = true;
+      if (st && st.verified && st.unverifiedChanges) anyUnverifiedChanges = true;
       if (ev) {
         if (ev.latencyMs > maxLatency) maxLatency = ev.latencyMs;
         if (id === '03' || latestHdfsGb === 0) latestHdfsGb = ev.hdfsGbPerHour;
-        if (ev.status === 'bottleneck') anyBottleneck = true;
-        else if (ev.status === 'degraded') anyDegraded = true;
+        if (AppState.isStageVerified(id)) {
+          if (ev.status === 'bottleneck') anyBottleneck = true;
+          else if (ev.status === 'degraded') anyDegraded = true;
+        }
       }
     });
 
@@ -1208,11 +1234,13 @@ const ArtifactRenderer = {
       ? '<span class="px-2 py-0.5 rounded surface-subtle theme-text-secondary font-mono font-bold text-xs">Sin iniciar</span>'
       : (anyBottleneck
         ? '<span class="px-2 py-0.5 rounded badge-error font-mono font-bold text-xs">✕ Cuello de botella</span>'
-        : (anyStale
-          ? '<span class="px-2 py-0.5 rounded badge-warn font-mono font-bold text-xs">↻ Re-verificar</span>'
+        : ((anyStale || anyUnverifiedChanges)
+          ? '<span class="px-2 py-0.5 rounded badge-warn font-mono font-bold text-xs">↻ Cambios sin verificar</span>'
           : (anyDegraded
             ? '<span class="px-2 py-0.5 rounded badge-warn font-mono font-bold text-xs">▲ Degradado</span>'
-            : '<span class="px-2 py-0.5 rounded badge-success font-mono font-bold text-xs">✓ Saludable</span>')));
+            : (snapshot.verifiedCount === 0
+              ? '<span class="px-2 py-0.5 rounded badge-brand font-mono font-bold text-xs">○ Pendiente de verificar</span>'
+              : '<span class="px-2 py-0.5 rounded badge-success font-mono font-bold text-xs">✓ Saludable</span>'))));
 
     // Culminación al completar las 5 fases (5/5)
     if (completeBanner) {
