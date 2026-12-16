@@ -3,13 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pipeline Studio — Definición de Componentes y Prueba de Estrés ev/s</title>
+  <title>DATAFORGE — Pipeline y Lienzo Descubrir</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <div class="app-shell">
     <!-- PANEL IZQUIERDO (30% en escritorio) -->
-    <aside class="left-panel" aria-label="Control de carga, línea de pipeline y almacén de componentes">
+    <aside class="left-panel" aria-label="DATAFORGE: Control de carga, línea de pipeline y almacén de componentes">
+      <header class="brand-header">
+        <h1 class="brand-title">DATAFORGE</h1>
+      </header>
+
       <!-- Bloque 1: Control de Flujo ev/s y Prueba de Estrés -->
       <section class="panel-block load-block" aria-labelledby="load-section-title">
         <div class="block-header">
@@ -45,13 +49,13 @@
         <div id="stress-summary" class="stress-summary" role="status" aria-live="polite" hidden></div>
       </section>
 
-      <!-- Bloque 2: Línea de Pipeline (Drag & Drop) -->
+      <!-- Bloque 2: Línea de Pipeline (Drag & Drop + Selección de fase activa) -->
       <section class="panel-block pipeline-block" aria-labelledby="pipeline-section-title">
         <div class="block-header">
           <h2 id="pipeline-section-title" class="block-title">Línea de pipeline</h2>
           <span id="pipeline-count" class="count-pill">2 etapas</span>
         </div>
-        <p class="block-hint">Arrastra componentes para agregar o reordenar. Haz clic en una etapa para editarla.</p>
+        <p class="block-hint">Haz clic en una etapa para explorarla en Descubrir. Arrastra para agregar o reordenar.</p>
 
         <div id="pipeline-track" class="pipeline-track" aria-label="Secuencia lineal del pipeline">
           <div id="pipeline-flow-packet" class="pipeline-flow-packet" aria-hidden="true" hidden></div>
@@ -94,39 +98,117 @@
       </section>
     </aside>
 
-    <!-- PANEL DERECHO (70% en escritorio): Área de trabajo / Overlay de Chat -->
-    <main class="right-panel" aria-label="Chat de definición de componentes">
+    <!-- DIVISOR VERTICAL CENTRAL CON 3 BOTONES DE ICONO -->
+    <nav class="center-divider" aria-label="Navegación de vistas de fase">
+      <button
+        type="button"
+        id="nav-discover-btn"
+        class="divider-btn is-active"
+        title="Descubrir"
+        aria-label="Descubrir"
+        aria-pressed="true"
+      >
+        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.75" stroke="currentColor" stroke-width="1.8"/>
+          <polygon points="15.7,8.3 13.7,13.7 8.3,15.7 10.3,10.3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18"/>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="nav-decisions-btn"
+        class="divider-btn"
+        title="Decisiones y ajustes (próximo paso)"
+        aria-label="Decisiones y ajustes (próximo paso)"
+        disabled
+      >
+        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4.5 7.5H19.5M4.5 12H19.5M4.5 16.5H19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="9" cy="7.5" r="2.1" fill="currentColor"/>
+          <circle cx="15" cy="12" r="2.1" fill="currentColor"/>
+          <circle cx="11" cy="16.5" r="2.1" fill="currentColor"/>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="nav-code-btn"
+        class="divider-btn"
+        title="Código y terminal (próximo paso)"
+        aria-label="Código y terminal (próximo paso)"
+        disabled
+      >
+        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3.5" y="4.75" width="17" height="14.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M7.75 9.8L10.25 12L7.75 14.2M12.5 14.2H16.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </nav>
+
+    <!-- PANEL DERECHO (70%): Lienzo Descubrir + Chat de Definición accesible -->
+    <main class="right-panel" aria-label="Área de trabajo Descubrir y chat de definición">
       <header class="workspace-header">
         <div class="workspace-heading">
-          <h1 class="workspace-title">Chat de Definición de Componentes</h1>
-          <p class="workspace-subtitle">Define nombre, rol y capacidad máxima en ev/s para tu arquitectura</p>
+          <h2 id="workspace-title" class="workspace-title">Descubrir · Ingesta</h2>
+          <p id="workspace-subtitle" class="workspace-subtitle">Explora y organiza los conceptos clave de la fase seleccionada</p>
         </div>
         <div class="workspace-actions">
           <button type="button" id="define-component-btn" class="btn btn-primary">
             + Definir componente
           </button>
-          <button type="button" id="toggle-chat-btn" class="btn btn-secondary" aria-expanded="true" aria-controls="chat-overlay">
-            Ocultar chat
+          <button type="button" id="toggle-chat-btn" class="btn btn-secondary" aria-expanded="false" aria-controls="chat-overlay">
+            Chat de definición
           </button>
         </div>
       </header>
 
       <div class="workspace-body">
-        <!-- Estado minimizado del overlay (oculto inicialmente porque el chat arranca abierto) -->
-        <div id="workspace-minimized" class="workspace-minimized" hidden>
-          <div class="minimized-card">
-            <h2 class="minimized-title">Chat de definición minimizado</h2>
-            <p class="minimized-copy">
-              Haz clic en <strong>+ Definir componente</strong> o selecciona cualquier componente del panel izquierdo para abrir el chat y ajustar su configuración.
-            </p>
-            <button type="button" id="reopen-chat-btn" class="btn btn-primary">
-              Abrir chat de definición
-            </button>
+        <!-- VISTA 1: DESCUBRIR (Lienzo Point & Drag + Palabras Clave + Zona de Almacenaje) -->
+        <section id="discover-view" class="discover-view" aria-label="Vista Descubrir">
+          <div class="discover-intro-card">
+            <div class="discover-intro-top">
+              <div class="discover-phase-heading">
+                <span id="discover-phase-badge" class="phase-type-badge phase-ingesta">Ingesta</span>
+                <span id="discover-shared-note" class="discover-shared-note">Estado compartido para todas las etapas de Ingesta</span>
+              </div>
+              <span id="discover-stats" class="discover-stats">2 tarjetas en lienzo · 0 guardadas</span>
+            </div>
+            <p id="discover-intro-text" class="discover-intro-text"></p>
           </div>
-        </div>
 
-        <!-- Overlay / Panel de Chat (abierto e iniciado automáticamente al cargar) -->
-        <section id="chat-overlay" class="chat-overlay" aria-label="Conversación de definición de componentes">
+          <div id="discover-empty-state" class="discover-empty-state" hidden>
+            <p class="discover-empty-copy">
+              No hay ninguna etapa seleccionada en la línea de pipeline. Arrastra un componente desde el almacén para explorar su fase en <strong>Descubrir</strong>.
+            </p>
+          </div>
+
+          <div id="discover-workspace" class="discover-workspace">
+            <!-- Lienzo amplio de movimiento libre Point & Drag -->
+            <div class="discover-canvas-panel">
+              <div class="discover-canvas-toolbar">
+                <span class="toolbar-label">Lienzo conceptual libre</span>
+                <span class="toolbar-hint">Arrastra tarjetas a cualquier posición (x, y) o haz clic en palabras clave resaltadas</span>
+              </div>
+              <div id="discover-canvas" class="discover-canvas" aria-label="Lienzo libre para organizar tarjetas conceptuales"></div>
+            </div>
+
+            <!-- Zona dedicada de Almacenaje con compresión automática a solo título -->
+            <aside id="discover-storage-zone" class="discover-storage-zone" aria-label="Zona de almacenaje de tarjetas">
+              <div class="storage-header">
+                <h3 class="storage-title">Zona de almacenaje</h3>
+                <span id="storage-count" class="count-pill">0</span>
+              </div>
+              <p class="storage-hint">Acerca o suelta tarjetas aquí para comprimirlas a solo título. Haz clic o arrastra al lienzo para expandir.</p>
+              <div id="discover-storage-list" class="discover-storage-list"></div>
+              <div id="storage-empty-hint" class="storage-empty-hint">
+                Suelta aquí tarjetas para guardarlas de forma compacta
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- CHAT DE DEFINICIÓN DE COMPONENTES (conservado y accesible bajo demanda) -->
+        <section id="chat-overlay" class="chat-overlay" aria-label="Conversación de definición de componentes" hidden>
           <div id="chat-messages" class="chat-messages" role="log" aria-live="polite"></div>
 
           <!-- Formulario de Definición / Configuración bajo demanda dentro del chat -->
@@ -154,24 +236,13 @@
                 </div>
 
                 <div class="form-field">
-                  <label for="comp-role" class="form-label">Rol</label>
-                  <input
-                    type="text"
-                    id="comp-role"
-                    name="role"
-                    class="form-input"
-                    list="role-suggestions"
-                    placeholder="Ej. Ingesta"
-                    maxlength="36"
-                    required
-                  >
-                  <datalist id="role-suggestions">
-                    <option value="Ingesta"></option>
-                    <option value="Buffer / Cola"></option>
-                    <option value="Procesamiento"></option>
-                    <option value="Transformación"></option>
-                    <option value="Almacenamiento"></option>
-                  </datalist>
+                  <label for="comp-role" class="form-label">Tipo de fase</label>
+                  <select id="comp-role" name="role" class="form-input" required>
+                    <option value="Ingesta">Ingesta</option>
+                    <option value="Streaming">Streaming</option>
+                    <option value="Procesamiento">Procesamiento</option>
+                    <option value="Almacenamiento">Almacenamiento</option>
+                  </select>
                 </div>
 
                 <div class="form-field">
@@ -215,6 +286,7 @@
     </main>
   </div>
 
+  <script src="js/vendor/interact.min.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

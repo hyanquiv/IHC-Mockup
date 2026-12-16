@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Pipeline Studio — Base Limpia
-   Layout 30% Panel Izquierdo / 70% Área de Chat de Definición
+   DATAFORGE — Base Limpia + Divisor Central + Lienzo Interactivo Descubrir
+   Layout 30% Panel Izquierdo | Divisor 3 Iconos | Área Derecha (70%)
    ========================================================================== */
 
 :root {
@@ -29,12 +29,17 @@
   --fail-bg: #fef2f2;
   --fail-badge: #b91c1c;
 
+  --keyword-bg: #eff6ff;
+  --keyword-border: #93c5fd;
+  --keyword-text: #1d4ed8;
+
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 14px;
 
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 26px rgba(15, 23, 42, 0.14);
 }
 
 *,
@@ -72,7 +77,7 @@ body {
 }
 
 /* ==========================================================================
-   App Split Layout (Exact 30% Left / 70% Right on Desktop)
+   App Split Layout (Exact 30% Left | Vertical Divider | Right Area)
    ========================================================================== */
 
 .app-shell {
@@ -89,15 +94,102 @@ body {
   overflow-y: auto;
   background: var(--bg-panel);
   border-right: 1px solid var(--border-strong);
-  padding: 16px;
+  padding: 14px 16px 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
+.brand-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+}
+
+/* Central Vertical Divider with 3 Icon Buttons */
+
+.center-divider {
+  width: 54px;
+  flex: 0 0 54px;
+  height: 100vh;
+  background: #f8fafc;
+  border-right: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 72px;
+  gap: 12px;
+  z-index: 5;
+}
+
+.divider-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.divider-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #eff6ff;
+}
+
+.divider-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+}
+
+.divider-btn.is-active::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+.divider-btn:disabled {
+  opacity: 0.42;
+  background: #f1f5f9;
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.divider-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Right Panel */
+
 .right-panel {
-  width: 70%;
-  flex: 0 0 70%;
+  flex: 1;
+  min-width: 0;
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -128,6 +220,10 @@ body {
 .btn:focus-visible,
 .btn-link:focus-visible,
 .btn-icon-only:focus-visible,
+.divider-btn:focus-visible,
+.node-edit-btn:focus-visible,
+.keyword-chip:focus-visible,
+.stored-card:focus-visible,
 .form-input:focus-visible,
 .chat-input:focus-visible,
 .load-slider:focus-visible {
@@ -216,14 +312,54 @@ body {
 }
 
 /* ==========================================================================
-   Left Panel Blocks (Common Region & Proximity)
+   Phase Type Badges (Consistent Similarity Encoding)
+   ========================================================================== */
+
+.phase-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.phase-ingesta {
+  background: #dbeafe;
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.phase-streaming {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border-color: #d8b4fe;
+}
+
+.phase-procesamiento {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.phase-almacenamiento {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+/* ==========================================================================
+   Left Panel Blocks
    ========================================================================== */
 
 .panel-block {
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 14px;
+  padding: 13px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -318,7 +454,7 @@ body {
   color: #1e3a8a;
 }
 
-/* Block 2: Pipeline Line (Drag & Drop) */
+/* Block 2: Pipeline Line */
 
 .pipeline-track {
   position: relative;
@@ -352,11 +488,9 @@ body {
   color: var(--text-secondary);
 }
 
-/* Connector Line between sequential pipeline stages */
-
 .pipeline-connector {
   position: relative;
-  height: 24px;
+  height: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -412,8 +546,6 @@ body {
   color: var(--fail-badge);
 }
 
-/* Traveling flow packet dot */
-
 .pipeline-flow-packet {
   position: absolute;
   left: 50%;
@@ -429,19 +561,17 @@ body {
   transition: top 260ms ease-out;
 }
 
-/* Pipeline Node Card */
-
 .pipeline-node {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border-radius: var(--radius-sm);
   border: 1.5px solid var(--border-strong);
   background: #ffffff;
   box-shadow: var(--shadow-sm);
-  cursor: grab;
+  cursor: pointer;
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, opacity 140ms ease;
 }
 
@@ -450,17 +580,14 @@ body {
   box-shadow: var(--shadow-md);
 }
 
-.pipeline-node:active {
+.pipeline-node.is-dragging {
+  opacity: 0.45;
   cursor: grabbing;
 }
 
-.pipeline-node.is-dragging {
-  opacity: 0.45;
-}
-
-.pipeline-node.is-selected {
+.pipeline-node.is-active-phase {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+  box-shadow: inset 3.5px 0 0 var(--accent), 0 0 0 2.5px rgba(37, 99, 235, 0.2);
 }
 
 .pipeline-node.is-pending-delete {
@@ -488,13 +615,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .node-identity {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -502,6 +629,7 @@ body {
   font-size: 13px;
   color: var(--text-muted);
   user-select: none;
+  cursor: grab;
   flex-shrink: 0;
 }
 
@@ -517,6 +645,11 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.pipeline-node.is-active-phase .stage-index {
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .pipeline-node.status-pass .stage-index {
@@ -538,29 +671,66 @@ body {
   text-overflow: ellipsis;
 }
 
+.node-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
 .node-capacity {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
   background: #f1f5f9;
-  padding: 2px 7px;
+  padding: 2px 6px;
   border-radius: 6px;
   white-space: nowrap;
-  flex-shrink: 0;
+}
+
+.node-edit-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.node-edit-btn:hover {
+  background: #e2e8f0;
+  color: var(--text-primary);
+}
+
+.node-edit-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .node-bottom-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding-left: 42px;
+  gap: 6px;
+  padding-left: 40px;
+  flex-wrap: wrap;
 }
 
-.node-role {
+.node-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.active-pill {
   font-size: 12px;
-  color: var(--text-secondary);
+  font-weight: 700;
+  color: #1e40af;
 }
 
 .status-badge {
@@ -604,7 +774,7 @@ body {
   border: 1.5px dashed #fca5a5;
   background: #fff5f5;
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  padding: 11px 13px;
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -668,7 +838,7 @@ body {
   gap: 8px;
 }
 
-/* Block 4: Warehouse of Example & Chat Components */
+/* Block 4: Warehouse */
 
 .warehouse-list {
   display: flex;
@@ -681,13 +851,13 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   box-shadow: var(--shadow-sm);
   cursor: grab;
-  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .warehouse-item:hover {
@@ -718,6 +888,7 @@ body {
 .warehouse-text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -764,12 +935,12 @@ body {
 }
 
 /* ==========================================================================
-   Right Panel (70%): Workspace Header & Chat Overlay
+   Right Panel Header & Body
    ========================================================================== */
 
 .workspace-header {
   min-height: 56px;
-  padding: 10px 24px;
+  padding: 10px 22px;
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
@@ -812,44 +983,390 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 16px 24px;
+  padding: 16px 22px;
+  overflow: hidden;
 }
 
-.workspace-minimized {
+/* ==========================================================================
+   DESCUBRIR View: Intro + Free Point & Drag Canvas + Storage Zone
+   ========================================================================== */
+
+.discover-view {
   flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.discover-intro-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.discover-intro-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.discover-phase-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.discover-shared-note {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.discover-stats {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-app);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.discover-intro-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  max-width: 78ch;
+}
+
+.discover-empty-state {
+  flex: 1;
+  background: var(--bg-panel);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 28px;
+  text-align: center;
 }
 
-.minimized-card {
+.discover-empty-copy {
+  margin: 0;
   max-width: 460px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.discover-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+  position: relative;
+}
+
+/* Free Canvas Area */
+
+.discover-canvas-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   background: var(--bg-panel);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  padding: 28px;
-  text-align: center;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  position: relative;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.minimized-title {
-  margin: 0;
-  font-size: 16px;
+.discover-canvas-panel.is-restore-target {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.discover-canvas-toolbar {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.toolbar-label {
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--text-primary);
 }
 
-.minimized-copy {
-  margin: 0;
-  font-size: 13.5px;
+.toolbar-hint {
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
-/* Chat Overlay Container */
+.discover-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 360px;
+  background-color: #fbfdff;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 22px 22px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  overflow: visible;
+}
+
+/* Free-Moving Concept Card on Canvas */
+
+.discover-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 258px;
+  background: #ffffff;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  z-index: 2;
+  transition: box-shadow 140ms ease, border-color 140ms ease, width 150ms ease, padding 150ms ease;
+}
+
+.discover-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.11);
+}
+
+.discover-card.is-dragging-card {
+  cursor: grabbing;
+  z-index: 40;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lg);
+}
+
+.discover-card.is-new-card {
+  animation: card-pop-in 260ms ease-out;
+}
+
+.discover-card.is-focused-pulse {
+  animation: card-focus-pulse 420ms ease-out;
+}
+
+/* Live proximity compression preview when approaching Storage Zone */
+
+.discover-card.is-compressing-preview {
+  width: 214px;
+  padding: 9px 12px;
+  border-color: var(--accent);
+  background: #eff6ff;
+}
+
+.discover-card.is-compressing-preview .discover-card-body {
+  display: none;
+}
+
+.discover-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.discover-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.discover-card-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.card-origin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.discover-card-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+/* Highlighted Clickable Keywords inside Concept Cards */
+
+.keyword-chip {
+  display: inline;
+  padding: 1px 6px;
+  margin: 0 1px;
+  border-radius: 6px;
+  border: 1px solid var(--keyword-border);
+  background: var(--keyword-bg);
+  color: var(--keyword-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.keyword-chip:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.keyword-chip.is-explored {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.keyword-chip.is-explored:hover {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+/* Dedicated Card Storage Zone (Auto-Compression to Title-Only) */
+
+.discover-storage-zone {
+  width: 224px;
+  flex: 0 0 224px;
+  background: #f8fafc;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  z-index: 3;
+}
+
+.discover-storage-zone.is-drop-active {
+  border-style: solid;
+  border-color: var(--accent);
+  background: #eff6ff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.storage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.storage-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.storage-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.discover-storage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.discover-storage-list:empty {
+  display: none;
+}
+
+.storage-empty-hint {
+  padding: 20px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: #ffffff;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Compressed Title-Only Card inside Storage Zone */
+
+.stored-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  background: #ffffff;
+  border: 1.5px solid var(--border-strong);
+  border-left: 3.5px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.stored-card:hover {
+  border-color: var(--accent);
+  background: #eff6ff;
+}
+
+.stored-card.is-dragging-stored {
+  position: relative;
+  z-index: 45;
+  cursor: grabbing;
+  box-shadow: var(--shadow-lg);
+  border-color: var(--accent);
+  background: #ffffff;
+}
+
+.stored-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   Chat Overlay (Preserved & Accessible via + Definir componente / Toggle)
+   ========================================================================== */
 
 .chat-overlay {
   flex: 1;
@@ -927,8 +1444,6 @@ body {
   margin: 0;
 }
 
-/* Embedded Requirements SVG Card */
-
 .req-diagram-card {
   margin: 0;
   background: #ffffff;
@@ -950,8 +1465,6 @@ body {
   font-size: 12px;
   color: var(--text-secondary);
 }
-
-/* Draggable Component Card inside Chat Responses */
 
 .chat-component-card {
   display: flex;
@@ -994,8 +1507,6 @@ body {
   gap: 8px;
   flex-shrink: 0;
 }
-
-/* On-Demand Component Definition Form Panel inside Chat */
 
 .component-form-panel {
   border-top: 1px solid var(--border-strong);
@@ -1079,8 +1590,6 @@ body {
   gap: 8px;
 }
 
-/* Chat Composer */
-
 .chat-composer {
   border-top: 1px solid var(--border-subtle);
   background: #ffffff;
@@ -1128,6 +1637,27 @@ body {
   }
 }
 
+@keyframes card-pop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes card-focus-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.22);
+  }
+  100% {
+    box-shadow: var(--shadow-md);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1140,6 +1670,17 @@ body {
 /* ==========================================================================
    Responsive Layout for Small Screens
    ========================================================================== */
+
+@media (max-width: 960px) {
+  .discover-workspace {
+    flex-direction: column;
+  }
+
+  .discover-storage-zone {
+    width: 100%;
+    flex: none;
+  }
+}
 
 @media (max-width: 820px) {
   .app-shell {
@@ -1162,8 +1703,34 @@ body {
     border-bottom: 1px solid var(--border-strong);
   }
 
+  .center-divider {
+    width: 100%;
+    height: 56px;
+    flex: none;
+    flex-direction: row;
+    justify-content: center;
+    padding: 0 16px;
+    border-right: none;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .divider-btn.is-active::before {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: -7px;
+    width: auto;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+  }
+
   .workspace-body {
     padding: 14px;
+    overflow: visible;
+  }
+
+  .discover-canvas {
+    min-height: 400px;
   }
 
   .chat-overlay {

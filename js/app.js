@@ -1,22 +1,349 @@
 /* ==========================================================================
-   Pipeline Studio — Lógica Principal (Base Limpia)
-   - Chat conversacional con requerimientos iniciales + diagrama SVG local
-   - Definición y edición de componentes (nombre, rol, capacidad ev/s)
-   - Drag & Drop hacia la línea de pipeline, reordenamiento y zona de eliminación
-   - Prueba de estrés ev/s con animación de flujo y evaluación verde/rojo
+   DATAFORGE — Lógica Principal
+   - Panel izquierdo (30%): control ev/s, prueba de estrés, pipeline drag & drop,
+     selección de fase activa, zona de eliminación con confirmación y almacén
+   - Divisor vertical central: 3 botones de icono (Descubrir activo, 2 inactivos)
+   - Área derecha (70%): Vista Descubrir con estado compartido por tipo de fase,
+     interact.js Point & Drag libre, palabras clave clicables y zona de almacenaje
+     con compresión automática a solo título; Chat de definición accesible
    ========================================================================== */
 
 (function () {
   "use strict";
 
+  const PHASE_TYPES = ["Ingesta", "Streaming", "Procesamiento", "Almacenamiento"];
+
+  const PHASE_CLASS_MAP = {
+    Ingesta: "phase-ingesta",
+    Streaming: "phase-streaming",
+    Procesamiento: "phase-procesamiento",
+    Almacenamiento: "phase-almacenamiento"
+  };
+
   const EXAMPLE_COMPONENTS = [
-    { id: "tpl-ingesta", name: "Ingesta Básica", role: "Ingesta", capacity: 5000, origin: "example" },
-    { id: "tpl-kafka", name: "Cola Kafka", role: "Buffer / Cola", capacity: 15000, origin: "example" },
-    { id: "tpl-stream", name: "Procesador Stream", role: "Procesamiento", capacity: 10000, origin: "example" },
-    { id: "tpl-batch", name: "Almacenamiento Batch", role: "Almacenamiento", capacity: 8000, origin: "example" }
+    { id: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, origin: "example" },
+    { id: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, origin: "example" },
+    { id: "tpl-stream", name: "Procesador Stream", phaseType: "Procesamiento", capacity: 10000, origin: "example" },
+    { id: "tpl-batch", name: "Almacenamiento Batch", phaseType: "Almacenamiento", capacity: 8000, origin: "example" }
   ];
 
-  let nextUid = 1;
+  /* ------------------------------------------------------------------------
+     Catálogo conceptual por Tipo de Fase para la vista Descubrir
+     ------------------------------------------------------------------------ */
+
+  const DISCOVER_CATALOG = {
+    Ingesta: {
+      intro:
+        "La fase de ingesta captura eventos desde fuentes externas como sensores IoT, APIs y registros de aplicaciones hacia el pipeline. Su objetivo es recibir tráfico continuo de forma confiable, validar contratos y evitar pérdidas ante picos de ev/s.",
+      starterIds: ["ing-captura", "ing-serializacion"],
+      cards: {
+        "ing-captura": {
+          id: "ing-captura",
+          title: "Captura de fuentes",
+          defaultPos: { x: 20, y: 20 },
+          segments: [
+            "Recibe flujos continuos desde dispositivos, APIs y bases origen mediante ",
+            { label: "conectores de entrada", target: "ing-conectores" },
+            " y aplica control de ",
+            { label: "contrapresión", target: "ing-contrapresion" },
+            " para proteger la puerta de entrada ante picos súbitos."
+          ]
+        },
+        "ing-serializacion": {
+          id: "ing-serializacion",
+          title: "Serialización y esquemas",
+          defaultPos: { x: 296, y: 20 },
+          segments: [
+            "Transforma los mensajes entrantes en formatos compactos (JSON, Avro o Protobuf) aplicando ",
+            { label: "validación de esquema", target: "ing-esquemas" },
+            " y ",
+            { label: "compresión por lotes", target: "ing-lotes" },
+            " antes de pasar a la siguiente etapa."
+          ]
+        },
+        "ing-conectores": {
+          id: "ing-conectores",
+          title: "Conectores de entrada",
+          segments: [
+            "Adaptadores pull y push (HTTP, MQTT, CDC) que desacoplan las fuentes productoras y gestionan ",
+            { label: "políticas de reintento", target: "ing-reintentos" },
+            " automáticas frente a microcortes de red."
+          ]
+        },
+        "ing-contrapresion": {
+          id: "ing-contrapresion",
+          title: "Control de contrapresión",
+          segments: [
+            "Regula la tasa de admisión cuando etapas posteriores se acercan a su límite en ev/s, apoyándose en un ",
+            { label: "buffer de entrada", target: "ing-buffer" },
+            " acotado para evitar saturar la memoria."
+          ]
+        },
+        "ing-esquemas": {
+          id: "ing-esquemas",
+          title: "Validación de esquema",
+          segments: [
+            "Verifica tipos, campos obligatorios y versiones mediante un registro de esquemas, desviando registros corruptos hacia una ",
+            { label: "cola de errores (DLQ)", target: "ing-dlq" },
+            "."
+          ]
+        },
+        "ing-lotes": {
+          id: "ing-lotes",
+          title: "Compresión por lotes",
+          segments: [
+            "Agrupa múltiples eventos pequeños en bloques comprimidos (LZ4 o Snappy) para multiplicar el rendimiento en red a cambio de unos milisegundos de latencia."
+          ]
+        },
+        "ing-reintentos": {
+          id: "ing-reintentos",
+          title: "Políticas de reintento",
+          segments: [
+            "Combina espera exponencial (exponential backoff) con claves de idempotencia para recuperar entregas fallidas sin duplicar eventos."
+          ]
+        },
+        "ing-buffer": {
+          id: "ing-buffer",
+          title: "Buffer de entrada",
+          segments: [
+            "Cola temporal en memoria o disco rápido que absorbe micro-ráfagas de tráfico antes de emitir lotes estables hacia el bus de streaming."
+          ]
+        },
+        "ing-dlq": {
+          id: "ing-dlq",
+          title: "Cola de errores (DLQ)",
+          segments: [
+            "Canal aislado donde se almacenan eventos malformados para auditoría y reprocesamiento posterior sin interrumpir el flujo principal."
+          ]
+        }
+      }
+    },
+
+    Streaming: {
+      intro:
+        "La fase de streaming actúa como bus distribuido de mensajería que desacopla productores y consumidores en tiempo real. Absorbe picos elevados de ev/s, conserva el orden de eventos y permite escalar lecturas en paralelo.",
+      starterIds: ["str-particiones", "str-durabilidad"],
+      cards: {
+        "str-particiones": {
+          id: "str-particiones",
+          title: "Tópicos y particiones",
+          defaultPos: { x: 20, y: 20 },
+          segments: [
+            "Divide el flujo en múltiples carriles mediante ",
+            { label: "particionado por clave", target: "str-clave" },
+            " para escalar horizontalmente y repartir lectura entre ",
+            { label: "grupos de consumidores", target: "str-grupos" },
+            "."
+          ]
+        },
+        "str-durabilidad": {
+          id: "str-durabilidad",
+          title: "Retención y replicación",
+          defaultPos: { x: 296, y: 20 },
+          segments: [
+            "Asegura persistencia ante caídas de nodos combinando ",
+            { label: "replicación entre brokers", target: "str-replicacion" },
+            " con el registro exacto de ",
+            { label: "offsets de lectura", target: "str-offsets" },
+            "."
+          ]
+        },
+        "str-clave": {
+          id: "str-clave",
+          title: "Particionado por clave",
+          segments: [
+            "Envía eventos con la misma entidad a la misma partición para garantizar orden estricto, vigilando posibles ",
+            { label: "particiones calientes", target: "str-hot" },
+            "."
+          ]
+        },
+        "str-grupos": {
+          id: "str-grupos",
+          title: "Grupos de consumidores",
+          segments: [
+            "Instancias coordinadas que se reparten automáticamente las particiones disponibles para multiplicar la capacidad efectiva en ev/s."
+          ]
+        },
+        "str-replicacion": {
+          id: "str-replicacion",
+          title: "Replicación entre brokers",
+          segments: [
+            "Mantiene réplicas sincronizadas (ISR) de cada partición en servidores distintos para tolerar fallos sin pérdida de eventos confirmados."
+          ]
+        },
+        "str-offsets": {
+          id: "str-offsets",
+          title: "Offsets de lectura",
+          segments: [
+            "Marcadores secuenciales por partición que permiten reanudar la lectura tras un reinicio o reproducir eventos históricos."
+          ]
+        },
+        "str-hot": {
+          id: "str-hot",
+          title: "Particiones calientes",
+          segments: [
+            "Desequilibrio provocado cuando una clave concentra demasiado tráfico; se mitiga con salting de claves o particionado compuesto."
+          ]
+        }
+      }
+    },
+
+    Procesamiento: {
+      intro:
+        "La fase de procesamiento filtra, enriquece, agrupa y transforma los eventos en vuelo aplicando las reglas de negocio. Equilibra baja latencia, manejo de estado distribuido y exactitud frente a eventos desordenados.",
+      starterIds: ["prc-ventanas", "prc-estado"],
+      cards: {
+        "prc-ventanas": {
+          id: "prc-ventanas",
+          title: "Ventanas temporales",
+          defaultPos: { x: 20, y: 20 },
+          segments: [
+            "Segmenta flujos infinitos usando ",
+            { label: "ventanas fijas y deslizantes", target: "prc-sliding" },
+            " y controla retrasos de llegada mediante ",
+            { label: "watermarks", target: "prc-watermarks" },
+            "."
+          ]
+        },
+        "prc-estado": {
+          id: "prc-estado",
+          title: "Procesamiento con estado",
+          defaultPos: { x: 296, y: 20 },
+          segments: [
+            "Conserva agregaciones y cruces en memoria respaldados por ",
+            { label: "checkpoints distribuidos", target: "prc-checkpoints" },
+            " para sostener garantías de ",
+            { label: "entrega exacta", target: "prc-exact" },
+            "."
+          ]
+        },
+        "prc-sliding": {
+          id: "prc-sliding",
+          title: "Ventanas fijas y deslizantes",
+          segments: [
+            "Agrupa eventos por intervalos discretos (tumbling) o solapados (sliding) para calcular promedios móviles, tasas y alertas."
+          ]
+        },
+        "prc-watermarks": {
+          id: "prc-watermarks",
+          title: "Marcas de agua (Watermarks)",
+          segments: [
+            "Indican hasta qué marca de tiempo se asume que llegaron los eventos, equilibrando latencia de emisión y tolerancia a datos tardíos."
+          ]
+        },
+        "prc-checkpoints": {
+          id: "prc-checkpoints",
+          title: "Checkpoints distribuidos",
+          segments: [
+            "Instantáneas consistentes del estado interno almacenadas de forma periódica para recuperar cálculos sin empezar desde cero."
+          ]
+        },
+        "prc-exact": {
+          id: "prc-exact",
+          title: "Entrega exacta (Exactly-Once)",
+          segments: [
+            "Coordina checkpoints con escrituras transaccionales o idempotentes para que cada evento afecte el resultado exactamente una vez."
+          ]
+        }
+      }
+    },
+
+    Almacenamiento: {
+      intro:
+        "La fase de almacenamiento persiste los resultados procesados para análisis histórico, tableros y consultas de negocio. Define formatos físicos, organización en disco y políticas de escritura acordes al volumen en ev/s.",
+      starterIds: ["alm-formatos", "alm-escritura"],
+      cards: {
+        "alm-formatos": {
+          id: "alm-formatos",
+          title: "Formatos columnares",
+          defaultPos: { x: 20, y: 20 },
+          segments: [
+            "Persiste grandes volúmenes en archivos optimizados (Parquet u ORC) apoyándose en ",
+            { label: "particionado físico", target: "alm-particionado" },
+            " y ",
+            { label: "compactación de archivos", target: "alm-compactacion" },
+            "."
+          ]
+        },
+        "alm-escritura": {
+          id: "alm-escritura",
+          title: "Estrategias de escritura",
+          defaultPos: { x: 296, y: 20 },
+          segments: [
+            "Combina velocidad sostenida y frescura de datos mediante ",
+            { label: "escritura en micro-lotes", target: "alm-microlotes" },
+            " y políticas de ",
+            { label: "retención y ciclo de vida", target: "alm-retencion" },
+            "."
+          ]
+        },
+        "alm-particionado": {
+          id: "alm-particionado",
+          title: "Particionado físico",
+          segments: [
+            "Organiza directorios por fecha o categoría (partition pruning) para que las consultas analíticas lean solo la fracción necesaria."
+          ]
+        },
+        "alm-compactacion": {
+          id: "alm-compactacion",
+          title: "Compactación de archivos",
+          segments: [
+            "Fusiona miles de ficheros pequeños generados en streaming en bloques óptimos de 128–256 MB para acelerar escaneos."
+          ]
+        },
+        "alm-microlotes": {
+          id: "alm-microlotes",
+          title: "Escritura en micro-lotes",
+          segments: [
+            "Agrupa registros durante intervalos breves antes de confirmar en disco, multiplicando la capacidad de escritura en ev/s."
+          ]
+        },
+        "alm-retencion": {
+          id: "alm-retencion",
+          title: "Retención y ciclo de vida",
+          segments: [
+            "Traslada automáticamente particiones antiguas a capas frías de menor costo o las purga según reglas de cumplimiento."
+          ]
+        }
+      }
+    }
+  };
+
+  function createInitialPhaseState(phaseType) {
+    const catalog = DISCOVER_CATALOG[phaseType];
+    const canvasCards = catalog.starterIds.map((cardId, idx) => {
+      const def = catalog.cards[cardId];
+      return {
+        id: cardId,
+        x: def.defaultPos.x,
+        y: def.defaultPos.y,
+        zIndex: idx + 2
+      };
+    });
+
+    const lastPositions = {};
+    canvasCards.forEach((c) => {
+      lastPositions[c.id] = { x: c.x, y: c.y };
+    });
+
+    return {
+      canvasCards,
+      storedCardIds: [],
+      lastPositions,
+      exploredKeywords: [],
+      zCounter: canvasCards.length + 2
+    };
+  }
+
+  function createAllPhaseStates() {
+    const map = {};
+    PHASE_TYPES.forEach((phaseType) => {
+      map[phaseType] = createInitialPhaseState(phaseType);
+    });
+    return map;
+  }
+
+  let nextUid = 3;
   let dropIndicatorEl = null;
 
   const state = {
@@ -24,20 +351,21 @@
     lastTestedLoad: null,
     warehouse: EXAMPLE_COMPONENTS.map((item) => ({ ...item })),
     pipeline: [
-      { uid: "node-1", templateId: "tpl-ingesta", name: "Ingesta Básica", role: "Ingesta", capacity: 5000, status: null },
-      { uid: "node-2", templateId: "tpl-kafka", name: "Cola Kafka", role: "Buffer / Cola", capacity: 15000, status: null }
+      { uid: "node-1", templateId: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, status: null },
+      { uid: "node-2", templateId: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, status: null }
     ],
-    chatOpen: true,
+    activeNodeUid: "node-1",
+    rightView: "discover", // "discover" | "chat"
     formOpen: false,
     editTarget: null, // null (create) | { type: "pipeline" | "warehouse", id: string }
     pendingDeleteUid: null,
     dragState: null, // { source: "warehouse" | "pipeline", id: string }
     dropIndex: null,
     stressTimers: [],
-    stressRunning: false
+    stressRunning: false,
+    discoverByPhase: createAllPhaseStates(),
+    activeCanvasDragDropHit: false
   };
-
-  nextUid = 3;
 
   // Referencias DOM
   const els = {
@@ -62,10 +390,27 @@
     warehouseList: document.getElementById("warehouse-list"),
     warehouseDefineBtn: document.getElementById("warehouse-define-btn"),
 
+    navDiscoverBtn: document.getElementById("nav-discover-btn"),
+
+    workspaceTitle: document.getElementById("workspace-title"),
+    workspaceSubtitle: document.getElementById("workspace-subtitle"),
     defineComponentBtn: document.getElementById("define-component-btn"),
     toggleChatBtn: document.getElementById("toggle-chat-btn"),
-    reopenChatBtn: document.getElementById("reopen-chat-btn"),
-    workspaceMinimized: document.getElementById("workspace-minimized"),
+
+    discoverView: document.getElementById("discover-view"),
+    discoverPhaseBadge: document.getElementById("discover-phase-badge"),
+    discoverSharedNote: document.getElementById("discover-shared-note"),
+    discoverStats: document.getElementById("discover-stats"),
+    discoverIntroText: document.getElementById("discover-intro-text"),
+    discoverEmptyState: document.getElementById("discover-empty-state"),
+    discoverWorkspace: document.getElementById("discover-workspace"),
+    discoverCanvasPanel: document.querySelector(".discover-canvas-panel"),
+    discoverCanvas: document.getElementById("discover-canvas"),
+    discoverStorageZone: document.getElementById("discover-storage-zone"),
+    discoverStorageList: document.getElementById("discover-storage-list"),
+    storageCount: document.getElementById("storage-count"),
+    storageEmptyHint: document.getElementById("storage-empty-hint"),
+
     chatOverlay: document.getElementById("chat-overlay"),
     chatMessages: document.getElementById("chat-messages"),
 
@@ -98,6 +443,36 @@
     return div.innerHTML;
   }
 
+  function normalizePhaseType(rawValue) {
+    const text = String(rawValue || "").trim();
+    if (/ingesta|gateway|collector|captura/i.test(text)) return "Ingesta";
+    if (/stream|kafka|cola|buffer|broker|queue|mensaj/i.test(text)) return "Streaming";
+    if (/procesa|flink|spark|filtro|motor|transform/i.test(text)) return "Procesamiento";
+    if (/almac|storage|base|db|lake|warehouse|batch|persist/i.test(text)) return "Almacenamiento";
+    return PHASE_TYPES.includes(text) ? text : "Procesamiento";
+  }
+
+  function getActiveNode() {
+    if (!state.activeNodeUid) return null;
+    return state.pipeline.find((n) => n.uid === state.activeNodeUid) || null;
+  }
+
+  function getActivePhaseType() {
+    const activeNode = getActiveNode();
+    return activeNode ? activeNode.phaseType : null;
+  }
+
+  function ensureActiveNodeValid() {
+    if (state.pipeline.length === 0) {
+      state.activeNodeUid = null;
+      return;
+    }
+    const exists = state.pipeline.some((n) => n.uid === state.activeNodeUid);
+    if (!exists) {
+      state.activeNodeUid = state.pipeline[0].uid;
+    }
+  }
+
   function prefersReducedMotion() {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -122,7 +497,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Diagrama SVG embebido de requerimientos iniciales
+     Diagrama SVG embebido de requerimientos iniciales (Chat)
      ------------------------------------------------------------------------ */
 
   function buildRequirementsSvg() {
@@ -145,23 +520,20 @@
             Objetivo: 10,000 – 15,000 ev/s
           </text>
 
-          <!-- Etapa 1 -->
           <rect x="20" y="54" width="136" height="76" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
-          <text x="88" y="79" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">1. Fuentes IoT</text>
+          <text x="88" y="79" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">1. Ingesta</text>
           <text x="88" y="99" text-anchor="middle" fill="#475569" font-size="12" font-family="Segoe UI, Arial, sans-serif">Sensores y APIs</text>
           <text x="88" y="117" text-anchor="middle" fill="#1d4ed8" font-size="12" font-weight="600" font-family="Consolas, monospace">Pico 15k ev/s</text>
 
           <line x1="156" y1="92" x2="184" y2="92" stroke="#2563eb" stroke-width="2" marker-end="url(#req-arrow)"/>
 
-          <!-- Etapa 2 -->
           <rect x="188" y="54" width="136" height="76" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
-          <text x="256" y="79" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">2. Ingesta / Cola</text>
+          <text x="256" y="79" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">2. Streaming</text>
           <text x="256" y="99" text-anchor="middle" fill="#475569" font-size="12" font-family="Segoe UI, Arial, sans-serif">Buffer sin pérdida</text>
           <text x="256" y="117" text-anchor="middle" fill="#15803d" font-size="12" font-weight="600" font-family="Consolas, monospace">Alta tolerancia</text>
 
           <line x1="324" y1="92" x2="352" y2="92" stroke="#2563eb" stroke-width="2" marker-end="url(#req-arrow)"/>
 
-          <!-- Etapa 3 -->
           <rect x="356" y="54" width="136" height="76" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
           <text x="424" y="79" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">3. Procesamiento</text>
           <text x="424" y="99" text-anchor="middle" fill="#475569" font-size="12" font-family="Segoe UI, Arial, sans-serif">Filtro en stream</text>
@@ -169,13 +541,11 @@
 
           <line x1="492" y1="92" x2="520" y2="92" stroke="#2563eb" stroke-width="2" marker-end="url(#req-arrow)"/>
 
-          <!-- Etapa 4 -->
           <rect x="524" y="54" width="136" height="76" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
           <text x="592" y="79" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">4. Almacenamiento</text>
           <text x="592" y="99" text-anchor="middle" fill="#475569" font-size="12" font-family="Segoe UI, Arial, sans-serif">Persistencia final</text>
           <text x="592" y="117" text-anchor="middle" fill="#475569" font-size="12" font-weight="600" font-family="Consolas, monospace">Sin cuello botella</text>
 
-          <!-- Pie de criterios -->
           <line x1="20" y1="150" x2="660" y2="150" stroke="#e2e8f0" stroke-width="1"/>
           <text x="20" y="174" fill="#475569" font-size="12" font-family="Segoe UI, Arial, sans-serif">
             Criterio de validación: cada etapa debe soportar la carga configurada (ev/s) sin saturarse bajo prueba de estrés.
@@ -208,7 +578,6 @@
     article.appendChild(bubble);
     els.chatMessages.appendChild(article);
 
-    // Conectar interactividad en tarjetas de componente creadas en el chat
     bubble.querySelectorAll(".chat-component-card").forEach((card) => {
       const templateId = card.dataset.templateId;
       card.addEventListener("dragstart", (event) => {
@@ -240,7 +609,7 @@
       htmlContent: `
         ${buildRequirementsSvg()}
         <p>
-          Necesitamos diseñar un pipeline de procesamiento de eventos capaz de recibir tráfico de sensores y transacciones con picos entre <strong>10,000 y 15,000 ev/s</strong>. El flujo debe cubrir ingesta, buffer de mensajería, procesamiento en tiempo real y almacenamiento final sin generar cuellos de botella. Adjunto el esquema técnico para definir los componentes y probar su capacidad.
+          Necesitamos diseñar un pipeline de procesamiento de eventos capaz de recibir tráfico de sensores y transacciones con picos entre <strong>10,000 y 15,000 ev/s</strong>. El flujo debe cubrir ingesta, streaming de mensajería, procesamiento en tiempo real y almacenamiento final sin generar cuellos de botella. Adjunto el esquema técnico para definir los componentes y probar su capacidad.
         </p>
       `
     });
@@ -253,7 +622,7 @@
           ¡Entendido! Ya tengo el esquema de requerimientos y el objetivo de <strong>10,000 – 15,000 ev/s</strong>.
         </p>
         <p>
-          Pulsa <strong>+ Definir componente</strong> (o escríbeme aquí directamente) para crear o configurar cualquier etapa con su nombre, rol y capacidad máxima en <strong>ev/s</strong>. También puedes arrastrar los ejemplos del panel izquierdo hacia la línea de pipeline y ejecutar una prueba de estrés.
+          Pulsa <strong>+ Definir componente</strong> (o escríbeme aquí directamente) para crear o configurar cualquier etapa con su nombre, tipo de fase y capacidad máxima en <strong>ev/s</strong>.
         </p>
       `
     });
@@ -264,7 +633,7 @@
       <div class="chat-component-card" draggable="true" data-template-id="${escapeHtml(item.id)}" title="Arrastra a la línea del pipeline o haz clic para editar">
         <div class="chat-component-info">
           <span class="chat-component-name">⋮⋮ ${escapeHtml(item.name)}</span>
-          <span class="chat-component-sub">${escapeHtml(item.role)} · ${formatEvs(item.capacity)}</span>
+          <span class="chat-component-sub">${escapeHtml(item.phaseType)} · ${formatEvs(item.capacity)}</span>
         </div>
         <div class="chat-component-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-add-template="${escapeHtml(item.id)}">
@@ -276,7 +645,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Renderizado del Panel Izquierdo (Pipeline, Zona de Eliminación, Almacén)
+     Renderizado del Panel Izquierdo
      ------------------------------------------------------------------------ */
 
   function renderLoadControl() {
@@ -284,7 +653,20 @@
     els.loadSlider.value = String(state.loadEvs);
   }
 
+  function selectActivePipelineNode(nodeUid) {
+    const target = state.pipeline.find((n) => n.uid === nodeUid);
+    if (!target) return;
+
+    state.activeNodeUid = target.uid;
+    state.rightView = "discover";
+    closeComponentFormSilent();
+    renderPipeline();
+    renderRightWorkspace();
+  }
+
   function renderPipeline() {
+    ensureActiveNodeValid();
+
     const count = state.pipeline.length;
     els.pipelineCount.textContent = count === 1 ? "1 etapa" : `${count} etapas`;
     els.pipelineList.innerHTML = "";
@@ -298,20 +680,26 @@
     }
 
     state.pipeline.forEach((node, index) => {
+      const isActive = state.activeNodeUid === node.uid;
+      const phaseClass = PHASE_CLASS_MAP[node.phaseType] || "phase-procesamiento";
+
       const card = document.createElement("div");
       card.className = "pipeline-node";
       card.draggable = true;
       card.dataset.nodeUid = node.uid;
+      card.dataset.phaseType = node.phaseType;
       card.setAttribute("role", "button");
       card.setAttribute("tabindex", "0");
-      card.setAttribute("aria-label", `${node.name}, rol ${node.role}, capacidad ${formatEvs(node.capacity)}. Arrastra para mover o haz clic para editar.`);
+      card.setAttribute("aria-pressed", String(isActive));
+      card.setAttribute(
+        "aria-label",
+        `${node.name}, fase ${node.phaseType}, capacidad ${formatEvs(node.capacity)}. Haz clic para seleccionar o arrastra para mover.`
+      );
 
+      if (isActive) card.classList.add("is-active-phase");
       if (node.status === "pass") card.classList.add("status-pass");
       if (node.status === "fail") card.classList.add("status-fail");
       if (state.pendingDeleteUid === node.uid) card.classList.add("is-pending-delete");
-      if (state.editTarget && state.editTarget.type === "pipeline" && state.editTarget.id === node.uid) {
-        card.classList.add("is-selected");
-      }
 
       let statusHtml = "";
       if (node.status === "pass") {
@@ -320,6 +708,8 @@
         statusHtml = `<span class="status-badge badge-fail">✕ Sobrecarga</span>`;
       }
 
+      const activeIndicatorHtml = isActive ? `<span class="active-pill">● Activa</span>` : "";
+
       card.innerHTML = `
         <div class="node-top-row">
           <div class="node-identity">
@@ -327,10 +717,20 @@
             <span class="stage-index">${index + 1}</span>
             <span class="node-name">${escapeHtml(node.name)}</span>
           </div>
-          <span class="node-capacity">${formatEvs(node.capacity)}</span>
+          <div class="node-right-controls">
+            <span class="node-capacity">${formatEvs(node.capacity)}</span>
+            <button type="button" class="node-edit-btn" title="Configurar componente en el chat" aria-label="Configurar ${escapeHtml(node.name)}">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M13.8 3.6L16.4 6.2L7.2 15.4L4 16L4.6 12.8L13.8 3.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
         </div>
         <div class="node-bottom-row">
-          <span class="node-role">${escapeHtml(node.role)}</span>
+          <div class="node-meta-left">
+            <span class="phase-type-badge ${phaseClass}">${escapeHtml(node.phaseType)}</span>
+            ${activeIndicatorHtml}
+          </div>
           ${statusHtml}
         </div>
       `;
@@ -340,15 +740,23 @@
       });
       card.addEventListener("dragend", endDrag);
 
-      card.addEventListener("click", () => {
-        openEditForm("pipeline", node.uid);
+      card.addEventListener("click", (event) => {
+        if (event.target.closest(".node-edit-btn")) return;
+        selectActivePipelineNode(node.uid);
       });
 
       card.addEventListener("keydown", (event) => {
+        if (event.target.closest(".node-edit-btn")) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          openEditForm("pipeline", node.uid);
+          selectActivePipelineNode(node.uid);
         }
+      });
+
+      const editBtn = card.querySelector(".node-edit-btn");
+      editBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openEditForm("pipeline", node.uid);
       });
 
       els.pipelineList.appendChild(card);
@@ -431,9 +839,13 @@
 
       card.draggable = true;
       card.dataset.templateId = item.id;
+      card.dataset.phaseType = item.phaseType;
       card.setAttribute("role", "button");
       card.setAttribute("tabindex", "0");
-      card.setAttribute("aria-label", `${item.name}, rol ${item.role}, capacidad ${formatEvs(item.capacity)}. Arrastra a la línea o haz clic para configurar.`);
+      card.setAttribute(
+        "aria-label",
+        `${item.name}, fase ${item.phaseType}, capacidad ${formatEvs(item.capacity)}. Arrastra a la línea o haz clic para configurar.`
+      );
 
       const badgeHtml = item.origin === "chat" ? `<span class="origin-badge">Chat</span>` : "";
 
@@ -445,7 +857,7 @@
               <span class="warehouse-name">${escapeHtml(item.name)}</span>
               ${badgeHtml}
             </div>
-            <span class="warehouse-role">${escapeHtml(item.role)}</span>
+            <span class="warehouse-role">${escapeHtml(item.phaseType)}</span>
           </div>
         </div>
         <span class="warehouse-capacity">${formatEvs(item.capacity)}</span>
@@ -471,15 +883,588 @@
     });
   }
 
-  function renderChatVisibility() {
-    els.chatOverlay.hidden = !state.chatOpen;
-    els.workspaceMinimized.hidden = state.chatOpen;
-    els.toggleChatBtn.textContent = state.chatOpen ? "Ocultar chat" : "Mostrar chat";
-    els.toggleChatBtn.setAttribute("aria-expanded", String(state.chatOpen));
+  /* ------------------------------------------------------------------------
+     Vista Derecha: Alternancia Descubrir / Chat y Renderizado de Descubrir
+     ------------------------------------------------------------------------ */
+
+  function renderRightWorkspace() {
+    const isDiscover = state.rightView === "discover";
+    const activeNode = getActiveNode();
+    const activePhaseType = activeNode ? activeNode.phaseType : null;
+
+    els.discoverView.hidden = !isDiscover;
+    els.chatOverlay.hidden = isDiscover;
+
+    els.navDiscoverBtn.classList.toggle("is-active", isDiscover);
+    els.navDiscoverBtn.setAttribute("aria-pressed", String(isDiscover));
+
+    els.toggleChatBtn.textContent = isDiscover ? "Chat de definición" : "Volver a Descubrir";
+    els.toggleChatBtn.setAttribute("aria-expanded", String(!isDiscover));
+
+    if (isDiscover) {
+      if (activeNode) {
+        els.workspaceTitle.textContent = `Descubrir · ${activePhaseType}`;
+        els.workspaceSubtitle.textContent = `Etapa seleccionada: ${activeNode.name} (${formatEvs(activeNode.capacity)})`;
+      } else {
+        els.workspaceTitle.textContent = "Descubrir";
+        els.workspaceSubtitle.textContent = "Selecciona una etapa de la línea para explorar su contenido";
+      }
+      renderDiscoverView();
+    } else {
+      els.workspaceTitle.textContent = "Chat de Definición de Componentes";
+      els.workspaceSubtitle.textContent = "Define nombre, tipo de fase y capacidad máxima en ev/s";
+    }
+  }
+
+  function renderDiscoverView(highlightCardId, isNewlyCreated) {
+    const phaseType = getActivePhaseType();
+
+    if (!phaseType || !DISCOVER_CATALOG[phaseType]) {
+      els.discoverPhaseBadge.textContent = "Sin fase activa";
+      els.discoverPhaseBadge.className = "phase-type-badge";
+      els.discoverSharedNote.textContent = "Arrastra un componente a la línea de pipeline para comenzar";
+      els.discoverStats.textContent = "0 tarjetas";
+      els.discoverIntroText.textContent =
+        "Selecciona cualquier componente colocado en la línea del panel izquierdo para explorar su fase conceptual en el lienzo libre.";
+      els.discoverEmptyState.hidden = false;
+      els.discoverWorkspace.hidden = true;
+      return;
+    }
+
+    const catalog = DISCOVER_CATALOG[phaseType];
+    const phaseState = state.discoverByPhase[phaseType];
+    const samePhaseCount = state.pipeline.filter((n) => n.phaseType === phaseType).length;
+
+    els.discoverEmptyState.hidden = true;
+    els.discoverWorkspace.hidden = false;
+
+    els.discoverPhaseBadge.textContent = phaseType;
+    els.discoverPhaseBadge.className = `phase-type-badge ${PHASE_CLASS_MAP[phaseType] || ""}`;
+    els.discoverSharedNote.textContent =
+      samePhaseCount > 1
+        ? `Estado sincronizado entre las ${samePhaseCount} etapas de ${phaseType} en la línea`
+        : `Estado compartido para todas las etapas de tipo ${phaseType}`;
+    els.discoverStats.textContent = `${phaseState.canvasCards.length} en lienzo · ${phaseState.storedCardIds.length} en almacenaje`;
+    els.discoverIntroText.textContent = catalog.intro;
+
+    renderDiscoverCanvasCards(phaseType, catalog, phaseState, highlightCardId, isNewlyCreated);
+    renderDiscoverStorageCards(phaseType, catalog, phaseState);
+  }
+
+  function buildCardBodyElement(segments, phaseState) {
+    const paragraph = document.createElement("p");
+    paragraph.className = "discover-card-body";
+
+    segments.forEach((seg) => {
+      if (typeof seg === "string") {
+        paragraph.appendChild(document.createTextNode(seg));
+      } else {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "keyword-chip";
+        btn.dataset.keywordTarget = seg.target;
+        btn.textContent = seg.label;
+
+        const alreadyOpen =
+          phaseState.canvasCards.some((c) => c.id === seg.target) ||
+          phaseState.storedCardIds.includes(seg.target) ||
+          phaseState.exploredKeywords.includes(seg.target);
+
+        if (alreadyOpen) {
+          btn.classList.add("is-explored");
+        }
+
+        btn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openKeywordConceptCard(seg.target, btn.closest(".discover-card"));
+        });
+
+        paragraph.appendChild(btn);
+      }
+    });
+
+    return paragraph;
+  }
+
+  function clampCardCoords(x, y, cardW, cardH) {
+    const canvasWidth = els.discoverCanvas.clientWidth;
+    const canvasHeight = els.discoverCanvas.clientHeight;
+    if (!canvasWidth || !canvasHeight) {
+      return { x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(y)) };
+    }
+    const maxX = Math.max(8, canvasWidth - (cardW || 258) - 8);
+    const maxY = Math.max(8, canvasHeight - (cardH || 148) - 8);
+    return {
+      x: Math.round(Math.min(maxX, Math.max(8, x))),
+      y: Math.round(Math.min(maxY, Math.max(8, y)))
+    };
+  }
+
+  function renderDiscoverCanvasCards(phaseType, catalog, phaseState, highlightCardId, isNewlyCreated) {
+    els.discoverCanvas.innerHTML = "";
+
+    phaseState.canvasCards.forEach((entry) => {
+      const def = catalog.cards[entry.id];
+      if (!def) return;
+
+      const clamped = clampCardCoords(entry.x, entry.y, 258, 148);
+      entry.x = clamped.x;
+      entry.y = clamped.y;
+
+      const card = document.createElement("article");
+      card.className = "discover-card";
+      card.dataset.cardId = entry.id;
+      card.dataset.phaseType = phaseType;
+      card.dataset.x = String(entry.x);
+      card.dataset.y = String(entry.y);
+      card.style.transform = `translate(${entry.x}px, ${entry.y}px)`;
+      card.style.zIndex = String(entry.zIndex || 2);
+
+      if (highlightCardId === entry.id) {
+        card.classList.add(isNewlyCreated ? "is-new-card" : "is-focused-pulse");
+      }
+
+      const header = document.createElement("div");
+      header.className = "discover-card-header";
+      header.innerHTML = `
+        <div class="discover-card-title-group">
+          <span class="card-origin-dot" aria-hidden="true"></span>
+          <h4 class="discover-card-title">${escapeHtml(def.title)}</h4>
+        </div>
+        <span class="drag-grip" aria-hidden="true">⋮⋮</span>
+      `;
+
+      const body = buildCardBodyElement(def.segments, phaseState);
+
+      card.appendChild(header);
+      card.appendChild(body);
+      els.discoverCanvas.appendChild(card);
+    });
+  }
+
+  function renderDiscoverStorageCards(phaseType, catalog, phaseState) {
+    els.discoverStorageList.innerHTML = "";
+    const count = phaseState.storedCardIds.length;
+    els.storageCount.textContent = String(count);
+    els.storageEmptyHint.hidden = count > 0;
+
+    phaseState.storedCardIds.forEach((cardId) => {
+      const def = catalog.cards[cardId];
+      if (!def) return;
+
+      const tile = document.createElement("div");
+      tile.className = "stored-card";
+      tile.dataset.cardId = cardId;
+      tile.dataset.phaseType = phaseType;
+      tile.setAttribute("role", "button");
+      tile.setAttribute("tabindex", "0");
+      tile.setAttribute("title", "Haz clic para expandir en el lienzo o arrastra para reordenar / restaurar");
+      tile.innerHTML = `
+        <span class="drag-grip" aria-hidden="true">⋮⋮</span>
+        <span class="stored-card-title">${escapeHtml(def.title)}</span>
+      `;
+
+      tile.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          restoreCardFromStorage(phaseType, cardId);
+        }
+      });
+
+      els.discoverStorageList.appendChild(tile);
+    });
   }
 
   /* ------------------------------------------------------------------------
-     Drag & Drop (Almacén -> Línea, Reordenar Línea, Línea -> Eliminar)
+     Acciones de Descubrir: Abrir Palabras Clave, Almacenar, Restaurar, Reordenar
+     ------------------------------------------------------------------------ */
+
+  function computeNewCardPosition(phaseState, sourceCardEl) {
+    const canvasWidth = els.discoverCanvas.clientWidth || 640;
+    const canvasHeight = els.discoverCanvas.clientHeight || 420;
+    const cardW = 258;
+    const cardH = 148;
+    const maxX = Math.max(16, canvasWidth - cardW - 16);
+    const maxY = Math.max(16, canvasHeight - cardH - 16);
+
+    let baseX = 48;
+    let baseY = 176;
+
+    if (sourceCardEl) {
+      const sx = parseFloat(sourceCardEl.dataset.x || "24");
+      const sy = parseFloat(sourceCardEl.dataset.y || "24");
+      baseX = sx + 32;
+      baseY = sy + 152;
+    }
+
+    const stepOffset = (phaseState.canvasCards.length % 5) * 24;
+    let x = Math.min(maxX, Math.max(16, baseX + stepOffset));
+    let y = Math.min(maxY, Math.max(16, baseY));
+
+    // Evitar solapamiento exacto con tarjetas existentes
+    for (let tries = 0; tries < 8; tries += 1) {
+      const collides = phaseState.canvasCards.some(
+        (c) => Math.abs(c.x - x) < 28 && Math.abs(c.y - y) < 28
+      );
+      if (!collides) break;
+      x = Math.min(maxX, Math.max(16, (x + 42) % Math.max(48, maxX)));
+      y = Math.min(maxY, Math.max(16, (y + 36) % Math.max(48, maxY)));
+    }
+
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+
+  function openKeywordConceptCard(targetCardId, sourceCardEl) {
+    const phaseType = getActivePhaseType();
+    if (!phaseType) return;
+
+    const catalog = DISCOVER_CATALOG[phaseType];
+    const phaseState = state.discoverByPhase[phaseType];
+    if (!catalog || !catalog.cards[targetCardId]) return;
+
+    if (!phaseState.exploredKeywords.includes(targetCardId)) {
+      phaseState.exploredKeywords.push(targetCardId);
+    }
+
+    // Si ya está abierta en el lienzo, solo elevarla y resaltarla sin duplicar
+    const existingOnCanvas = phaseState.canvasCards.find((c) => c.id === targetCardId);
+    if (existingOnCanvas) {
+      phaseState.zCounter += 1;
+      existingOnCanvas.zIndex = phaseState.zCounter;
+      renderDiscoverView(targetCardId, false);
+      return;
+    }
+
+    // Si está guardada en la zona de almacenaje, restaurarla sin duplicar
+    if (phaseState.storedCardIds.includes(targetCardId)) {
+      restoreCardFromStorage(phaseType, targetCardId);
+      return;
+    }
+
+    // Crear nueva tarjeta relacionada en el lienzo
+    const pos = computeNewCardPosition(phaseState, sourceCardEl);
+    phaseState.zCounter += 1;
+    phaseState.canvasCards.push({
+      id: targetCardId,
+      x: pos.x,
+      y: pos.y,
+      zIndex: phaseState.zCounter
+    });
+    phaseState.lastPositions[targetCardId] = { x: pos.x, y: pos.y };
+
+    renderDiscoverView(targetCardId, true);
+  }
+
+  function moveCardToStorage(phaseType, cardId, insertIndex) {
+    const phaseState = state.discoverByPhase[phaseType];
+    if (!phaseState) return;
+
+    const idx = phaseState.canvasCards.findIndex((c) => c.id === cardId);
+    if (idx !== -1) {
+      const removed = phaseState.canvasCards.splice(idx, 1)[0];
+      phaseState.lastPositions[cardId] = { x: removed.x, y: removed.y };
+    }
+
+    if (!phaseState.storedCardIds.includes(cardId)) {
+      if (typeof insertIndex === "number") {
+        phaseState.storedCardIds.splice(insertIndex, 0, cardId);
+      } else {
+        phaseState.storedCardIds.push(cardId);
+      }
+    }
+
+    renderDiscoverView();
+  }
+
+  function restoreCardFromStorage(phaseType, cardId, dropCoords) {
+    const phaseState = state.discoverByPhase[phaseType];
+    if (!phaseState) return;
+
+    const storedIdx = phaseState.storedCardIds.indexOf(cardId);
+    if (storedIdx !== -1) {
+      phaseState.storedCardIds.splice(storedIdx, 1);
+    }
+
+    if (!phaseState.canvasCards.some((c) => c.id === cardId)) {
+      const canvasWidth = els.discoverCanvas.clientWidth || 640;
+      const canvasHeight = els.discoverCanvas.clientHeight || 420;
+      const maxX = Math.max(16, canvasWidth - 258 - 12);
+      const maxY = Math.max(16, canvasHeight - 140 - 12);
+
+      const fallback = phaseState.lastPositions[cardId] || { x: 36, y: 36 };
+      const rawX = dropCoords ? dropCoords.x : fallback.x;
+      const rawY = dropCoords ? dropCoords.y : fallback.y;
+      const x = Math.round(Math.min(maxX, Math.max(12, rawX)));
+      const y = Math.round(Math.min(maxY, Math.max(12, rawY)));
+
+      phaseState.zCounter += 1;
+      phaseState.canvasCards.push({
+        id: cardId,
+        x,
+        y,
+        zIndex: phaseState.zCounter
+      });
+      phaseState.lastPositions[cardId] = { x, y };
+    }
+
+    renderDiscoverView(cardId, false);
+  }
+
+  function reorderStoredCard(phaseType, cardId, clientY) {
+    const phaseState = state.discoverByPhase[phaseType];
+    if (!phaseState) return;
+
+    const currentIdx = phaseState.storedCardIds.indexOf(cardId);
+    if (currentIdx === -1) return;
+
+    const tiles = Array.from(els.discoverStorageList.querySelectorAll(".stored-card")).filter(
+      (el) => el.dataset.cardId !== cardId
+    );
+
+    let targetIdx = tiles.length;
+    for (let i = 0; i < tiles.length; i += 1) {
+      const rect = tiles[i].getBoundingClientRect();
+      if (clientY < rect.top + rect.height / 2) {
+        targetIdx = i;
+        break;
+      }
+    }
+
+    phaseState.storedCardIds.splice(currentIdx, 1);
+    phaseState.storedCardIds.splice(targetIdx, 0, cardId);
+    renderDiscoverView();
+  }
+
+  /* ------------------------------------------------------------------------
+     Integración Local de interact.js (Point & Drag + Zona de Almacenaje)
+     ------------------------------------------------------------------------ */
+
+  function isNearOrInsideStorageZone(cardEl, clientX, clientY) {
+    const zoneRect = els.discoverStorageZone.getBoundingClientRect();
+    const cardRect = cardEl.getBoundingClientRect();
+    const proximityMargin = 28;
+
+    const pointerInside =
+      clientX >= zoneRect.left - proximityMargin &&
+      clientX <= zoneRect.right + proximityMargin &&
+      clientY >= zoneRect.top - proximityMargin &&
+      clientY <= zoneRect.bottom + proximityMargin;
+
+    const rectOverlap =
+      cardRect.right >= zoneRect.left - proximityMargin &&
+      cardRect.left <= zoneRect.right + proximityMargin &&
+      cardRect.bottom >= zoneRect.top - proximityMargin &&
+      cardRect.top <= zoneRect.bottom + proximityMargin;
+
+    return pointerInside || rectOverlap;
+  }
+
+  function setupDiscoverInteractions() {
+    if (typeof window.interact !== "function") return;
+
+    // 1. Arrastre libre Point & Drag de tarjetas sobre el lienzo
+    window.interact(".discover-card").draggable({
+      ignoreFrom: ".keyword-chip, button",
+      inertia: false,
+      listeners: {
+        start(event) {
+          const cardEl = event.target;
+          const phaseType = cardEl.dataset.phaseType;
+          const cardId = cardEl.dataset.cardId;
+          const phaseState = state.discoverByPhase[phaseType];
+
+          state.activeCanvasDragDropHit = false;
+          cardEl.classList.add("is-dragging-card");
+
+          if (phaseState) {
+            phaseState.zCounter += 1;
+            const entry = phaseState.canvasCards.find((c) => c.id === cardId);
+            if (entry) entry.zIndex = phaseState.zCounter;
+            cardEl.style.zIndex = String(phaseState.zCounter + 30);
+          }
+        },
+
+        move(event) {
+          const cardEl = event.target;
+          const phaseType = cardEl.dataset.phaseType;
+          const cardId = cardEl.dataset.cardId;
+          const phaseState = state.discoverByPhase[phaseType];
+
+          const prevX = parseFloat(cardEl.dataset.x || "0");
+          const prevY = parseFloat(cardEl.dataset.y || "0");
+          const nextX = Math.max(0, prevX + event.dx);
+          const nextY = Math.max(0, prevY + event.dy);
+
+          cardEl.dataset.x = String(nextX);
+          cardEl.dataset.y = String(nextY);
+          cardEl.style.transform = `translate(${nextX}px, ${nextY}px)`;
+
+          if (phaseState) {
+            const entry = phaseState.canvasCards.find((c) => c.id === cardId);
+            if (entry) {
+              entry.x = Math.round(nextX);
+              entry.y = Math.round(nextY);
+              phaseState.lastPositions[cardId] = { x: entry.x, y: entry.y };
+            }
+          }
+
+          // Compresión visual automática por proximidad a la Zona de Almacenaje
+          const nearStorage = isNearOrInsideStorageZone(cardEl, event.clientX, event.clientY);
+          cardEl.classList.toggle("is-compressing-preview", nearStorage);
+          els.discoverStorageZone.classList.toggle("is-drop-active", nearStorage);
+        },
+
+        end(event) {
+          const cardEl = event.target;
+          const phaseType = cardEl.dataset.phaseType;
+          const cardId = cardEl.dataset.cardId;
+          const phaseState = state.discoverByPhase[phaseType];
+
+          const nearStorage =
+            state.activeCanvasDragDropHit ||
+            cardEl.classList.contains("is-compressing-preview") ||
+            isNearOrInsideStorageZone(cardEl, event.clientX, event.clientY);
+
+          cardEl.classList.remove("is-dragging-card", "is-compressing-preview");
+          els.discoverStorageZone.classList.remove("is-drop-active");
+          state.activeCanvasDragDropHit = false;
+
+          if (nearStorage) {
+            moveCardToStorage(phaseType, cardId);
+            return;
+          }
+
+          // Mantener la tarjeta dentro de los límites visibles del lienzo
+          const canvasWidth = els.discoverCanvas.clientWidth || 640;
+          const canvasHeight = els.discoverCanvas.clientHeight || 420;
+          const cardWidth = cardEl.offsetWidth || 258;
+          const cardHeight = cardEl.offsetHeight || 130;
+          const maxX = Math.max(8, canvasWidth - cardWidth - 8);
+          const maxY = Math.max(8, canvasHeight - cardHeight - 8);
+
+          const clampedX = Math.round(Math.min(maxX, Math.max(8, parseFloat(cardEl.dataset.x || "0"))));
+          const clampedY = Math.round(Math.min(maxY, Math.max(8, parseFloat(cardEl.dataset.y || "0"))));
+
+          cardEl.dataset.x = String(clampedX);
+          cardEl.dataset.y = String(clampedY);
+          cardEl.style.transform = `translate(${clampedX}px, ${clampedY}px)`;
+
+          if (phaseState) {
+            const entry = phaseState.canvasCards.find((c) => c.id === cardId);
+            if (entry) {
+              entry.x = clampedX;
+              entry.y = clampedY;
+              phaseState.lastPositions[cardId] = { x: clampedX, y: clampedY };
+              cardEl.style.zIndex = String(entry.zIndex || 2);
+            }
+          }
+        }
+      }
+    });
+
+    // 2. Zona de soltado formal interact.js para la Zona de Almacenaje
+    window.interact("#discover-storage-zone").dropzone({
+      accept: ".discover-card",
+      overlap: 0.15,
+      ondragenter(event) {
+        els.discoverStorageZone.classList.add("is-drop-active");
+        event.relatedTarget.classList.add("is-compressing-preview");
+      },
+      ondragleave(event) {
+        els.discoverStorageZone.classList.remove("is-drop-active");
+        event.relatedTarget.classList.remove("is-compressing-preview");
+      },
+      ondrop() {
+        state.activeCanvasDragDropHit = true;
+      }
+    });
+
+    // 3. Tarjetas comprimidas en la Zona de Almacenaje:
+    //    clic para expandir, arrastre vertical para reordenar, arrastre al lienzo para restaurar
+    window.interact(".stored-card").draggable({
+      inertia: false,
+      listeners: {
+        start(event) {
+          const tile = event.target;
+          tile.dataset.dragDx = "0";
+          tile.dataset.dragDy = "0";
+          tile.dataset.totalDist = "0";
+          tile.classList.add("is-dragging-stored");
+        },
+
+        move(event) {
+          const tile = event.target;
+          const dx = parseFloat(tile.dataset.dragDx || "0") + event.dx;
+          const dy = parseFloat(tile.dataset.dragDy || "0") + event.dy;
+          const dist = parseFloat(tile.dataset.totalDist || "0") + Math.hypot(event.dx, event.dy);
+
+          tile.dataset.dragDx = String(dx);
+          tile.dataset.dragDy = String(dy);
+          tile.dataset.totalDist = String(dist);
+          tile.style.transform = `translate(${dx}px, ${dy}px)`;
+
+          const canvasRect = els.discoverCanvas.getBoundingClientRect();
+          const overCanvas =
+            event.clientX >= canvasRect.left &&
+            event.clientX <= canvasRect.right &&
+            event.clientY >= canvasRect.top &&
+            event.clientY <= canvasRect.bottom;
+
+          els.discoverCanvasPanel.classList.toggle("is-restore-target", overCanvas);
+        },
+
+        end(event) {
+          const tile = event.target;
+          const phaseType = tile.dataset.phaseType;
+          const cardId = tile.dataset.cardId;
+          const totalDist = parseFloat(tile.dataset.totalDist || "0");
+
+          tile.classList.remove("is-dragging-stored");
+          tile.style.transform = "";
+          els.discoverCanvasPanel.classList.remove("is-restore-target");
+
+          // Si el usuario simplemente hizo clic (sin arrastrar), expandir en el lienzo
+          if (totalDist < 6) {
+            restoreCardFromStorage(phaseType, cardId);
+            return;
+          }
+
+          const canvasRect = els.discoverCanvas.getBoundingClientRect();
+          const droppedOnCanvas =
+            event.clientX >= canvasRect.left &&
+            event.clientX <= canvasRect.right &&
+            event.clientY >= canvasRect.top &&
+            event.clientY <= canvasRect.bottom;
+
+          if (droppedOnCanvas) {
+            restoreCardFromStorage(phaseType, cardId, {
+              x: event.clientX - canvasRect.left - 120,
+              y: event.clientY - canvasRect.top - 24
+            });
+            return;
+          }
+
+          // Reordenar verticalmente dentro de la Zona de Almacenaje
+          reorderStoredCard(phaseType, cardId, event.clientY);
+        }
+      }
+    });
+
+    // Asegurar restauración también mediante clic directo (ej. click sintético o tap rápido)
+    els.discoverStorageList.addEventListener("click", (event) => {
+      const tile = event.target.closest(".stored-card");
+      if (!tile) return;
+      const dist = parseFloat(tile.dataset.totalDist || "0");
+      if (dist >= 6) {
+        tile.dataset.totalDist = "0";
+        return;
+      }
+      restoreCardFromStorage(tile.dataset.phaseType, tile.dataset.cardId);
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     Drag & Drop del Panel Izquierdo (Almacén -> Línea, Reordenar, Eliminar)
      ------------------------------------------------------------------------ */
 
   function startDrag(event, payload, element) {
@@ -529,14 +1514,22 @@
       uid: `node-${nextUid++}`,
       templateId: tpl.id,
       name: tpl.name,
-      role: tpl.role,
+      phaseType: tpl.phaseType,
       capacity: tpl.capacity,
       status: null
     };
 
     const index = typeof insertIndex === "number" ? insertIndex : state.pipeline.length;
     state.pipeline.splice(index, 0, newNode);
+
+    if (!state.activeNodeUid) {
+      state.activeNodeUid = newNode.uid;
+    }
+
     renderPipeline();
+    if (state.rightView === "discover") {
+      renderRightWorkspace();
+    }
   }
 
   function reorderPipelineNode(nodeUid, rawTargetIndex) {
@@ -567,7 +1560,6 @@
   }
 
   function setupDragZones() {
-    // Zona 1: Línea de Pipeline
     els.pipelineTrack.addEventListener("dragover", (event) => {
       const payload = state.dragState;
       if (!payload) return;
@@ -617,7 +1609,6 @@
       }
     });
 
-    // Zona 2: Zona de Eliminación con Confirmación
     els.deleteZone.addEventListener("dragover", (event) => {
       const payload = state.dragState;
       if (!payload || payload.source !== "pipeline") return;
@@ -672,9 +1663,11 @@
         closeComponentForm();
       }
 
+      ensureActiveNodeValid();
       resetStressResults();
       renderPipeline();
       renderDeleteZone();
+      renderRightWorkspace();
 
       if (removed) {
         showStressMessage(`Componente "${removed.name}" eliminado de la línea.`, "summary-info");
@@ -710,7 +1703,6 @@
     state.lastTestedLoad = currentLoad;
     state.stressRunning = true;
 
-    // Reiniciar estado visual de nodos antes de recorrer el flujo
     state.pipeline.forEach((node) => {
       node.status = null;
     });
@@ -718,8 +1710,7 @@
 
     showStressMessage(`Evaluando flujo a ${formatEvs(currentLoad)}...`, "summary-info");
 
-    const reduced = prefersReducedMotion();
-    if (reduced) {
+    if (prefersReducedMotion()) {
       state.pipeline.forEach((node) => {
         node.status = node.capacity >= currentLoad ? "pass" : "fail";
       });
@@ -737,7 +1728,6 @@
       const startAt = index * stepDelay;
 
       const tStart = setTimeout(() => {
-        // Animar conector anterior si aplica
         if (index > 0) {
           const prevConnector = els.pipelineList.querySelector(
             `.pipeline-connector[data-connector-index="${index - 1}"]`
@@ -747,7 +1737,6 @@
           }
         }
 
-        // Posicionar paquete de flujo sobre el nodo actual
         const nodeEl = els.pipelineList.querySelector(`.pipeline-node[data-node-uid="${node.uid}"]`);
         if (nodeEl) {
           const trackRect = els.pipelineTrack.getBoundingClientRect();
@@ -824,10 +1813,10 @@
      Definición y Edición de Componentes en el Chat
      ------------------------------------------------------------------------ */
 
-  function ensureChatOpen() {
-    if (!state.chatOpen) {
-      state.chatOpen = true;
-      renderChatVisibility();
+  function openChatView() {
+    if (state.rightView !== "chat") {
+      state.rightView = "chat";
+      renderRightWorkspace();
     }
   }
 
@@ -838,7 +1827,7 @@
   }
 
   function openCreateForm(prefill) {
-    ensureChatOpen();
+    openChatView();
     state.formOpen = true;
     state.editTarget = null;
 
@@ -849,10 +1838,9 @@
     els.compFormError.hidden = true;
 
     els.compName.value = prefill && prefill.name ? prefill.name : "";
-    els.compRole.value = prefill && prefill.role ? prefill.role : "";
+    els.compRole.value = prefill && prefill.phaseType ? normalizePhaseType(prefill.phaseType) : "Ingesta";
     els.compCapacity.value = prefill && prefill.capacity ? String(prefill.capacity) : "";
 
-    renderPipeline();
     renderWarehouse();
     triggerFormHighlight();
 
@@ -871,7 +1859,7 @@
 
     if (!item) return;
 
-    ensureChatOpen();
+    openChatView();
     state.formOpen = true;
     state.editTarget = { type, id };
 
@@ -885,30 +1873,33 @@
     els.compFormError.hidden = true;
 
     els.compName.value = item.name;
-    els.compRole.value = item.role;
+    els.compRole.value = normalizePhaseType(item.phaseType);
     els.compCapacity.value = String(item.capacity);
 
-    renderPipeline();
     renderWarehouse();
     triggerFormHighlight();
     els.compName.focus();
     els.compName.select();
   }
 
-  function closeComponentForm() {
+  function closeComponentFormSilent() {
     state.formOpen = false;
     state.editTarget = null;
     els.componentFormPanel.hidden = true;
     els.compFormError.hidden = true;
-    renderPipeline();
+  }
+
+  function closeComponentForm() {
+    closeComponentFormSilent();
     renderWarehouse();
   }
 
-  function createWarehouseComponent({ name, role, capacity, fromText }) {
+  function createWarehouseComponent({ name, phaseType, capacity, fromText }) {
+    const normalizedPhase = normalizePhaseType(phaseType);
     const newItem = {
       id: `tpl-chat-${nextUid++}`,
       name,
-      role,
+      phaseType: normalizedPhase,
       capacity,
       origin: "chat"
     };
@@ -920,7 +1911,7 @@
       sender: "user",
       label: "Tú",
       htmlContent: `<p>${escapeHtml(
-        fromText || `Definir componente "${name}" con rol "${role}" y capacidad máxima de ${formatEvs(capacity)}.`
+        fromText || `Definir componente "${name}" (${normalizedPhase}) con capacidad máxima de ${formatEvs(capacity)}.`
       )}</p>`
     });
 
@@ -929,7 +1920,7 @@
       label: "Asistente",
       htmlContent: `
         <p>
-          Componente <strong>${escapeHtml(name)}</strong> creado y disponible en el panel izquierdo. Arrástralo a la línea de pipeline para probarlo con el slider de <strong>ev/s</strong>:
+          Componente <strong>${escapeHtml(name)}</strong> (${escapeHtml(normalizedPhase)}) creado y disponible en el panel izquierdo. Arrástralo a la línea de pipeline para probarlo y compartir su vista <strong>Descubrir</strong>:
         </p>
         ${buildChatComponentCardHtml(newItem)}
       `
@@ -942,7 +1933,7 @@
     event.preventDefault();
 
     const name = els.compName.value.trim();
-    const role = els.compRole.value.trim() || "Procesamiento";
+    const phaseType = normalizePhaseType(els.compRole.value);
     const capacity = parseInt(els.compCapacity.value, 10);
 
     if (!name) {
@@ -962,7 +1953,7 @@
     els.compFormError.hidden = true;
 
     if (!state.editTarget) {
-      createWarehouseComponent({ name, role, capacity });
+      createWarehouseComponent({ name, phaseType, capacity });
       closeComponentForm();
       return;
     }
@@ -972,7 +1963,7 @@
       if (node) {
         const previousName = node.name;
         node.name = name;
-        node.role = role;
+        node.phaseType = phaseType;
         node.capacity = capacity;
         resetStressResults();
         renderPipeline();
@@ -980,13 +1971,13 @@
         appendChatMessage({
           sender: "user",
           label: "Tú",
-          htmlContent: `<p>Actualizar etapa "${escapeHtml(previousName)}" en la línea a <strong>${escapeHtml(name)}</strong> (${escapeHtml(role)} · ${formatEvs(capacity)}).</p>`
+          htmlContent: `<p>Actualizar etapa "${escapeHtml(previousName)}" en la línea a <strong>${escapeHtml(name)}</strong> (${escapeHtml(phaseType)} · ${formatEvs(capacity)}).</p>`
         });
 
         appendChatMessage({
           sender: "assistant",
           label: "Asistente",
-          htmlContent: `<p>Listo. Actualicé <strong>${escapeHtml(name)}</strong> en la línea de pipeline con una capacidad de <strong>${formatEvs(capacity)}</strong>. Ejecuta la prueba de estrés para validar el cambio.</p>`
+          htmlContent: `<p>Listo. Actualicé <strong>${escapeHtml(name)}</strong> en la línea (${escapeHtml(phaseType)} · <strong>${formatEvs(capacity)}</strong>).</p>`
         });
       }
       closeComponentForm();
@@ -998,21 +1989,21 @@
       if (item) {
         const previousName = item.name;
         item.name = name;
-        item.role = role;
+        item.phaseType = phaseType;
         item.capacity = capacity;
         renderWarehouse();
 
         appendChatMessage({
           sender: "user",
           label: "Tú",
-          htmlContent: `<p>Configurar "${escapeHtml(previousName)}" del almacén como <strong>${escapeHtml(name)}</strong> (${escapeHtml(role)} · ${formatEvs(capacity)}).</p>`
+          htmlContent: `<p>Configurar "${escapeHtml(previousName)}" del almacén como <strong>${escapeHtml(name)}</strong> (${escapeHtml(phaseType)} · ${formatEvs(capacity)}).</p>`
         });
 
         appendChatMessage({
           sender: "assistant",
           label: "Asistente",
           htmlContent: `
-            <p>Actualicé <strong>${escapeHtml(name)}</strong> en el almacén con capacidad de <strong>${formatEvs(capacity)}</strong>:</p>
+            <p>Actualicé <strong>${escapeHtml(name)}</strong> en el almacén (${escapeHtml(phaseType)} · <strong>${formatEvs(capacity)}</strong>):</p>
             ${buildChatComponentCardHtml(item)}
           `
         });
@@ -1026,13 +2017,13 @@
      ------------------------------------------------------------------------ */
 
   function parseNaturalComponentText(text) {
-    // Detectar capacidad en ev/s (soporta "15000", "15,000", "15.000", "15k")
     let capacity = null;
-    const capMatch = text.match(/(\d+(?:[.,]\d{3})+|\d+(?:\.\d+)?)\s*(k)?\s*(?:ev\/s|evs|eventos)/i)
-      || text.match(/(\d{4,6})\b/);
+    const capMatch =
+      text.match(/(\d+(?:[.,]\d{3})+|\d+(?:\.\d+)?)\s*(k)?\s*(?:ev\/s|evs|eventos)/i) ||
+      text.match(/(\d{4,6})\b/);
 
     if (capMatch) {
-      let rawNum = capMatch[1];
+      const rawNum = capMatch[1];
       if (capMatch[2]) {
         capacity = Math.round(parseFloat(rawNum.replace(",", ".")) * 1000);
       } else {
@@ -1040,25 +2031,12 @@
       }
     }
 
-    // Detectar rol si aparece explícitamente o por palabra clave
-    let role = null;
-    const explicitRole = text.match(/rol(?:\s+de)?\s*:?\s*([a-záéíóúñ\s/]{3,28}?)(?:,|\bcon\b|\by\b|\d|$)/i);
-    if (explicitRole) {
-      role = explicitRole[1].trim();
-    } else if (/ingesta|gateway|collector/i.test(text)) {
-      role = "Ingesta";
-    } else if (/cola|kafka|buffer|broker|queue/i.test(text)) {
-      role = "Buffer / Cola";
-    } else if (/procesa|stream|flink|spark|filtro|motor/i.test(text)) {
-      role = "Procesamiento";
-    } else if (/almac|storage|base|db|lake|warehouse|batch/i.test(text)) {
-      role = "Almacenamiento";
-    }
+    const explicitRole = text.match(/(?:rol|fase)(?:\s+de)?\s*:?\s*([a-záéíóúñ\s/]{3,28}?)(?:,|\bcon\b|\by\b|\d|$)/i);
+    const phaseType = explicitRole ? normalizePhaseType(explicitRole[1]) : normalizePhaseType(text);
 
-    // Extraer posible nombre limpiando verbos y datos de rol/capacidad
     let candidateName = text
       .replace(/^(?:crea|crear|define|definir|agrega|agregar|añade|añadir|nuevo)\s+(?:un\s+|una\s+)?(?:componente\s+)?/i, "")
-      .replace(/(?:\bcon\s+)?rol(?:\s+de)?\s*:?\s*[a-záéíóúñ\s/]+?(?=,|\bcon\b|\by\b|\d|$)/i, "")
+      .replace(/(?:\bcon\s+)?(?:rol|fase)(?:\s+de)?\s*:?\s*[a-záéíóúñ\s/]+?(?=,|\bcon\b|\by\b|\d|$)/i, "")
       .replace(/(?:con\s+)?(?:capacidad\s+(?:m[aá]xima\s+)?(?:de\s+)?)?(\d+(?:[.,]\d{3})+|\d+(?:\.\d+)?)\s*k?\s*(?:ev\/s|evs|eventos)?/gi, "")
       .replace(/[,:;-]+/g, " ")
       .replace(/\s+/g, " ")
@@ -1071,7 +2049,7 @@
 
     return {
       name: candidateName || null,
-      role: role || "Procesamiento",
+      phaseType,
       capacity: capacity && capacity >= 500 && capacity <= 100000 ? capacity : null
     };
   }
@@ -1087,7 +2065,7 @@
     if (parsed.name && parsed.capacity) {
       createWarehouseComponent({
         name: parsed.name,
-        role: parsed.role,
+        phaseType: parsed.phaseType,
         capacity: parsed.capacity,
         fromText: message
       });
@@ -1105,14 +2083,14 @@
       label: "Asistente",
       htmlContent: `
         <p>
-          Abrí el formulario de definición para completar el <strong>nombre</strong>, <strong>rol</strong> y <strong>capacidad máxima en ev/s</strong> del componente y dejarlo listo en el panel izquierdo.
+          Abrí el formulario de definición para completar el <strong>nombre</strong>, <strong>tipo de fase</strong> y <strong>capacidad máxima en ev/s</strong> del componente.
         </p>
       `
     });
 
     openCreateForm({
       name: parsed.name || "",
-      role: parsed.role || "",
+      phaseType: parsed.phaseType || "Ingesta",
       capacity: parsed.capacity || ""
     });
   }
@@ -1122,7 +2100,6 @@
      ------------------------------------------------------------------------ */
 
   function bindEvents() {
-    // Slider ev/s
     els.loadSlider.addEventListener("input", () => {
       state.loadEvs = parseInt(els.loadSlider.value, 10);
       renderLoadControl();
@@ -1135,33 +2112,39 @@
       }
     });
 
-    // Botón Ejecutar prueba de estrés
     els.runStressBtn.addEventListener("click", runStressTest);
 
-    // Botones para abrir definición de componente y mostrar/ocultar chat
+    // Botón Descubrir del divisor central
+    els.navDiscoverBtn.addEventListener("click", () => {
+      state.rightView = "discover";
+      closeComponentFormSilent();
+      renderRightWorkspace();
+    });
+
+    // Alternar Chat de Definición / Abrir formulario de nuevo componente
     els.defineComponentBtn.addEventListener("click", () => openCreateForm());
     els.warehouseDefineBtn.addEventListener("click", () => openCreateForm());
 
     els.toggleChatBtn.addEventListener("click", () => {
-      state.chatOpen = !state.chatOpen;
-      renderChatVisibility();
+      state.rightView = state.rightView === "discover" ? "chat" : "discover";
+      if (state.rightView === "discover") {
+        closeComponentFormSilent();
+      }
+      renderRightWorkspace();
     });
 
-    els.reopenChatBtn.addEventListener("click", () => {
-      state.chatOpen = true;
-      renderChatVisibility();
-      els.chatInput.focus();
-    });
-
-    // Formulario de componente
     els.componentForm.addEventListener("submit", handleComponentFormSubmit);
     els.compCancelBtn.addEventListener("click", closeComponentForm);
     els.closeFormBtn.addEventListener("click", closeComponentForm);
 
-    // Chat libre
     els.chatForm.addEventListener("submit", handleChatSubmit);
 
-    // Escape cancela eliminación pendiente o formulario activo
+    window.addEventListener("resize", () => {
+      if (state.rightView === "discover" && getActivePhaseType()) {
+        renderDiscoverView();
+      }
+    });
+
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       if (state.pendingDeleteUid) {
@@ -1179,9 +2162,10 @@
     renderPipeline();
     renderDeleteZone();
     renderWarehouse();
-    renderChatVisibility();
     renderInitialConversation();
+    renderRightWorkspace();
     setupDragZones();
+    setupDiscoverInteractions();
     bindEvents();
   }
 
