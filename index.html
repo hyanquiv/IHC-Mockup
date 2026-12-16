@@ -8,7 +8,7 @@
 </head>
 <body>
   <div id="app-shell" class="app-shell">
-    <!-- PANEL IZQUIERDO OSCURO (30% en escritorio, colapsable) -->
+    <!-- PANEL IZQUIERDO (30% en escritorio, colapsable) -->
     <aside id="left-panel" class="left-panel" aria-label="DATAFORGE: Control de carga, línea de pipeline, almacén de componentes y eliminación">
       <header class="brand-header">
         <h1 class="brand-title">DATAFORGE</h1>
@@ -72,7 +72,7 @@
             <button type="button" id="warehouse-define-btn" class="btn-link" title="Abrir chat para definir un nuevo componente">+ Nuevo</button>
           </div>
         </div>
-        <p class="block-hint">Arrastra componentes entre el flujo y esta bandeja para guardarlos o reutilizarlos. Haz clic para configurar.</p>
+        <p class="block-hint">Arrastra un componente hacia el flujo para crear una copia (el original permanece aquí). Haz clic para configurar.</p>
         <div id="warehouse-list" class="warehouse-list" aria-label="Componentes guardados y de ejemplo para arrastrar"></div>
         <div id="warehouse-empty-hint" class="warehouse-empty-hint" hidden>
           Arrastra aquí cualquier componente del flujo para aparcarlo temporalmente
@@ -104,10 +104,10 @@
       </section>
     </aside>
 
-    <!-- DIVISOR VERTICAL CENTRAL BICOLOR: CONTROLES ARRIBA | EMBLEMA D EN CENTRO | 3 BOTONES ABAJO -->
-    <nav class="center-divider" aria-label="Controles del panel y navegación de vistas">
-      <!-- Cabecera oscura del divisor: colapsar/expandir y + nuevo componente -->
-      <div class="divider-top-controls">
+    <!-- DIVISOR VERTICAL CENTRAL: LADO IZQUIERDO (CONTROLES PANEL) | LÍNEA VERTICAL | LADO DERECHO (3 BOTONES DE VISTA) -->
+    <nav class="center-divider" aria-label="Controles del panel izquierdo y navegación del espacio derecho">
+      <!-- Lado izquierdo de la línea vertical: controles propios del panel izquierdo -->
+      <div class="divider-side divider-side-left" aria-label="Controles del panel izquierdo">
         <button
           type="button"
           id="toggle-left-panel-btn"
@@ -137,13 +137,11 @@
         </button>
       </div>
 
-      <!-- Centro exacto: Emblema D asentado sobre la división bicolor -->
-      <div class="divider-emblem" aria-label="DATAFORGE" title="DATAFORGE">
-        <span class="divider-emblem-letter" aria-hidden="true">D</span>
-      </div>
+      <!-- Línea divisoria vertical clara entre controles del panel izquierdo y controles del panel derecho -->
+      <div class="divider-vertical-line" aria-hidden="true"></div>
 
-      <!-- Zona inferior: 3 botones de navegación de vistas -->
-      <div class="divider-bottom-nav">
+      <!-- Lado derecho de la línea vertical: 3 botones de navegación del espacio derecho -->
+      <div class="divider-side divider-side-right" aria-label="Navegación del espacio derecho">
         <button
           type="button"
           id="nav-discover-btn"
@@ -301,6 +299,21 @@
                     min="500"
                     max="100000"
                     step="500"
+                    required
+                  >
+                </div>
+
+                <div class="form-field">
+                  <label for="comp-resource" class="form-label">Consumo (CPU/RAM)</label>
+                  <input
+                    type="number"
+                    id="comp-resource"
+                    name="resourceCost"
+                    class="form-input"
+                    placeholder="Ej. 40"
+                    min="5"
+                    max="500"
+                    step="5"
                     required
                   >
                 </div>

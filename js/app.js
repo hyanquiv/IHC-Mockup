@@ -21,10 +21,10 @@
   };
 
   const EXAMPLE_COMPONENTS = [
-    { id: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, origin: "example" },
-    { id: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, origin: "example" },
-    { id: "tpl-stream", name: "Procesador Stream", phaseType: "Procesamiento", capacity: 10000, origin: "example" },
-    { id: "tpl-batch", name: "Almacenamiento Batch", phaseType: "Almacenamiento", capacity: 8000, origin: "example" }
+    { id: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, resourceCost: 25, origin: "example" },
+    { id: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, resourceCost: 60, origin: "example" },
+    { id: "tpl-stream", name: "Procesador Stream", phaseType: "Procesamiento", capacity: 10000, resourceCost: 45, origin: "example" },
+    { id: "tpl-batch", name: "Almacenamiento Batch", phaseType: "Almacenamiento", capacity: 8000, resourceCost: 35, origin: "example" }
   ];
 
   /* ------------------------------------------------------------------------
@@ -352,8 +352,8 @@
     leftCollapsed: false,
     warehouse: EXAMPLE_COMPONENTS.map((item) => ({ ...item })),
     pipeline: [
-      { uid: "node-1", templateId: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, status: null },
-      { uid: "node-2", templateId: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, status: null }
+      { uid: "node-1", templateId: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, resourceCost: 25, status: null },
+      { uid: "node-2", templateId: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, resourceCost: 60, status: null }
     ],
     activeNodeUid: "node-1",
     rightView: "discover", // "discover" | "chat"
@@ -431,6 +431,7 @@
     compName: document.getElementById("comp-name"),
     compRole: document.getElementById("comp-role"),
     compCapacity: document.getElementById("comp-capacity"),
+    compResource: document.getElementById("comp-resource"),
     compFormError: document.getElementById("comp-form-error"),
     compSubmitBtn: document.getElementById("comp-submit-btn"),
     compCancelBtn: document.getElementById("comp-cancel-btn"),
@@ -445,6 +446,64 @@
 
   function formatEvs(value) {
     return `${Number(value).toLocaleString("en-US")} ev/s`;
+  }
+
+  function formatResourceCost(value) {
+    return `Consumo: ${Number(value)} CPU/RAM`;
+  }
+
+  function estimateDefaultResourceCost(capacity) {
+    const cap = Number(capacity) || 10000;
+    return Math.max(15, Math.min(200, Math.round(cap / 250 / 5) * 5));
+  }
+
+  function getPipelineLevels() {
+    const levels = [];
+    const byPhase = new Map();
+
+    state.pipeline.forEach((node) => {
+      if (!byPhase.has(node.phaseType)) {
+        const level = { phaseType: node.phaseType, nodes: [] };
+        byPhase.set(node.phaseType, level);
+        levels.push(level);
+      }
+      byPhase.get(node.phaseType).nodes.push(node);
+    });
+
+    return levels;
+  }
+
+  function buildLevelRecommendation(level, testedLoad) {
+    if (!level || level.nodes.length < 2) return null;
+    if (!level.nodes.every((n) => n.status === "pass" || n.status === "fail")) return null;
+
+    const loadLabel = formatEvs(testedLoad || state.loadEvs);
+    const passed = level.nodes.filter((n) => n.status === "pass");
+    const failed = level.nodes.filter((n) => n.status === "fail");
+
+    if (passed.length === level.nodes.length) {
+      const sortedByCost = [...passed].sort((a, b) => (a.resourceCost || 0) - (b.resourceCost || 0));
+      const best = sortedByCost[0];
+      const prefix = level.nodes.length === 2 ? "Ambos soportan" : "Todos soportan";
+      return {
+        tone: "rec-pass",
+        text: `✓ ${prefix} ${loadLabel}. Recomendación: quédate con "${best.name}" porque consume menos recursos (${best.resourceCost} CPU/RAM).`
+      };
+    }
+
+    if (passed.length > 0 && failed.length > 0) {
+      const passedNames = passed.map((n) => `"${n.name}"`).join(", ");
+      const failedNames = failed.map((n) => `"${n.name}"`).join(", ");
+      return {
+        tone: "rec-mixed",
+        text: `⚠ ${passedNames} soporta ${loadLabel}, pero ${failedNames} no. Recomendación: almacena o elimina ${failedNames} del flujo.`
+      };
+    }
+
+    return {
+      tone: "rec-fail",
+      text: `✕ Ningún componente de ${level.phaseType} soporta ${loadLabel}. Recomendación: reemplázalos por una opción de mayor capacidad o almacénalos/elimínalos.`
+    };
   }
 
   function escapeHtml(text) {
@@ -643,7 +702,7 @@
       <div class="chat-component-card" draggable="true" data-template-id="${escapeHtml(item.id)}" title="Arrastra a la línea del pipeline o haz clic para editar">
         <div class="chat-component-info">
           <span class="chat-component-name">⋮⋮ ${escapeHtml(item.name)}</span>
-          <span class="chat-component-sub">${escapeHtml(item.phaseType)} · ${formatEvs(item.capacity)}</span>
+          <span class="chat-component-sub">${escapeHtml(item.phaseType)} · ${formatEvs(item.capacity)} · ${formatResourceCost(item.resourceCost)}</span>
         </div>
         <div class="chat-component-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-add-template="${escapeHtml(item.id)}">
@@ -706,95 +765,140 @@
       return;
     }
 
-    state.pipeline.forEach((node, index) => {
-      const isActive = state.activeNodeUid === node.uid;
-      const phaseClass = PHASE_CLASS_MAP[node.phaseType] || "phase-procesamiento";
+    const levels = getPipelineLevels();
 
-      const card = document.createElement("div");
-      card.className = "pipeline-node";
-      card.dataset.nodeUid = node.uid;
-      card.dataset.phaseType = node.phaseType;
-      card.setAttribute("role", "button");
-      card.setAttribute("tabindex", "0");
-      card.setAttribute("aria-pressed", String(isActive));
-      card.setAttribute(
-        "aria-label",
-        `${node.name}, fase ${node.phaseType}, capacidad ${formatEvs(node.capacity)}. Haz clic para seleccionar o arrastra libremente.`
-      );
+    levels.forEach((level, levelIndex) => {
+      const isParallel = level.nodes.length >= 2;
+      const levelEl = document.createElement("div");
+      levelEl.className = "pipeline-level";
+      levelEl.dataset.levelIndex = String(levelIndex);
+      levelEl.dataset.phaseType = level.phaseType;
 
-      if (isActive) card.classList.add("is-active-phase");
-      if (node.status === "pass") card.classList.add("status-pass");
-      if (node.status === "fail") card.classList.add("status-fail");
-      if (state.pendingDelete && state.pendingDelete.source === "pipeline" && state.pendingDelete.id === node.uid) {
-        card.classList.add("is-pending-delete");
+      if (isParallel) {
+        levelEl.classList.add("is-parallel");
+        levelEl.style.setProperty("--parallel-cols", String(Math.min(level.nodes.length, 3)));
+
+        const labelEl = document.createElement("div");
+        labelEl.className = "pipeline-level-label";
+        labelEl.innerHTML = `
+          <span>Nivel ${levelIndex + 1} · ${escapeHtml(level.phaseType)} (mismo nivel)</span>
+          <span>${level.nodes.length} en paralelo</span>
+        `;
+        levelEl.appendChild(labelEl);
       }
 
-      let statusHtml = "";
-      if (node.status === "pass") {
-        statusHtml = `<span class="status-badge badge-pass">✓ Soporta</span>`;
-      } else if (node.status === "fail") {
-        statusHtml = `<span class="status-badge badge-fail">✕ Sobrecarga</span>`;
-      }
+      const gridEl = document.createElement("div");
+      gridEl.className = "pipeline-level-grid";
 
-      const activeIndicatorHtml = isActive ? `<span class="active-pill">● Activa</span>` : "";
+      level.nodes.forEach((node) => {
+        const isActive = state.activeNodeUid === node.uid;
+        const phaseClass = PHASE_CLASS_MAP[node.phaseType] || "phase-procesamiento";
 
-      card.innerHTML = `
-        <div class="node-top-row">
-          <div class="node-identity">
-            <span class="drag-grip" aria-hidden="true">⋮⋮</span>
-            <span class="stage-index">${index + 1}</span>
-            <span class="node-name">${escapeHtml(node.name)}</span>
+        const card = document.createElement("div");
+        card.className = "pipeline-node";
+        card.dataset.nodeUid = node.uid;
+        card.dataset.phaseType = node.phaseType;
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+        card.setAttribute("aria-pressed", String(isActive));
+        card.setAttribute(
+          "aria-label",
+          `${node.name}, fase ${node.phaseType}, capacidad ${formatEvs(node.capacity)}, ${formatResourceCost(node.resourceCost)}. Haz clic para seleccionar o arrastra libremente.`
+        );
+
+        if (isActive) card.classList.add("is-active-phase");
+        if (node.status === "pass") card.classList.add("status-pass");
+        if (node.status === "fail") card.classList.add("status-fail");
+        if (state.pendingDelete && state.pendingDelete.source === "pipeline" && state.pendingDelete.id === node.uid) {
+          card.classList.add("is-pending-delete");
+        }
+
+        let statusHtml = "";
+        if (node.status === "pass") {
+          statusHtml = `<span class="status-badge badge-pass">✓ Soporta</span>`;
+        } else if (node.status === "fail") {
+          statusHtml = `<span class="status-badge badge-fail">✕ Sobrecarga</span>`;
+        }
+
+        const activeIndicatorHtml = isActive ? `<span class="active-pill">● Activa</span>` : "";
+
+        card.innerHTML = `
+          <div class="node-top-row">
+            <div class="node-identity">
+              <span class="drag-grip" aria-hidden="true">⋮⋮</span>
+              <span class="stage-index">${levelIndex + 1}</span>
+              <span class="node-name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</span>
+            </div>
+            <div class="node-right-controls">
+              <button type="button" class="node-edit-btn" title="Configurar componente en el chat" aria-label="Configurar ${escapeHtml(node.name)}">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M13.8 3.6L16.4 6.2L7.2 15.4L4 16L4.6 12.8L13.8 3.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
           </div>
-          <div class="node-right-controls">
+          <div class="node-metrics-row">
             <span class="node-capacity">${formatEvs(node.capacity)}</span>
-            <button type="button" class="node-edit-btn" title="Configurar componente en el chat" aria-label="Configurar ${escapeHtml(node.name)}">
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M13.8 3.6L16.4 6.2L7.2 15.4L4 16L4.6 12.8L13.8 3.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-              </svg>
-            </button>
+            <span class="node-resource">${formatResourceCost(node.resourceCost)}</span>
           </div>
-        </div>
-        <div class="node-bottom-row">
-          <div class="node-meta-left">
-            <span class="phase-type-badge ${phaseClass}">${escapeHtml(node.phaseType)}</span>
-            ${activeIndicatorHtml}
+          <div class="node-bottom-row">
+            <div class="node-meta-left">
+              <span class="phase-type-badge ${phaseClass}">${escapeHtml(node.phaseType)}</span>
+              ${activeIndicatorHtml}
+            </div>
+            ${statusHtml}
           </div>
-          ${statusHtml}
-        </div>
-      `;
+        `;
 
-      card.addEventListener("click", (event) => {
-        if (event.target.closest(".node-edit-btn")) return;
-        const dist = parseFloat(card.dataset.lastDragDist || "0");
-        if (dist >= 6) {
-          card.dataset.lastDragDist = "0";
-          return;
-        }
-        selectActivePipelineNode(node.uid);
-      });
-
-      card.addEventListener("keydown", (event) => {
-        if (event.target.closest(".node-edit-btn")) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
+        card.addEventListener("click", (event) => {
+          if (event.target.closest(".node-edit-btn")) return;
+          const dist = parseFloat(card.dataset.lastDragDist || "0");
+          if (dist >= 6) {
+            card.dataset.lastDragDist = "0";
+            return;
+          }
           selectActivePipelineNode(node.uid);
-        }
+        });
+
+        card.addEventListener("keydown", (event) => {
+          if (event.target.closest(".node-edit-btn")) return;
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectActivePipelineNode(node.uid);
+          }
+        });
+
+        const editBtn = card.querySelector(".node-edit-btn");
+        editBtn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openEditForm("pipeline", node.uid);
+        });
+
+        gridEl.appendChild(card);
       });
 
-      const editBtn = card.querySelector(".node-edit-btn");
-      editBtn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        openEditForm("pipeline", node.uid);
-      });
+      levelEl.appendChild(gridEl);
 
-      els.pipelineList.appendChild(card);
+      // Si hay 2 o más componentes del mismo tipo evaluados, mostrar recomendación debajo del nivel
+      const rec = buildLevelRecommendation(level, state.lastTestedLoad);
+      if (rec) {
+        const recEl = document.createElement("div");
+        recEl.className = `level-recommendation ${rec.tone}`;
+        recEl.setAttribute("role", "status");
+        recEl.textContent = rec.text;
+        levelEl.appendChild(recEl);
+      }
 
-      if (index < count - 1) {
+      els.pipelineList.appendChild(levelEl);
+
+      if (levelIndex < levels.length - 1) {
+        const allPassed = level.nodes.every((n) => n.status === "pass");
+        const anyFailed = level.nodes.some((n) => n.status === "fail");
         const connector = document.createElement("div");
         connector.className = "pipeline-connector";
-        connector.dataset.connectorIndex = String(index);
-        if (node.status === "pass") connector.classList.add("connector-pass");
-        if (node.status === "fail") connector.classList.add("connector-fail");
+        connector.dataset.connectorIndex = String(levelIndex);
+        if (allPassed) connector.classList.add("connector-pass");
+        else if (anyFailed) connector.classList.add("connector-fail");
         connector.innerHTML = `
           <div class="connector-line"></div>
           <span class="connector-arrow" aria-hidden="true">▾</span>
@@ -811,18 +915,24 @@
       dropIndicatorEl.setAttribute("aria-hidden", "true");
     }
 
-    const nodes = Array.from(els.pipelineList.querySelectorAll(".pipeline-node"));
-    if (nodes.length === 0) {
+    const levelEls = Array.from(els.pipelineList.querySelectorAll(".pipeline-level"));
+    if (levelEls.length === 0) {
       removeDropIndicator();
       return;
     }
 
+    const nodes = Array.from(els.pipelineList.querySelectorAll(".pipeline-node"));
     if (targetIndex <= 0) {
-      els.pipelineList.insertBefore(dropIndicatorEl, nodes[0]);
+      els.pipelineList.insertBefore(dropIndicatorEl, levelEls[0]);
     } else if (targetIndex >= nodes.length) {
       els.pipelineList.appendChild(dropIndicatorEl);
     } else {
-      els.pipelineList.insertBefore(dropIndicatorEl, nodes[targetIndex]);
+      const targetLevel = nodes[targetIndex].closest(".pipeline-level");
+      if (targetLevel && targetLevel.parentNode === els.pipelineList) {
+        els.pipelineList.insertBefore(dropIndicatorEl, targetLevel);
+      } else {
+        els.pipelineList.appendChild(dropIndicatorEl);
+      }
     }
   }
 
@@ -908,7 +1018,10 @@
               <span class="warehouse-name">${escapeHtml(item.name)}</span>
               ${badgeHtml}
             </div>
-            <span class="warehouse-role">${escapeHtml(item.phaseType)}</span>
+            <div class="warehouse-sub-row">
+              <span class="warehouse-role">${escapeHtml(item.phaseType)}</span>
+              <span class="warehouse-resource">· ${formatResourceCost(item.resourceCost)}</span>
+            </div>
           </div>
         </div>
         <span class="warehouse-capacity">${formatEvs(item.capacity)}</span>
@@ -1562,18 +1675,16 @@
 
     resetStressResults();
 
+    // Almacén persistente: siempre clona una instancia independiente sin retirar el original
     const newNode = {
       uid: `node-${nextUid++}`,
       templateId: tpl.id,
       name: tpl.name,
       phaseType: tpl.phaseType,
       capacity: tpl.capacity,
+      resourceCost: Number.isFinite(tpl.resourceCost) ? tpl.resourceCost : estimateDefaultResourceCost(tpl.capacity),
       status: null
     };
-
-    if (tpl.origin === "parked") {
-      state.warehouse.splice(tplIdx, 1);
-    }
 
     const index = typeof insertIndex === "number" ? insertIndex : state.pipeline.length;
     state.pipeline.splice(index, 0, newNode);
@@ -1606,6 +1717,9 @@
       name: removed.name,
       phaseType: removed.phaseType,
       capacity: removed.capacity,
+      resourceCost: Number.isFinite(removed.resourceCost)
+        ? removed.resourceCost
+        : estimateDefaultResourceCost(removed.capacity),
       origin: "parked"
     };
 
@@ -2026,62 +2140,84 @@
     }
 
     els.pipelineTrack.classList.add("is-stress-running");
-    const stepDelay = 320;
-    const evalDelay = 160;
+    const levels = getPipelineLevels();
+    const stepDelay = 340;
+    const evalDelay = 170;
 
-    state.pipeline.forEach((node, index) => {
-      const startAt = index * stepDelay;
+    levels.forEach((level, levelIndex) => {
+      const startAt = levelIndex * stepDelay;
 
       const tStart = setTimeout(() => {
-        if (index > 0) {
+        if (levelIndex > 0) {
           const prevConnector = els.pipelineList.querySelector(
-            `.pipeline-connector[data-connector-index="${index - 1}"]`
+            `.pipeline-connector[data-connector-index="${levelIndex - 1}"]`
           );
           if (prevConnector) {
             prevConnector.classList.add("is-flowing");
           }
         }
 
-        const nodeEl = els.pipelineList.querySelector(`.pipeline-node[data-node-uid="${node.uid}"]`);
-        if (nodeEl) {
+        const levelEl = els.pipelineList.querySelector(`.pipeline-level[data-level-index="${levelIndex}"]`);
+        if (levelEl) {
           const trackRect = els.pipelineTrack.getBoundingClientRect();
-          const nodeRect = nodeEl.getBoundingClientRect();
-          const centerTop = nodeRect.top - trackRect.top + nodeRect.height / 2 - 6;
+          const levelRect = levelEl.getBoundingClientRect();
+          const centerTop = levelRect.top - trackRect.top + levelRect.height / 2 - 6;
           els.flowPacket.hidden = false;
           els.flowPacket.style.top = `${Math.max(4, centerTop)}px`;
-          nodeEl.classList.add("is-evaluating");
         }
+
+        level.nodes.forEach((node) => {
+          const nodeEl = els.pipelineList.querySelector(`.pipeline-node[data-node-uid="${node.uid}"]`);
+          if (nodeEl) {
+            nodeEl.classList.add("is-evaluating");
+          }
+        });
       }, startAt);
 
       const tEval = setTimeout(() => {
-        const passed = node.capacity >= currentLoad;
-        node.status = passed ? "pass" : "fail";
+        level.nodes.forEach((node) => {
+          const passed = node.capacity >= currentLoad;
+          node.status = passed ? "pass" : "fail";
 
-        const nodeEl = els.pipelineList.querySelector(`.pipeline-node[data-node-uid="${node.uid}"]`);
-        if (nodeEl) {
-          nodeEl.classList.remove("is-evaluating");
-          nodeEl.classList.add(passed ? "status-pass" : "status-fail");
+          const nodeEl = els.pipelineList.querySelector(`.pipeline-node[data-node-uid="${node.uid}"]`);
+          if (nodeEl) {
+            nodeEl.classList.remove("is-evaluating");
+            nodeEl.classList.add(passed ? "status-pass" : "status-fail");
 
-          const bottomRow = nodeEl.querySelector(".node-bottom-row");
-          if (bottomRow) {
-            const existing = bottomRow.querySelector(".status-badge");
-            if (existing) existing.remove();
-            const badge = document.createElement("span");
-            badge.className = `status-badge ${passed ? "badge-pass" : "badge-fail"}`;
-            badge.textContent = passed ? "✓ Soporta" : "✕ Sobrecarga";
-            bottomRow.appendChild(badge);
+            const bottomRow = nodeEl.querySelector(".node-bottom-row");
+            if (bottomRow) {
+              const existing = bottomRow.querySelector(".status-badge");
+              if (existing) existing.remove();
+              const badge = document.createElement("span");
+              badge.className = `status-badge ${passed ? "badge-pass" : "badge-fail"}`;
+              badge.textContent = passed ? "✓ Soporta" : "✕ Sobrecarga";
+              bottomRow.appendChild(badge);
+            }
           }
+        });
+
+        const levelEl = els.pipelineList.querySelector(`.pipeline-level[data-level-index="${levelIndex}"]`);
+        const rec = buildLevelRecommendation(level, currentLoad);
+        if (levelEl && rec) {
+          const existingRec = levelEl.querySelector(".level-recommendation");
+          if (existingRec) existingRec.remove();
+          const recEl = document.createElement("div");
+          recEl.className = `level-recommendation ${rec.tone}`;
+          recEl.setAttribute("role", "status");
+          recEl.textContent = rec.text;
+          levelEl.appendChild(recEl);
         }
 
+        const allPassed = level.nodes.every((n) => n.status === "pass");
         const outConnector = els.pipelineList.querySelector(
-          `.pipeline-connector[data-connector-index="${index}"]`
+          `.pipeline-connector[data-connector-index="${levelIndex}"]`
         );
         if (outConnector) {
           outConnector.classList.remove("connector-pass", "connector-fail");
-          outConnector.classList.add(passed ? "connector-pass" : "connector-fail");
+          outConnector.classList.add(allPassed ? "connector-pass" : "connector-fail");
         }
 
-        if (index === state.pipeline.length - 1) {
+        if (levelIndex === levels.length - 1) {
           const tFinish = setTimeout(() => {
             els.flowPacket.hidden = true;
             els.pipelineTrack.classList.remove("is-stress-running");
@@ -2145,6 +2281,10 @@
     els.compName.value = prefill && prefill.name ? prefill.name : "";
     els.compRole.value = prefill && prefill.phaseType ? normalizePhaseType(prefill.phaseType) : "Ingesta";
     els.compCapacity.value = prefill && prefill.capacity ? String(prefill.capacity) : "";
+    els.compResource.value =
+      prefill && prefill.resourceCost
+        ? String(prefill.resourceCost)
+        : String(estimateDefaultResourceCost(prefill && prefill.capacity ? prefill.capacity : 10000));
 
     renderWarehouse();
     triggerFormHighlight();
@@ -2180,6 +2320,9 @@
     els.compName.value = item.name;
     els.compRole.value = normalizePhaseType(item.phaseType);
     els.compCapacity.value = String(item.capacity);
+    els.compResource.value = String(
+      Number.isFinite(item.resourceCost) ? item.resourceCost : estimateDefaultResourceCost(item.capacity)
+    );
 
     renderWarehouse();
     triggerFormHighlight();
@@ -2199,13 +2342,17 @@
     renderWarehouse();
   }
 
-  function createWarehouseComponent({ name, phaseType, capacity, fromText }) {
+  function createWarehouseComponent({ name, phaseType, capacity, resourceCost, fromText }) {
     const normalizedPhase = normalizePhaseType(phaseType);
+    const normalizedResource = Number.isFinite(resourceCost)
+      ? resourceCost
+      : estimateDefaultResourceCost(capacity);
     const newItem = {
       id: `tpl-chat-${nextUid++}`,
       name,
       phaseType: normalizedPhase,
       capacity,
+      resourceCost: normalizedResource,
       origin: "chat"
     };
 
@@ -2216,7 +2363,8 @@
       sender: "user",
       label: "Tú",
       htmlContent: `<p>${escapeHtml(
-        fromText || `Definir componente "${name}" (${normalizedPhase}) con capacidad máxima de ${formatEvs(capacity)}.`
+        fromText ||
+          `Definir componente "${name}" (${normalizedPhase}) con capacidad máxima de ${formatEvs(capacity)} y ${formatResourceCost(normalizedResource)}.`
       )}</p>`
     });
 
@@ -2225,7 +2373,7 @@
       label: "Asistente",
       htmlContent: `
         <p>
-          Componente <strong>${escapeHtml(name)}</strong> (${escapeHtml(normalizedPhase)}) creado y disponible en el panel izquierdo. Arrástralo a la línea de pipeline para probarlo y compartir su vista <strong>Descubrir</strong>:
+          Componente <strong>${escapeHtml(name)}</strong> (${escapeHtml(normalizedPhase)}) creado y disponible en el almacén del panel izquierdo. Arrástralo a la línea de pipeline para probarlo y compartir su vista <strong>Descubrir</strong>:
         </p>
         ${buildChatComponentCardHtml(newItem)}
       `
@@ -2240,6 +2388,7 @@
     const name = els.compName.value.trim();
     const phaseType = normalizePhaseType(els.compRole.value);
     const capacity = parseInt(els.compCapacity.value, 10);
+    const resourceCost = parseInt(els.compResource.value, 10);
 
     if (!name) {
       els.compFormError.textContent = "Ingresa un nombre para el componente.";
@@ -2255,10 +2404,17 @@
       return;
     }
 
+    if (!Number.isFinite(resourceCost) || resourceCost < 5 || resourceCost > 500) {
+      els.compFormError.textContent = "Ingresa un consumo válido entre 5 y 500 CPU/RAM.";
+      els.compFormError.hidden = false;
+      els.compResource.focus();
+      return;
+    }
+
     els.compFormError.hidden = true;
 
     if (!state.editTarget) {
-      createWarehouseComponent({ name, phaseType, capacity });
+      createWarehouseComponent({ name, phaseType, capacity, resourceCost });
       closeComponentForm();
       return;
     }
@@ -2270,19 +2426,20 @@
         node.name = name;
         node.phaseType = phaseType;
         node.capacity = capacity;
+        node.resourceCost = resourceCost;
         resetStressResults();
         renderPipeline();
 
         appendChatMessage({
           sender: "user",
           label: "Tú",
-          htmlContent: `<p>Actualizar etapa "${escapeHtml(previousName)}" en la línea a <strong>${escapeHtml(name)}</strong> (${escapeHtml(phaseType)} · ${formatEvs(capacity)}).</p>`
+          htmlContent: `<p>Actualizar etapa "${escapeHtml(previousName)}" en la línea a <strong>${escapeHtml(name)}</strong> (${escapeHtml(phaseType)} · ${formatEvs(capacity)} · ${formatResourceCost(resourceCost)}).</p>`
         });
 
         appendChatMessage({
           sender: "assistant",
           label: "Asistente",
-          htmlContent: `<p>Listo. Actualicé <strong>${escapeHtml(name)}</strong> en la línea (${escapeHtml(phaseType)} · <strong>${formatEvs(capacity)}</strong>).</p>`
+          htmlContent: `<p>Listo. Actualicé <strong>${escapeHtml(name)}</strong> en la línea (${escapeHtml(phaseType)} · <strong>${formatEvs(capacity)}</strong> · ${formatResourceCost(resourceCost)}).</p>`
         });
       }
       closeComponentForm();
@@ -2296,19 +2453,20 @@
         item.name = name;
         item.phaseType = phaseType;
         item.capacity = capacity;
+        item.resourceCost = resourceCost;
         renderWarehouse();
 
         appendChatMessage({
           sender: "user",
           label: "Tú",
-          htmlContent: `<p>Configurar "${escapeHtml(previousName)}" del almacén como <strong>${escapeHtml(name)}</strong> (${escapeHtml(phaseType)} · ${formatEvs(capacity)}).</p>`
+          htmlContent: `<p>Configurar "${escapeHtml(previousName)}" del almacén como <strong>${escapeHtml(name)}</strong> (${escapeHtml(phaseType)} · ${formatEvs(capacity)} · ${formatResourceCost(resourceCost)}).</p>`
         });
 
         appendChatMessage({
           sender: "assistant",
           label: "Asistente",
           htmlContent: `
-            <p>Actualicé <strong>${escapeHtml(name)}</strong> en el almacén (${escapeHtml(phaseType)} · <strong>${formatEvs(capacity)}</strong>):</p>
+            <p>Actualicé <strong>${escapeHtml(name)}</strong> en el almacén (${escapeHtml(phaseType)} · <strong>${formatEvs(capacity)}</strong> · ${formatResourceCost(resourceCost)}):</p>
             ${buildChatComponentCardHtml(item)}
           `
         });
@@ -2352,10 +2510,14 @@
       candidateName = candidateName.slice(0, 42).trim();
     }
 
+    const resMatch = text.match(/(?:consumo(?:\s+de)?\s*:?\s*(\d{1,3})|(\d{1,3})\s*(?:cpu\/ram|cpu|ram))/i);
+    const parsedResource = resMatch ? parseInt(resMatch[1] || resMatch[2], 10) : null;
+
     return {
       name: candidateName || null,
       phaseType,
-      capacity: capacity && capacity >= 500 && capacity <= 100000 ? capacity : null
+      capacity: capacity && capacity >= 500 && capacity <= 100000 ? capacity : null,
+      resourceCost: parsedResource && parsedResource >= 5 && parsedResource <= 500 ? parsedResource : null
     };
   }
 
@@ -2372,6 +2534,7 @@
         name: parsed.name,
         phaseType: parsed.phaseType,
         capacity: parsed.capacity,
+        resourceCost: parsed.resourceCost || estimateDefaultResourceCost(parsed.capacity),
         fromText: message
       });
       return;
