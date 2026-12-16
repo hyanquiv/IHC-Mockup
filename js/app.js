@@ -349,6 +349,7 @@
   const state = {
     loadEvs: 10000,
     lastTestedLoad: null,
+    leftCollapsed: false,
     warehouse: EXAMPLE_COMPONENTS.map((item) => ({ ...item })),
     pipeline: [
       { uid: "node-1", templateId: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, status: null },
@@ -358,8 +359,9 @@
     rightView: "discover", // "discover" | "chat"
     formOpen: false,
     editTarget: null, // null (create) | { type: "pipeline" | "warehouse", id: string }
-    pendingDeleteUid: null,
-    dragState: null, // { source: "warehouse" | "pipeline", id: string }
+    pendingDelete: null, // null | { source: "pipeline" | "warehouse", id: string }
+    dragState: null, // HTML5 fallback for chat cards
+    leftDragSession: null, // Active interact.js Point & Drag session in left panel
     dropIndex: null,
     stressTimers: [],
     stressRunning: false,
@@ -369,6 +371,11 @@
 
   // Referencias DOM
   const els = {
+    appShell: document.getElementById("app-shell"),
+    leftPanel: document.getElementById("left-panel"),
+    toggleLeftPanelBtn: document.getElementById("toggle-left-panel-btn"),
+    dividerAddComponentBtn: document.getElementById("divider-add-component-btn"),
+
     loadSlider: document.getElementById("load-slider"),
     loadDisplay: document.getElementById("load-display"),
     runStressBtn: document.getElementById("run-stress-btn"),
@@ -387,7 +394,10 @@
     confirmDeleteBtn: document.getElementById("confirm-delete-btn"),
     cancelDeleteBtn: document.getElementById("cancel-delete-btn"),
 
+    warehouseZone: document.getElementById("warehouse-zone"),
+    warehouseCount: document.getElementById("warehouse-count"),
     warehouseList: document.getElementById("warehouse-list"),
+    warehouseEmptyHint: document.getElementById("warehouse-empty-hint"),
     warehouseDefineBtn: document.getElementById("warehouse-define-btn"),
 
     navDiscoverBtn: document.getElementById("nav-discover-btn"),
@@ -648,6 +658,23 @@
      Renderizado del Panel Izquierdo
      ------------------------------------------------------------------------ */
 
+  function setLeftPanelCollapsed(collapsed) {
+    state.leftCollapsed = Boolean(collapsed);
+    els.appShell.classList.toggle("is-left-collapsed", state.leftCollapsed);
+    els.leftPanel.setAttribute("aria-hidden", String(state.leftCollapsed));
+
+    const label = state.leftCollapsed ? "Expandir panel izquierdo" : "Colapsar panel izquierdo";
+    els.toggleLeftPanelBtn.setAttribute("aria-expanded", String(!state.leftCollapsed));
+    els.toggleLeftPanelBtn.setAttribute("aria-label", label);
+    els.toggleLeftPanelBtn.setAttribute("title", label);
+
+    setTimeout(() => {
+      if (state.rightView === "discover" && getActivePhaseType()) {
+        renderDiscoverView();
+      }
+    }, 260);
+  }
+
   function renderLoadControl() {
     els.loadDisplay.textContent = formatEvs(state.loadEvs);
     els.loadSlider.value = String(state.loadEvs);
@@ -685,7 +712,6 @@
 
       const card = document.createElement("div");
       card.className = "pipeline-node";
-      card.draggable = true;
       card.dataset.nodeUid = node.uid;
       card.dataset.phaseType = node.phaseType;
       card.setAttribute("role", "button");
@@ -693,13 +719,15 @@
       card.setAttribute("aria-pressed", String(isActive));
       card.setAttribute(
         "aria-label",
-        `${node.name}, fase ${node.phaseType}, capacidad ${formatEvs(node.capacity)}. Haz clic para seleccionar o arrastra para mover.`
+        `${node.name}, fase ${node.phaseType}, capacidad ${formatEvs(node.capacity)}. Haz clic para seleccionar o arrastra libremente.`
       );
 
       if (isActive) card.classList.add("is-active-phase");
       if (node.status === "pass") card.classList.add("status-pass");
       if (node.status === "fail") card.classList.add("status-fail");
-      if (state.pendingDeleteUid === node.uid) card.classList.add("is-pending-delete");
+      if (state.pendingDelete && state.pendingDelete.source === "pipeline" && state.pendingDelete.id === node.uid) {
+        card.classList.add("is-pending-delete");
+      }
 
       let statusHtml = "";
       if (node.status === "pass") {
@@ -735,13 +763,13 @@
         </div>
       `;
 
-      card.addEventListener("dragstart", (event) => {
-        startDrag(event, { source: "pipeline", id: node.uid }, card);
-      });
-      card.addEventListener("dragend", endDrag);
-
       card.addEventListener("click", (event) => {
         if (event.target.closest(".node-edit-btn")) return;
+        const dist = parseFloat(card.dataset.lastDragDist || "0");
+        if (dist >= 6) {
+          card.dataset.lastDragDist = "0";
+          return;
+        }
         selectActivePipelineNode(node.uid);
       });
 
@@ -805,17 +833,22 @@
   }
 
   function renderDeleteZone() {
-    if (!state.pendingDeleteUid) {
+    if (!state.pendingDelete) {
       els.deleteZone.classList.remove("is-confirming");
       els.deleteIdleView.hidden = false;
       els.deleteConfirmBox.hidden = true;
-      els.deleteHelperText.textContent = "Arrastra aquí un componente de la línea";
+      els.deleteHelperText.textContent = "Arrastra aquí un componente para eliminarlo";
       return;
     }
 
-    const target = state.pipeline.find((n) => n.uid === state.pendingDeleteUid);
+    const { source, id } = state.pendingDelete;
+    const target =
+      source === "pipeline"
+        ? state.pipeline.find((n) => n.uid === id)
+        : state.warehouse.find((w) => w.id === id);
+
     if (!target) {
-      state.pendingDeleteUid = null;
+      state.pendingDelete = null;
       renderDeleteZone();
       return;
     }
@@ -823,31 +856,49 @@
     els.deleteZone.classList.add("is-confirming");
     els.deleteIdleView.hidden = true;
     els.deleteConfirmBox.hidden = false;
-    els.deleteConfirmText.textContent = `¿Eliminar "${target.name}" de la línea de pipeline?`;
+    els.deleteConfirmText.textContent =
+      source === "pipeline"
+        ? `¿Eliminar "${target.name}" de la línea de pipeline?`
+        : `¿Eliminar "${target.name}" del almacén de componentes?`;
   }
 
   function renderWarehouse() {
     els.warehouseList.innerHTML = "";
+    const count = state.warehouse.length;
+    if (els.warehouseCount) {
+      els.warehouseCount.textContent = String(count);
+    }
+    if (els.warehouseEmptyHint) {
+      els.warehouseEmptyHint.hidden = count > 0;
+    }
 
     state.warehouse.forEach((item) => {
       const card = document.createElement("div");
       card.className = "warehouse-item";
       if (item.origin === "chat") card.classList.add("is-from-chat");
+      if (item.origin === "parked") card.classList.add("is-parked");
       if (state.editTarget && state.editTarget.type === "warehouse" && state.editTarget.id === item.id) {
         card.classList.add("is-selected");
       }
+      if (state.pendingDelete && state.pendingDelete.source === "warehouse" && state.pendingDelete.id === item.id) {
+        card.classList.add("is-pending-delete");
+      }
 
-      card.draggable = true;
       card.dataset.templateId = item.id;
       card.dataset.phaseType = item.phaseType;
       card.setAttribute("role", "button");
       card.setAttribute("tabindex", "0");
       card.setAttribute(
         "aria-label",
-        `${item.name}, fase ${item.phaseType}, capacidad ${formatEvs(item.capacity)}. Arrastra a la línea o haz clic para configurar.`
+        `${item.name}, fase ${item.phaseType}, capacidad ${formatEvs(item.capacity)}. Arrastra libremente al flujo o haz clic para configurar.`
       );
 
-      const badgeHtml = item.origin === "chat" ? `<span class="origin-badge">Chat</span>` : "";
+      let badgeHtml = "";
+      if (item.origin === "chat") {
+        badgeHtml = `<span class="origin-badge">Chat</span>`;
+      } else if (item.origin === "parked") {
+        badgeHtml = `<span class="origin-badge is-parked-badge">Guardado</span>`;
+      }
 
       card.innerHTML = `
         <div class="warehouse-meta">
@@ -863,12 +914,12 @@
         <span class="warehouse-capacity">${formatEvs(item.capacity)}</span>
       `;
 
-      card.addEventListener("dragstart", (event) => {
-        startDrag(event, { source: "warehouse", id: item.id }, card);
-      });
-      card.addEventListener("dragend", endDrag);
-
       card.addEventListener("click", () => {
+        const dist = parseFloat(card.dataset.lastDragDist || "0");
+        if (dist >= 6) {
+          card.dataset.lastDragDist = "0";
+          return;
+        }
         openEditForm("warehouse", item.id);
       });
 
@@ -1505,8 +1556,9 @@
   }
 
   function addWarehouseItemToPipeline(templateId, insertIndex) {
-    const tpl = state.warehouse.find((item) => item.id === templateId);
-    if (!tpl) return;
+    const tplIdx = state.warehouse.findIndex((item) => item.id === templateId);
+    if (tplIdx === -1) return;
+    const tpl = state.warehouse[tplIdx];
 
     resetStressResults();
 
@@ -1519,6 +1571,10 @@
       status: null
     };
 
+    if (tpl.origin === "parked") {
+      state.warehouse.splice(tplIdx, 1);
+    }
+
     const index = typeof insertIndex === "number" ? insertIndex : state.pipeline.length;
     state.pipeline.splice(index, 0, newNode);
 
@@ -1527,9 +1583,239 @@
     }
 
     renderPipeline();
+    renderWarehouse();
     if (state.rightView === "discover") {
       renderRightWorkspace();
     }
+  }
+
+  function parkPipelineNodeToWarehouse(nodeUid, clientY) {
+    const fromIndex = state.pipeline.findIndex((n) => n.uid === nodeUid);
+    if (fromIndex === -1) return;
+
+    const [removed] = state.pipeline.splice(fromIndex, 1);
+    if (state.pendingDelete && state.pendingDelete.source === "pipeline" && state.pendingDelete.id === nodeUid) {
+      state.pendingDelete = null;
+    }
+    if (state.editTarget && state.editTarget.type === "pipeline" && state.editTarget.id === nodeUid) {
+      closeComponentFormSilent();
+    }
+
+    const parkedItem = {
+      id: `tpl-parked-${nextUid++}`,
+      name: removed.name,
+      phaseType: removed.phaseType,
+      capacity: removed.capacity,
+      origin: "parked"
+    };
+
+    const insertIdx = computeWarehouseDropIndex(clientY);
+    state.warehouse.splice(insertIdx, 0, parkedItem);
+
+    ensureActiveNodeValid();
+    resetStressResults();
+    renderPipeline();
+    renderWarehouse();
+    renderDeleteZone();
+    renderRightWorkspace();
+  }
+
+  function computeWarehouseDropIndex(clientY, excludeId) {
+    const cards = Array.from(els.warehouseList.querySelectorAll(".warehouse-item")).filter(
+      (el) => !excludeId || el.dataset.templateId !== excludeId
+    );
+    if (cards.length === 0) return 0;
+
+    for (let i = 0; i < cards.length; i += 1) {
+      const rect = cards[i].getBoundingClientRect();
+      if (clientY < rect.top + rect.height / 2) {
+        return i;
+      }
+    }
+    return cards.length;
+  }
+
+  function reorderWarehouseItem(itemId, clientY) {
+    const fromIndex = state.warehouse.findIndex((w) => w.id === itemId);
+    if (fromIndex === -1) return;
+
+    const targetIndex = computeWarehouseDropIndex(clientY, itemId);
+    const [moved] = state.warehouse.splice(fromIndex, 1);
+    state.warehouse.splice(targetIndex, 0, moved);
+    renderWarehouse();
+  }
+
+  function isPointerOrRectInZone(zoneEl, clientX, clientY, proxyRect, margin) {
+    if (!zoneEl) return false;
+    const m = margin || 0;
+    const z = zoneEl.getBoundingClientRect();
+    if (z.width === 0 || z.height === 0) return false;
+
+    const pointerInside =
+      clientX >= z.left - m &&
+      clientX <= z.right + m &&
+      clientY >= z.top - m &&
+      clientY <= z.bottom + m;
+
+    if (pointerInside) return true;
+    if (!proxyRect) return false;
+
+    const centerX = proxyRect.left + proxyRect.width / 2;
+    const centerY = proxyRect.top + proxyRect.height / 2;
+    return (
+      centerX >= z.left - m &&
+      centerX <= z.right + m &&
+      centerY >= z.top - m &&
+      centerY <= z.bottom + m
+    );
+  }
+
+  function setupLeftPanelInteractions() {
+    if (typeof window.interact !== "function") return;
+
+    window.interact(".pipeline-node, .warehouse-item").draggable({
+      ignoreFrom: ".node-edit-btn, button",
+      inertia: false,
+      listeners: {
+        start(event) {
+          const originEl = event.target;
+          const isPipeline = originEl.classList.contains("pipeline-node");
+          const source = isPipeline ? "pipeline" : "warehouse";
+          const id = isPipeline ? originEl.dataset.nodeUid : originEl.dataset.templateId;
+          const rect = originEl.getBoundingClientRect();
+
+          const proxyEl = originEl.cloneNode(true);
+          proxyEl.removeAttribute("id");
+          proxyEl.classList.remove("is-dragging");
+          proxyEl.classList.add("left-drag-proxy");
+          proxyEl.style.width = `${rect.width}px`;
+          proxyEl.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
+          document.body.appendChild(proxyEl);
+
+          originEl.classList.add("is-dragging");
+          originEl.dataset.lastDragDist = "0";
+
+          state.leftDragSession = {
+            source,
+            id,
+            originEl,
+            proxyEl,
+            baseX: rect.left,
+            baseY: rect.top,
+            dx: 0,
+            dy: 0,
+            totalDist: 0,
+            dropIndex: null
+          };
+        },
+
+        move(event) {
+          const session = state.leftDragSession;
+          if (!session) return;
+
+          session.dx += event.dx;
+          session.dy += event.dy;
+          session.totalDist += Math.hypot(event.dx, event.dy);
+
+          const nextX = session.baseX + session.dx;
+          const nextY = session.baseY + session.dy;
+          session.proxyEl.style.transform = `translate(${nextX}px, ${nextY}px)`;
+
+          const proxyRect = session.proxyEl.getBoundingClientRect();
+          const overDelete = isPointerOrRectInZone(els.deleteZone, event.clientX, event.clientY, proxyRect, 6);
+          const overWarehouse =
+            !overDelete && isPointerOrRectInZone(els.warehouseZone, event.clientX, event.clientY, proxyRect, 6);
+          const overPipeline =
+            !overDelete &&
+            !overWarehouse &&
+            isPointerOrRectInZone(els.pipelineTrack, event.clientX, event.clientY, proxyRect, 6);
+
+          els.deleteZone.classList.toggle("is-drag-over", overDelete);
+          session.proxyEl.classList.toggle("is-delete-preview", overDelete);
+          if (!state.pendingDelete) {
+            els.deleteHelperText.textContent = overDelete
+              ? "Suelta para confirmar la eliminación"
+              : "Arrastra aquí un componente para eliminarlo";
+          }
+
+          els.warehouseZone.classList.toggle("is-drop-active", overWarehouse);
+          session.proxyEl.classList.toggle("is-compressing-preview", overWarehouse && session.source === "pipeline");
+
+          els.pipelineTrack.classList.toggle("is-drag-over", overPipeline);
+          if (overPipeline) {
+            const nextIndex = computePipelineDropIndex(event.clientY);
+            if (nextIndex !== session.dropIndex) {
+              session.dropIndex = nextIndex;
+              updateDropIndicator(nextIndex);
+            }
+          } else if (session.dropIndex !== null) {
+            session.dropIndex = null;
+            removeDropIndicator();
+          }
+        },
+
+        end(event) {
+          const session = state.leftDragSession;
+          if (!session) return;
+
+          const proxyRect = session.proxyEl.getBoundingClientRect();
+          const overDelete = isPointerOrRectInZone(els.deleteZone, event.clientX, event.clientY, proxyRect, 6);
+          const overWarehouse =
+            !overDelete && isPointerOrRectInZone(els.warehouseZone, event.clientX, event.clientY, proxyRect, 6);
+          const overPipeline =
+            !overDelete &&
+            !overWarehouse &&
+            isPointerOrRectInZone(els.pipelineTrack, event.clientX, event.clientY, proxyRect, 6);
+
+          const { source, id, originEl, proxyEl, totalDist, dropIndex } = session;
+          originEl.dataset.lastDragDist = String(totalDist);
+
+          if (proxyEl && proxyEl.parentNode) {
+            proxyEl.parentNode.removeChild(proxyEl);
+          }
+          originEl.classList.remove("is-dragging");
+          els.deleteZone.classList.remove("is-drag-over");
+          els.warehouseZone.classList.remove("is-drop-active");
+          els.pipelineTrack.classList.remove("is-drag-over");
+          removeDropIndicator();
+          if (!state.pendingDelete) {
+            els.deleteHelperText.textContent = "Arrastra aquí un componente para eliminarlo";
+          }
+          state.leftDragSession = null;
+
+          if (totalDist < 6) {
+            return;
+          }
+
+          if (overDelete) {
+            state.pendingDelete = { source, id };
+            renderPipeline();
+            renderWarehouse();
+            renderDeleteZone();
+            els.confirmDeleteBtn.focus();
+            return;
+          }
+
+          if (overWarehouse) {
+            if (source === "pipeline") {
+              parkPipelineNodeToWarehouse(id, event.clientY);
+            } else {
+              reorderWarehouseItem(id, event.clientY);
+            }
+            return;
+          }
+
+          if (overPipeline) {
+            const dropAt = dropIndex !== null ? dropIndex : computePipelineDropIndex(event.clientY);
+            if (source === "pipeline") {
+              reorderPipelineNode(id, dropAt);
+            } else {
+              addWarehouseItemToPipeline(id, dropAt);
+            }
+          }
+        }
+      }
+    });
   }
 
   function reorderPipelineNode(nodeUid, rawTargetIndex) {
@@ -1618,7 +1904,7 @@
         event.dataTransfer.dropEffect = "move";
       }
       els.deleteZone.classList.add("is-drag-over");
-      if (!state.pendingDeleteUid) {
+      if (!state.pendingDelete) {
         els.deleteHelperText.textContent = "Suelta para confirmar la eliminación";
       }
     });
@@ -1626,8 +1912,8 @@
     els.deleteZone.addEventListener("dragleave", (event) => {
       if (!els.deleteZone.contains(event.relatedTarget)) {
         els.deleteZone.classList.remove("is-drag-over");
-        if (!state.pendingDeleteUid) {
-          els.deleteHelperText.textContent = "Arrastra aquí un componente de la línea";
+        if (!state.pendingDelete) {
+          els.deleteHelperText.textContent = "Arrastra aquí un componente para eliminarlo";
         }
       }
     });
@@ -1640,43 +1926,62 @@
       state.dragState = null;
       state.dropIndex = null;
 
-      if (!payload || payload.source !== "pipeline") {
+      if (!payload || (payload.source !== "pipeline" && payload.source !== "warehouse")) {
         renderPipeline();
         return;
       }
 
-      state.pendingDeleteUid = payload.id;
+      state.pendingDelete = { source: payload.source, id: payload.id };
       renderPipeline();
+      renderWarehouse();
       renderDeleteZone();
       els.confirmDeleteBtn.focus();
     });
 
     els.confirmDeleteBtn.addEventListener("click", () => {
-      if (!state.pendingDeleteUid) return;
-      const targetUid = state.pendingDeleteUid;
-      const removed = state.pipeline.find((n) => n.uid === targetUid);
+      if (!state.pendingDelete) return;
+      const { source, id } = state.pendingDelete;
+      state.pendingDelete = null;
 
-      state.pipeline = state.pipeline.filter((n) => n.uid !== targetUid);
-      state.pendingDeleteUid = null;
+      if (source === "pipeline") {
+        const removed = state.pipeline.find((n) => n.uid === id);
+        state.pipeline = state.pipeline.filter((n) => n.uid !== id);
 
-      if (state.editTarget && state.editTarget.type === "pipeline" && state.editTarget.id === targetUid) {
+        if (state.editTarget && state.editTarget.type === "pipeline" && state.editTarget.id === id) {
+          closeComponentForm();
+        }
+
+        ensureActiveNodeValid();
+        resetStressResults();
+        renderPipeline();
+        renderDeleteZone();
+        renderRightWorkspace();
+
+        if (removed) {
+          showStressMessage(`Componente "${removed.name}" eliminado de la línea.`, "summary-info");
+        }
+        return;
+      }
+
+      const removedItem = state.warehouse.find((w) => w.id === id);
+      state.warehouse = state.warehouse.filter((w) => w.id !== id);
+
+      if (state.editTarget && state.editTarget.type === "warehouse" && state.editTarget.id === id) {
         closeComponentForm();
       }
 
-      ensureActiveNodeValid();
-      resetStressResults();
-      renderPipeline();
+      renderWarehouse();
       renderDeleteZone();
-      renderRightWorkspace();
 
-      if (removed) {
-        showStressMessage(`Componente "${removed.name}" eliminado de la línea.`, "summary-info");
+      if (removedItem) {
+        showStressMessage(`Componente "${removedItem.name}" eliminado del almacén.`, "summary-info");
       }
     });
 
     els.cancelDeleteBtn.addEventListener("click", () => {
-      state.pendingDeleteUid = null;
+      state.pendingDelete = null;
       renderPipeline();
+      renderWarehouse();
       renderDeleteZone();
     });
   }
@@ -2114,6 +2419,15 @@
 
     els.runStressBtn.addEventListener("click", runStressTest);
 
+    // Controles superiores de la barra divisoria central
+    els.toggleLeftPanelBtn.addEventListener("click", () => {
+      setLeftPanelCollapsed(!state.leftCollapsed);
+    });
+
+    els.dividerAddComponentBtn.addEventListener("click", () => {
+      openCreateForm();
+    });
+
     // Botón Descubrir del divisor central
     els.navDiscoverBtn.addEventListener("click", () => {
       state.rightView = "discover";
@@ -2147,9 +2461,10 @@
 
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
-      if (state.pendingDeleteUid) {
-        state.pendingDeleteUid = null;
+      if (state.pendingDelete) {
+        state.pendingDelete = null;
         renderPipeline();
+        renderWarehouse();
         renderDeleteZone();
       } else if (state.formOpen) {
         closeComponentForm();
@@ -2165,6 +2480,7 @@
     renderInitialConversation();
     renderRightWorkspace();
     setupDragZones();
+    setupLeftPanelInteractions();
     setupDiscoverInteractions();
     bindEvents();
   }

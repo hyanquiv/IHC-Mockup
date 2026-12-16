@@ -7,9 +7,9 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <!-- PANEL IZQUIERDO (30% en escritorio) -->
-    <aside class="left-panel" aria-label="DATAFORGE: Control de carga, línea de pipeline y almacén de componentes">
+  <div id="app-shell" class="app-shell">
+    <!-- PANEL IZQUIERDO OSCURO (30% en escritorio, colapsable) -->
+    <aside id="left-panel" class="left-panel" aria-label="DATAFORGE: Control de carga, línea de pipeline, almacén de componentes y eliminación">
       <header class="brand-header">
         <h1 class="brand-title">DATAFORGE</h1>
       </header>
@@ -49,13 +49,13 @@
         <div id="stress-summary" class="stress-summary" role="status" aria-live="polite" hidden></div>
       </section>
 
-      <!-- Bloque 2: Línea de Pipeline (Drag & Drop + Selección de fase activa) -->
+      <!-- Bloque 2: Línea de Pipeline (Point & Drag libre con interact.js + Selección de fase activa) -->
       <section class="panel-block pipeline-block" aria-labelledby="pipeline-section-title">
         <div class="block-header">
           <h2 id="pipeline-section-title" class="block-title">Línea de pipeline</h2>
           <span id="pipeline-count" class="count-pill">2 etapas</span>
         </div>
-        <p class="block-hint">Haz clic en una etapa para explorarla en Descubrir. Arrastra para agregar o reordenar.</p>
+        <p class="block-hint">Haz clic en una etapa para explorarla en Descubrir. Arrastra libremente para reordenar, guardar o eliminar.</p>
 
         <div id="pipeline-track" class="pipeline-track" aria-label="Secuencia lineal del pipeline">
           <div id="pipeline-flow-packet" class="pipeline-flow-packet" aria-hidden="true" hidden></div>
@@ -63,7 +63,23 @@
         </div>
       </section>
 
-      <!-- Bloque 3: Zona de Eliminación con Confirmación -->
+      <!-- Bloque 3: Zona de Almacenaje de Componentes -->
+      <section id="warehouse-zone" class="panel-block warehouse-block" aria-labelledby="warehouse-section-title">
+        <div class="block-header">
+          <h2 id="warehouse-section-title" class="block-title">Almacén de componentes</h2>
+          <div class="block-header-right">
+            <span id="warehouse-count" class="count-pill">4</span>
+            <button type="button" id="warehouse-define-btn" class="btn-link" title="Abrir chat para definir un nuevo componente">+ Nuevo</button>
+          </div>
+        </div>
+        <p class="block-hint">Arrastra componentes entre el flujo y esta bandeja para guardarlos o reutilizarlos. Haz clic para configurar.</p>
+        <div id="warehouse-list" class="warehouse-list" aria-label="Componentes guardados y de ejemplo para arrastrar"></div>
+        <div id="warehouse-empty-hint" class="warehouse-empty-hint" hidden>
+          Arrastra aquí cualquier componente del flujo para aparcarlo temporalmente
+        </div>
+      </section>
+
+      <!-- Bloque 4: Zona de Eliminación con Confirmación -->
       <section class="panel-block delete-block" aria-labelledby="delete-section-title">
         <h2 id="delete-section-title" class="sr-only">Zona de eliminación de componentes</h2>
         <div id="delete-zone" class="delete-zone" aria-label="Eliminar componente arrastrándolo aquí">
@@ -73,7 +89,7 @@
             </svg>
             <div class="delete-copy">
               <strong class="delete-title">Eliminar componente</strong>
-              <span id="delete-helper-text" class="delete-helper">Arrastra aquí un componente de la línea</span>
+              <span id="delete-helper-text" class="delete-helper">Arrastra aquí un componente para eliminarlo</span>
             </div>
           </div>
 
@@ -86,63 +102,92 @@
           </div>
         </div>
       </section>
-
-      <!-- Bloque 4: Almacén de Componentes de Ejemplo -->
-      <section class="panel-block warehouse-block" aria-labelledby="warehouse-section-title">
-        <div class="block-header">
-          <h2 id="warehouse-section-title" class="block-title">Almacén de ejemplos</h2>
-          <button type="button" id="warehouse-define-btn" class="btn-link" title="Abrir chat para definir un nuevo componente">+ Nuevo</button>
-        </div>
-        <p class="block-hint">Arrastra un ejemplo hacia la línea del pipeline o haz clic para configurar su capacidad.</p>
-        <div id="warehouse-list" class="warehouse-list" aria-label="Componentes disponibles para arrastrar"></div>
-      </section>
     </aside>
 
-    <!-- DIVISOR VERTICAL CENTRAL CON 3 BOTONES DE ICONO -->
-    <nav class="center-divider" aria-label="Navegación de vistas de fase">
-      <button
-        type="button"
-        id="nav-discover-btn"
-        class="divider-btn is-active"
-        title="Descubrir"
-        aria-label="Descubrir"
-        aria-pressed="true"
-      >
-        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.75" stroke="currentColor" stroke-width="1.8"/>
-          <polygon points="15.7,8.3 13.7,13.7 8.3,15.7 10.3,10.3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18"/>
-        </svg>
-      </button>
+    <!-- DIVISOR VERTICAL CENTRAL BICOLOR: CONTROLES ARRIBA | EMBLEMA D EN CENTRO | 3 BOTONES ABAJO -->
+    <nav class="center-divider" aria-label="Controles del panel y navegación de vistas">
+      <!-- Cabecera oscura del divisor: colapsar/expandir y + nuevo componente -->
+      <div class="divider-top-controls">
+        <button
+          type="button"
+          id="toggle-left-panel-btn"
+          class="divider-control-btn"
+          title="Colapsar panel izquierdo"
+          aria-label="Colapsar panel izquierdo"
+          aria-controls="left-panel"
+          aria-expanded="true"
+        >
+          <svg class="divider-icon collapse-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+            <line x1="9.5" y1="4.5" x2="9.5" y2="19.5" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M15.5 9.5L13 12L15.5 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
 
-      <button
-        type="button"
-        id="nav-decisions-btn"
-        class="divider-btn"
-        title="Decisiones y ajustes (próximo paso)"
-        aria-label="Decisiones y ajustes (próximo paso)"
-        disabled
-      >
-        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M4.5 7.5H19.5M4.5 12H19.5M4.5 16.5H19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-          <circle cx="9" cy="7.5" r="2.1" fill="currentColor"/>
-          <circle cx="15" cy="12" r="2.1" fill="currentColor"/>
-          <circle cx="11" cy="16.5" r="2.1" fill="currentColor"/>
-        </svg>
-      </button>
+        <button
+          type="button"
+          id="divider-add-component-btn"
+          class="divider-control-btn divider-add-btn"
+          title="Añadir nuevo componente"
+          aria-label="Añadir nuevo componente"
+        >
+          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
 
-      <button
-        type="button"
-        id="nav-code-btn"
-        class="divider-btn"
-        title="Código y terminal (próximo paso)"
-        aria-label="Código y terminal (próximo paso)"
-        disabled
-      >
-        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="3.5" y="4.75" width="17" height="14.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
-          <path d="M7.75 9.8L10.25 12L7.75 14.2M12.5 14.2H16.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>
+      <!-- Centro exacto: Emblema D asentado sobre la división bicolor -->
+      <div class="divider-emblem" aria-label="DATAFORGE" title="DATAFORGE">
+        <span class="divider-emblem-letter" aria-hidden="true">D</span>
+      </div>
+
+      <!-- Zona inferior: 3 botones de navegación de vistas -->
+      <div class="divider-bottom-nav">
+        <button
+          type="button"
+          id="nav-discover-btn"
+          class="divider-btn is-active"
+          title="Descubrir"
+          aria-label="Descubrir"
+          aria-pressed="true"
+        >
+          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.75" stroke="currentColor" stroke-width="1.8"/>
+            <polygon points="15.7,8.3 13.7,13.7 8.3,15.7 10.3,10.3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18"/>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="nav-decisions-btn"
+          class="divider-btn"
+          title="Decisiones y ajustes (próximo paso)"
+          aria-label="Decisiones y ajustes (próximo paso)"
+          disabled
+        >
+          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4.5 7.5H19.5M4.5 12H19.5M4.5 16.5H19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="9" cy="7.5" r="2.1" fill="currentColor"/>
+            <circle cx="15" cy="12" r="2.1" fill="currentColor"/>
+            <circle cx="11" cy="16.5" r="2.1" fill="currentColor"/>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="nav-code-btn"
+          class="divider-btn"
+          title="Código y terminal (próximo paso)"
+          aria-label="Código y terminal (próximo paso)"
+          disabled
+        >
+          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3.5" y="4.75" width="17" height="14.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M7.75 9.8L10.25 12L7.75 14.2M12.5 14.2H16.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
     </nav>
 
     <!-- PANEL DERECHO (70%): Lienzo Descubrir + Chat de Definición accesible -->
