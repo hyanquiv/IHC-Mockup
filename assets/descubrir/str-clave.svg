@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f5f3ff" stroke="#dbe4f0"/>
+  
+    <rect x="14" y="22" width="44" height="22" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/>
+    <text x="36" y="36" text-anchor="middle" fill="#1e40af" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Key A</text>
+    <rect x="14" y="70" width="44" height="22" rx="5" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/>
+    <text x="36" y="84" text-anchor="middle" fill="#92400e" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Key B</text>
+    <path d="M58 33 H102 M58 81 H102" stroke="#64748b" stroke-width="1.8"/>
+    <rect x="104" y="18" width="140" height="30" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="128" y="36" fill="#1e40af" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Fila A:</text>
+    <circle cx="164" cy="33" r="6" fill="#3b82f6"/><circle cx="184" cy="33" r="6" fill="#2563eb"/><circle cx="204" cy="33" r="6" fill="#1d4ed8"/>
+    <rect x="104" y="66" width="140" height="30" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+    <text x="128" y="84" fill="#92400e" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Fila B:</text>
+    <circle cx="164" cy="81" r="6" fill="#fbbf24"/><circle cx="184" cy="81" r="6" fill="#f59e0b"/>
+  
+</svg>

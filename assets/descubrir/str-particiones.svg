@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f5f3ff" stroke="#dbe4f0"/>
+  
+    <rect x="14" y="42" width="46" height="32" rx="7" fill="#7c3aed"/>
+    <text x="37" y="61" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Tópico</text>
+    <path d="M60 58 L84 28 M60 58 H84 M60 58 L84 88" stroke="#7c3aed" stroke-width="1.8"/>
+    <rect x="86" y="16" width="158" height="22" rx="6" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.4"/>
+    <text x="104" y="30" fill="#5b21b6" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">P0</text>
+    <rect x="124" y="21" width="22" height="12" rx="3" fill="#c4b5fd"/><rect x="150" y="21" width="22" height="12" rx="3" fill="#a78bfa"/><rect x="176" y="21" width="22" height="12" rx="3" fill="#8b5cf6"/>
+    <rect x="86" y="47" width="158" height="22" rx="6" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.4"/>
+    <text x="104" y="61" fill="#5b21b6" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">P1</text>
+    <rect x="124" y="52" width="22" height="12" rx="3" fill="#c4b5fd"/><rect x="150" y="52" width="22" height="12" rx="3" fill="#a78bfa"/><rect x="176" y="52" width="22" height="12" rx="3" fill="#8b5cf6"/>
+    <rect x="86" y="78" width="158" height="22" rx="6" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.4"/>
+    <text x="104" y="92" fill="#5b21b6" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">P2</text>
+    <rect x="124" y="83" width="22" height="12" rx="3" fill="#c4b5fd"/><rect x="150" y="83" width="22" height="12" rx="3" fill="#a78bfa"/>
+  
+</svg>

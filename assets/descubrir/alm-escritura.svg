@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f0fdf4" stroke="#dbe4f0"/>
+  
+    <rect x="16" y="28" width="66" height="58" rx="7" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="49" y="52" text-anchor="middle" fill="#166534" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Micro-lote</text>
+    <text x="49" y="66" text-anchor="middle" fill="#64748b" font-size="8" font-family="Segoe UI, Arial">Cada 5s</text>
+    <path d="M82 57 H112" stroke="#16a34a" stroke-width="2"/>
+    <polygon points="110,52 119,57 110,62" fill="#16a34a"/>
+    <rect x="122" y="24" width="122" height="66" rx="8" fill="#16a34a"/>
+    <text x="183" y="48" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="700" font-family="Segoe UI, Arial">Data Lake / Parquet</text>
+    <text x="183" y="64" text-anchor="middle" fill="#dcfce7" font-size="8.5" font-family="Segoe UI, Arial">Alta tasa ev/s + Frescura</text>
+  
+</svg>

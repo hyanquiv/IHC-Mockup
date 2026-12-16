@@ -40,7 +40,11 @@
         "ing-captura": {
           id: "ing-captura",
           title: "Captura de fuentes",
-          defaultPos: { x: 20, y: 20 },
+          defaultPos: { x: 18, y: 16 },
+          image: "assets/descubrir/ing-captura.svg",
+          imageAlt: "Ilustración de captura de fuentes hacia la puerta de ingesta",
+          analogy:
+            "Como la recepción de un centro logístico donde llegan camiones de distintos proveedores y todos pasan ordenadamente por un único control de entrada.",
           segments: [
             "Recibe flujos continuos desde dispositivos, APIs y bases origen mediante ",
             { label: "conectores de entrada", target: "ing-conectores" },
@@ -52,7 +56,11 @@
         "ing-serializacion": {
           id: "ing-serializacion",
           title: "Serialización y esquemas",
-          defaultPos: { x: 296, y: 20 },
+          defaultPos: { x: 322, y: 16 },
+          image: "assets/descubrir/ing-serializacion.svg",
+          imageAlt: "Ilustración de serialización binaria Avro frente a JSON",
+          analogy:
+            "Como usar códigos cortos en una comanda de cocina en lugar de escribir toda la receta completa en cada pedido.",
           segments: [
             "Transforma los mensajes entrantes en formatos compactos (JSON, Avro o Protobuf) aplicando ",
             { label: "validación de esquema", target: "ing-esquemas" },
@@ -64,6 +72,10 @@
         "ing-conectores": {
           id: "ing-conectores",
           title: "Conectores de entrada",
+          image: "assets/descubrir/ing-conectores.svg",
+          imageAlt: "Ilustración de adaptadores HTTP, MQTT y CDC",
+          analogy:
+            "Como un adaptador universal de corriente que permite enchufar aparatos de distintos países sin cambiar el cableado interno de tu casa.",
           segments: [
             "Adaptadores pull y push (HTTP, MQTT, CDC) que desacoplan las fuentes productoras y gestionan ",
             { label: "políticas de reintento", target: "ing-reintentos" },
@@ -73,6 +85,10 @@
         "ing-contrapresion": {
           id: "ing-contrapresion",
           title: "Control de contrapresión",
+          image: "assets/descubrir/ing-contrapresion.svg",
+          imageAlt: "Ilustración de válvula de contrapresión regulando el flujo",
+          analogy:
+            "Como un semáforo en la entrada de una autopista: dosifica el ingreso de autos cuando hay congestión adelante para evitar que toda la vía colapse.",
           segments: [
             "Regula la tasa de admisión cuando etapas posteriores se acercan a su límite en ev/s, apoyándose en un ",
             { label: "buffer de entrada", target: "ing-buffer" },
@@ -82,6 +98,10 @@
         "ing-esquemas": {
           id: "ing-esquemas",
           title: "Validación de esquema",
+          image: "assets/descubrir/ing-esquemas.svg",
+          imageAlt: "Ilustración de validación de esquema y desvío a DLQ",
+          analogy:
+            "Como un inspector de aduanas que revisa que cada paquete tenga etiqueta, peso y destino válidos antes de dejarlo subir al avión.",
           segments: [
             "Verifica tipos, campos obligatorios y versiones mediante un registro de esquemas, desviando registros corruptos hacia una ",
             { label: "cola de errores (DLQ)", target: "ing-dlq" },
@@ -91,6 +111,10 @@
         "ing-lotes": {
           id: "ing-lotes",
           title: "Compresión por lotes",
+          image: "assets/descubrir/ing-lotes.svg",
+          imageAlt: "Ilustración de agrupación y compresión de micro-lotes",
+          analogy:
+            "Como llenar una caja con 50 cartas y sellarla al vacío antes de enviarla en camión, en vez de despachar un camión por cada carta suelta.",
           segments: [
             "Agrupa múltiples eventos pequeños en bloques comprimidos (LZ4 o Snappy) para multiplicar el rendimiento en red a cambio de unos milisegundos de latencia."
           ]
@@ -98,6 +122,10 @@
         "ing-reintentos": {
           id: "ing-reintentos",
           title: "Políticas de reintento",
+          image: "assets/descubrir/ing-reintentos.svg",
+          imageAlt: "Ilustración de reintentos con espera exponencial",
+          analogy:
+            "Como volver a llamar por teléfono esperando primero 1 minuto, luego 2 y luego 4 cuando la línea está ocupada, en lugar de marcar sin parar cada segundo.",
           segments: [
             "Combina espera exponencial (exponential backoff) con claves de idempotencia para recuperar entregas fallidas sin duplicar eventos."
           ]
@@ -105,6 +133,10 @@
         "ing-buffer": {
           id: "ing-buffer",
           title: "Buffer de entrada",
+          image: "assets/descubrir/ing-buffer.svg",
+          imageAlt: "Ilustración de buffer de entrada absorbiendo ráfagas",
+          analogy:
+            "Como la sala de espera de un consultorio: absorbe la llegada repentina de varios pacientes para que el médico atienda a un ritmo estable.",
           segments: [
             "Cola temporal en memoria o disco rápido que absorbe micro-ráfagas de tráfico antes de emitir lotes estables hacia el bus de streaming."
           ]
@@ -112,6 +144,10 @@
         "ing-dlq": {
           id: "ing-dlq",
           title: "Cola de errores (DLQ)",
+          image: "assets/descubrir/ing-dlq.svg",
+          imageAlt: "Ilustración de cola de errores DLQ aislada del flujo principal",
+          analogy:
+            "Como la oficina de paquetes con dirección ilegible en el correo: se apartan para revisarlos después sin detener el reparto del resto de cartas.",
           segments: [
             "Canal aislado donde se almacenan eventos malformados para auditoría y reprocesamiento posterior sin interrumpir el flujo principal."
           ]
@@ -127,7 +163,11 @@
         "str-particiones": {
           id: "str-particiones",
           title: "Tópicos y particiones",
-          defaultPos: { x: 20, y: 20 },
+          defaultPos: { x: 18, y: 16 },
+          image: "assets/descubrir/str-particiones.svg",
+          imageAlt: "Ilustración de tópico dividido en múltiples particiones paralelas",
+          analogy:
+            "Como abrir varios carriles de peaje en una autopista: muchos autos avanzan en paralelo y se evita el embotellamiento en una sola fila.",
           segments: [
             "Divide el flujo en múltiples carriles mediante ",
             { label: "particionado por clave", target: "str-clave" },
@@ -139,7 +179,11 @@
         "str-durabilidad": {
           id: "str-durabilidad",
           title: "Retención y replicación",
-          defaultPos: { x: 296, y: 20 },
+          defaultPos: { x: 322, y: 16 },
+          image: "assets/descubrir/str-durabilidad.svg",
+          imageAlt: "Ilustración de brokers replicados manteniendo copias sincronizadas",
+          analogy:
+            "Como guardar copias idénticas de un libro contable en 3 bóvedas distintas: si una falla, las otras dos mantienen los datos intactos.",
           segments: [
             "Asegura persistencia ante caídas de nodos combinando ",
             { label: "replicación entre brokers", target: "str-replicacion" },
@@ -151,6 +195,10 @@
         "str-clave": {
           id: "str-clave",
           title: "Particionado por clave",
+          image: "assets/descubrir/str-clave.svg",
+          imageAlt: "Ilustración de particionamiento por clave manteniendo el orden",
+          analogy:
+            "Como las ventanillas de un banco asignadas por inicial del apellido: todas las operaciones de una misma persona van siempre a la misma fila y mantienen su orden exacto.",
           segments: [
             "Envía eventos con la misma entidad a la misma partición para garantizar orden estricto, vigilando posibles ",
             { label: "particiones calientes", target: "str-hot" },
@@ -160,6 +208,10 @@
         "str-grupos": {
           id: "str-grupos",
           title: "Grupos de consumidores",
+          image: "assets/descubrir/str-grupos.svg",
+          imageAlt: "Ilustración de grupo de consumidores leyendo particiones en paralelo",
+          analogy:
+            "Como un equipo de cajeros en un supermercado que se reparten las filas disponibles para despachar más clientes al mismo tiempo sin cobrarse el mismo carrito dos veces.",
           segments: [
             "Instancias coordinadas que se reparten automáticamente las particiones disponibles para multiplicar la capacidad efectiva en ev/s."
           ]
@@ -167,6 +219,10 @@
         "str-replicacion": {
           id: "str-replicacion",
           title: "Replicación entre brokers",
+          image: "assets/descubrir/str-replicacion.svg",
+          imageAlt: "Ilustración de nodos replicados tolerando la caída de un servidor",
+          analogy:
+            "Como tener una copia espejo de las llaves de casa con dos familiares de confianza: si pierdes las tuyas, puedes entrar sin problema.",
           segments: [
             "Mantiene réplicas sincronizadas (ISR) de cada partición en servidores distintos para tolerar fallos sin pérdida de eventos confirmados."
           ]
@@ -174,6 +230,10 @@
         "str-offsets": {
           id: "str-offsets",
           title: "Offsets de lectura",
+          image: "assets/descubrir/str-offsets.svg",
+          imageAlt: "Ilustración de puntero offset marcando el último evento leído",
+          analogy:
+            "Como un separador de páginas en un libro: aunque cierres el libro por un corte de luz, al volver sabes exactamente en qué línea continuar.",
           segments: [
             "Marcadores secuenciales por partición que permiten reanudar la lectura tras un reinicio o reproducir eventos históricos."
           ]
@@ -181,6 +241,10 @@
         "str-hot": {
           id: "str-hot",
           title: "Particiones calientes",
+          image: "assets/descubrir/str-hot.svg",
+          imageAlt: "Ilustración de una partición sobrecargada frente a particiones vacías",
+          analogy:
+            "Como un concierto donde el 90% del público intenta entrar por la puerta A mientras las puertas B y C están vacías.",
           segments: [
             "Desequilibrio provocado cuando una clave concentra demasiado tráfico; se mitiga con salting de claves o particionado compuesto."
           ]
@@ -196,7 +260,11 @@
         "prc-ventanas": {
           id: "prc-ventanas",
           title: "Ventanas temporales",
-          defaultPos: { x: 20, y: 20 },
+          defaultPos: { x: 18, y: 16 },
+          image: "assets/descubrir/prc-ventanas.svg",
+          imageAlt: "Ilustración de bloques de ventanas temporales sobre un flujo continuo",
+          analogy:
+            "Como contar cuántos autos cruzan un peaje cada 10 segundos en tiempo real, en vez de esperar al final del día para revisar todo el cuaderno.",
           segments: [
             "Segmenta flujos infinitos usando ",
             { label: "ventanas fijas y deslizantes", target: "prc-sliding" },
@@ -208,7 +276,11 @@
         "prc-estado": {
           id: "prc-estado",
           title: "Procesamiento con estado",
-          defaultPos: { x: 296, y: 20 },
+          defaultPos: { x: 322, y: 16 },
+          image: "assets/descubrir/prc-estado.svg",
+          imageAlt: "Ilustración de procesamiento con estado respaldado por checkpoints",
+          analogy:
+            "Como guardar partida en un videojuego cada cierto tramo: si ocurre un fallo, continúas desde el último punto guardado sin empezar de cero.",
           segments: [
             "Conserva agregaciones y cruces en memoria respaldados por ",
             { label: "checkpoints distribuidos", target: "prc-checkpoints" },
@@ -220,6 +292,10 @@
         "prc-sliding": {
           id: "prc-sliding",
           title: "Ventanas fijas y deslizantes",
+          image: "assets/descubrir/prc-sliding.svg",
+          imageAlt: "Ilustración de ventanas temporales solapadas",
+          analogy:
+            "Como calcular tu promedio de pasos por cada hora exacta (fija) o revisar cada 5 minutos los pasos de los últimos 15 minutos (deslizante).",
           segments: [
             "Agrupa eventos por intervalos discretos (tumbling) o solapados (sliding) para calcular promedios móviles, tasas y alertas."
           ]
@@ -227,6 +303,10 @@
         "prc-watermarks": {
           id: "prc-watermarks",
           title: "Marcas de agua (Watermarks)",
+          image: "assets/descubrir/prc-watermarks.svg",
+          imageAlt: "Ilustración de watermark delimitando el cierre de ventana ante datos tardíos",
+          analogy:
+            "Como esperar 5 minutos de cortesía tras la hora de cierre de una votación para contar los sobres rezagados antes de publicar el resultado.",
           segments: [
             "Indican hasta qué marca de tiempo se asume que llegaron los eventos, equilibrando latencia de emisión y tolerancia a datos tardíos."
           ]
@@ -234,6 +314,10 @@
         "prc-checkpoints": {
           id: "prc-checkpoints",
           title: "Checkpoints distribuidos",
+          image: "assets/descubrir/prc-checkpoints.svg",
+          imageAlt: "Ilustración de puntos de guardado distribuidos y recuperación tras fallo",
+          analogy:
+            "Como tomar una fotografía periódica del marcador y la posición de todos los jugadores para reanudar el partido exactamente igual tras una pausa.",
           segments: [
             "Instantáneas consistentes del estado interno almacenadas de forma periódica para recuperar cálculos sin empezar desde cero."
           ]
@@ -241,6 +325,10 @@
         "prc-exact": {
           id: "prc-exact",
           title: "Entrega exacta (Exactly-Once)",
+          image: "assets/descubrir/prc-exact.svg",
+          imageAlt: "Ilustración de entrega exacta 1x sin duplicados",
+          analogy:
+            "Como una transferencia bancaria con número de folio único: aunque fallara la conexión y se reintente, el cobro se aplica una sola vez.",
           segments: [
             "Coordina checkpoints con escrituras transaccionales o idempotentes para que cada evento afecte el resultado exactamente una vez."
           ]
@@ -256,7 +344,11 @@
         "alm-formatos": {
           id: "alm-formatos",
           title: "Formatos columnares",
-          defaultPos: { x: 20, y: 20 },
+          defaultPos: { x: 18, y: 16 },
+          image: "assets/descubrir/alm-formatos.svg",
+          imageAlt: "Ilustración de almacenamiento columnar leyendo solo la columna de montos",
+          analogy:
+            "Como ordenar un archivo por columnas (solo fechas o solo montos) para sumar millones de ventas sin tener que leer cada factura entera.",
           segments: [
             "Persiste grandes volúmenes en archivos optimizados (Parquet u ORC) apoyándose en ",
             { label: "particionado físico", target: "alm-particionado" },
@@ -268,7 +360,11 @@
         "alm-escritura": {
           id: "alm-escritura",
           title: "Estrategias de escritura",
-          defaultPos: { x: 296, y: 20 },
+          defaultPos: { x: 322, y: 16 },
+          image: "assets/descubrir/alm-escritura.svg",
+          imageAlt: "Ilustración de escritura en micro-lotes hacia almacenamiento columnar",
+          analogy:
+            "Como archivar comprobantes en carpetas cada pocos minutos en vez de abrir y cerrar el archivador por cada ticket individual.",
           segments: [
             "Combina velocidad sostenida y frescura de datos mediante ",
             { label: "escritura en micro-lotes", target: "alm-microlotes" },
@@ -280,6 +376,10 @@
         "alm-particionado": {
           id: "alm-particionado",
           title: "Particionado físico",
+          image: "assets/descubrir/alm-particionado.svg",
+          imageAlt: "Ilustración de directorios particionados por fecha omitiendo meses innecesarios",
+          analogy:
+            "Como organizar carpetas por año y mes en un estante: si buscas las ventas de diciembre, vas directo a esa carpeta sin revisar todo el año.",
           segments: [
             "Organiza directorios por fecha o categoría (partition pruning) para que las consultas analíticas lean solo la fracción necesaria."
           ]
@@ -287,6 +387,10 @@
         "alm-compactacion": {
           id: "alm-compactacion",
           title: "Compactación de archivos",
+          image: "assets/descubrir/alm-compactacion.svg",
+          imageAlt: "Ilustración de fusión de archivos pequeños en un bloque óptimo de 256 MB",
+          analogy:
+            "Como encuadernar cientos de notas sueltas en un solo volumen bien indexado para encontrar información mucho más rápido.",
           segments: [
             "Fusiona miles de ficheros pequeños generados en streaming en bloques óptimos de 128–256 MB para acelerar escaneos."
           ]
@@ -294,6 +398,10 @@
         "alm-microlotes": {
           id: "alm-microlotes",
           title: "Escritura en micro-lotes",
+          image: "assets/descubrir/alm-microlotes.svg",
+          imageAlt: "Ilustración de agrupación de eventos en micro-lotes antes de escribir en disco",
+          analogy:
+            "Como esperar a llenar una bandeja de platos antes de llevarlos a la cocina en un solo viaje, ahorrando decenas de recorridos cortos.",
           segments: [
             "Agrupa registros durante intervalos breves antes de confirmar en disco, multiplicando la capacidad de escritura en ev/s."
           ]
@@ -301,6 +409,10 @@
         "alm-retencion": {
           id: "alm-retencion",
           title: "Retención y ciclo de vida",
+          image: "assets/descubrir/alm-retencion.svg",
+          imageAlt: "Ilustración de transición entre capa caliente, capa fría y archivo histórico",
+          analogy:
+            "Como tener en tu escritorio los documentos de este mes, guardar los del año pasado en un armario y enviar los más antiguos a una bodega económica.",
           segments: [
             "Traslada automáticamente particiones antiguas a capas frías de menor costo o las purga según reglas de cumplimiento."
           ]
@@ -1156,8 +1268,8 @@
     if (!canvasWidth || !canvasHeight) {
       return { x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(y)) };
     }
-    const maxX = Math.max(8, canvasWidth - (cardW || 258) - 8);
-    const maxY = Math.max(8, canvasHeight - (cardH || 148) - 8);
+    const maxX = Math.max(8, canvasWidth - (cardW || 286) - 8);
+    const maxY = Math.max(8, canvasHeight - (cardH || 280) - 8);
     return {
       x: Math.round(Math.min(maxX, Math.max(8, x))),
       y: Math.round(Math.min(maxY, Math.max(8, y)))
@@ -1171,7 +1283,7 @@
       const def = catalog.cards[entry.id];
       if (!def) return;
 
-      const clamped = clampCardCoords(entry.x, entry.y, 258, 148);
+      const clamped = clampCardCoords(entry.x, entry.y, 286, 280);
       entry.x = clamped.x;
       entry.y = clamped.y;
 
@@ -1198,10 +1310,39 @@
         <span class="drag-grip" aria-hidden="true">⋮⋮</span>
       `;
 
-      const body = buildCardBodyElement(def.segments, phaseState);
-
       card.appendChild(header);
+
+      if (def.image) {
+        const media = document.createElement("div");
+        media.className = "discover-card-media";
+        const img = document.createElement("img");
+        img.className = "discover-card-img";
+        img.src = def.image;
+        img.alt = def.imageAlt || `Ilustración de ${def.title}`;
+        img.draggable = false;
+        media.appendChild(img);
+        card.appendChild(media);
+      }
+
+      const body = buildCardBodyElement(def.segments, phaseState);
       card.appendChild(body);
+
+      if (def.analogy) {
+        const analogyBox = document.createElement("div");
+        analogyBox.className = "discover-analogy-box";
+        analogyBox.innerHTML = `
+          <div class="discover-analogy-label">
+            <svg class="discover-analogy-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 2.5C6.96 2.5 4.5 4.96 4.5 8C4.5 9.95 5.52 11.67 7.06 12.64C7.35 12.82 7.5 13.15 7.5 13.5V14.5C7.5 15.05 7.95 15.5 8.5 15.5H11.5C12.05 15.5 12.5 15.05 12.5 14.5V13.5C12.5 13.15 12.65 12.82 12.94 12.64C14.48 11.67 15.5 9.95 15.5 8C15.5 4.96 13.04 2.5 10 2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M8.25 17.5H11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span>Analogía</span>
+          </div>
+          <p class="discover-analogy-text">${escapeHtml(def.analogy)}</p>
+        `;
+        card.appendChild(analogyBox);
+      }
+
       els.discoverCanvas.appendChild(card);
     });
   }
@@ -1246,8 +1387,8 @@
   function computeNewCardPosition(phaseState, sourceCardEl) {
     const canvasWidth = els.discoverCanvas.clientWidth || 640;
     const canvasHeight = els.discoverCanvas.clientHeight || 420;
-    const cardW = 258;
-    const cardH = 148;
+    const cardW = 286;
+    const cardH = 280;
     const maxX = Math.max(16, canvasWidth - cardW - 16);
     const maxY = Math.max(16, canvasHeight - cardH - 16);
 

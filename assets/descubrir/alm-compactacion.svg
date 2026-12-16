@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f0fdf4" stroke="#dbe4f0"/>
+  
+    <rect x="18" y="24" width="22" height="18" rx="4" fill="#bbf7d0" stroke="#16a34a"/>
+    <rect x="46" y="24" width="22" height="18" rx="4" fill="#bbf7d0" stroke="#16a34a"/>
+    <rect x="18" y="48" width="22" height="18" rx="4" fill="#86efac" stroke="#16a34a"/>
+    <rect x="46" y="48" width="22" height="18" rx="4" fill="#86efac" stroke="#16a34a"/>
+    <rect x="18" y="72" width="22" height="18" rx="4" fill="#4ade80" stroke="#16a34a"/>
+    <rect x="46" y="72" width="22" height="18" rx="4" fill="#4ade80" stroke="#16a34a"/>
+    <path d="M78 57 H116" stroke="#16a34a" stroke-width="2.2"/>
+    <polygon points="114,52 123,57 114,62" fill="#16a34a"/>
+    <rect x="128" y="26" width="112" height="62" rx="9" fill="#16a34a"/>
+    <text x="184" y="54" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700" font-family="Segoe UI, Arial">Bloque 256 MB</text>
+    <text x="184" y="70" text-anchor="middle" fill="#dcfce7" font-size="8.5" font-family="Segoe UI, Arial">Escaneo ultrarrápido</text>
+  
+</svg>

@@ -1472,12 +1472,12 @@ body {
   position: absolute;
   top: 0;
   left: 0;
-  width: 258px;
+  width: 286px;
   background: #ffffff;
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
-  padding: 12px 14px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1517,8 +1517,61 @@ body {
   background: #eff6ff;
 }
 
-.discover-card.is-compressing-preview .discover-card-body {
+.discover-card.is-compressing-preview .discover-card-media,
+.discover-card.is-compressing-preview .discover-card-body,
+.discover-card.is-compressing-preview .discover-analogy-box {
   display: none;
+}
+
+.discover-card-media {
+  width: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.discover-card-img {
+  width: 100%;
+  height: 114px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.discover-analogy-box {
+  background: #f8fafc;
+  border: 1px solid #dbe4f0;
+  border-left: 3px solid #3b82f6;
+  border-radius: 8px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.discover-analogy-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #1d4ed8;
+}
+
+.discover-analogy-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.discover-analogy-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
 }
 
 .discover-card-header {

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#fffbeb" stroke="#dbe4f0"/>
+  
+    <rect x="18" y="38" width="54" height="36" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+    <text x="45" y="59" text-anchor="middle" fill="#92400e" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Evento #7</text>
+    <path d="M72 56 H104" stroke="#16a34a" stroke-width="2"/>
+    <rect x="106" y="32" width="52" height="48" rx="8" fill="#16a34a"/>
+    <text x="132" y="55" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800" font-family="Segoe UI, Arial">1×</text>
+    <text x="132" y="70" text-anchor="middle" fill="#dcfce7" font-size="8" font-weight="700" font-family="Segoe UI, Arial">Exacto</text>
+    <path d="M158 56 H188" stroke="#16a34a" stroke-width="2"/>
+    <rect x="190" y="38" width="52" height="36" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="216" y="59" text-anchor="middle" fill="#166534" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Destino</text>
+  
+</svg>

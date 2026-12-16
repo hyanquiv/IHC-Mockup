@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f5f3ff" stroke="#dbe4f0"/>
+  
+    <rect x="16" y="18" width="76" height="22" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="54" y="32" text-anchor="middle" fill="#5b21b6" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Partición 0</text>
+    <rect x="16" y="47" width="76" height="22" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="54" y="61" text-anchor="middle" fill="#5b21b6" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Partición 1</text>
+    <rect x="16" y="76" width="76" height="22" rx="5" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/>
+    <text x="54" y="90" text-anchor="middle" fill="#5b21b6" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Partición 2</text>
+    <path d="M92 29 H148 M92 58 H148 M92 87 H148" stroke="#7c3aed" stroke-width="1.8"/>
+    <rect x="150" y="18" width="92" height="22" rx="5" fill="#7c3aed"/>
+    <text x="196" y="32" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Consumidor 1</text>
+    <rect x="150" y="47" width="92" height="22" rx="5" fill="#7c3aed"/>
+    <text x="196" y="61" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Consumidor 2</text>
+    <rect x="150" y="76" width="92" height="22" rx="5" fill="#7c3aed"/>
+    <text x="196" y="90" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Consumidor 3</text>
+  
+</svg>

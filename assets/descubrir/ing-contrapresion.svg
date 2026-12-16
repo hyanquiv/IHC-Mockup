@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f0f7ff" stroke="#dbe4f0"/>
+  
+    <circle cx="28" cy="46" r="6" fill="#ef4444"/>
+    <circle cx="44" cy="58" r="6" fill="#ef4444"/>
+    <circle cx="28" cy="70" r="6" fill="#f97316"/>
+    <path d="M54 58 H88" stroke="#ef4444" stroke-width="2.2"/>
+    <rect x="90" y="28" width="54" height="60" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+    <path d="M104 58 H130 M117 45 V71" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="117" y="102" text-anchor="middle" fill="#1e40af" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Válvula de paso</text>
+    <path d="M144 58 H236" stroke="#16a34a" stroke-width="2" stroke-dasharray="4 3"/>
+    <circle cx="168" cy="58" r="5.5" fill="#16a34a"/>
+    <circle cx="196" cy="58" r="5.5" fill="#16a34a"/>
+    <circle cx="224" cy="58" r="5.5" fill="#16a34a"/>
+  
+</svg>

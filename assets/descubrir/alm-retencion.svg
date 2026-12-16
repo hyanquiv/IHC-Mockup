@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f0fdf4" stroke="#dbe4f0"/>
+  
+    <rect x="16" y="28" width="66" height="54" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="49" y="51" text-anchor="middle" fill="#166534" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Capa Caliente</text>
+    <text x="49" y="65" text-anchor="middle" fill="#15803d" font-size="8" font-family="Segoe UI, Arial">0–30 días</text>
+    <path d="M82 55 H96" stroke="#64748b" stroke-width="1.8"/>
+    <rect x="98" y="28" width="66" height="54" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="131" y="51" text-anchor="middle" fill="#1e40af" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Capa Fría</text>
+    <text x="131" y="65" text-anchor="middle" fill="#1d4ed8" font-size="8" font-family="Segoe UI, Arial">30–365 días</text>
+    <path d="M164 55 H178" stroke="#64748b" stroke-width="1.8"/>
+    <rect x="180" y="28" width="64" height="54" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="212" y="51" text-anchor="middle" fill="#475569" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Archivo</text>
+    <text x="212" y="65" text-anchor="middle" fill="#64748b" font-size="8" font-family="Segoe UI, Arial">&gt; 1 año</text>
+  
+</svg>

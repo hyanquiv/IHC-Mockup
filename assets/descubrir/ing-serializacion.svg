@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f0f7ff" stroke="#dbe4f0"/>
+  
+    <rect x="14" y="24" width="84" height="68" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="56" y="40" text-anchor="middle" fill="#475569" font-size="9.5" font-weight="700" font-family="Consolas, monospace">JSON extenso</text>
+    <rect x="24" y="48" width="64" height="6" rx="3" fill="#cbd5e1"/>
+    <rect x="24" y="60" width="52" height="6" rx="3" fill="#cbd5e1"/>
+    <rect x="24" y="72" width="60" height="6" rx="3" fill="#cbd5e1"/>
+    <path d="M104 58 H134" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round"/>
+    <polygon points="132,53 141,58 132,63" fill="#2563eb"/>
+    <text x="121" y="49" text-anchor="middle" fill="#1d4ed8" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Avro</text>
+    <rect x="146" y="34" width="98" height="48" rx="8" fill="#2563eb"/>
+    <text x="195" y="54" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700" font-family="Consolas, monospace">0110 1001 11</text>
+    <text x="195" y="69" text-anchor="middle" fill="#bfdbfe" font-size="9" font-weight="600" font-family="Segoe UI, Arial">Compacto + Esquema</text>
+  
+</svg>

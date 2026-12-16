@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#fffbeb" stroke="#dbe4f0"/>
+  
+    <rect x="18" y="34" width="64" height="46" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+    <text x="50" y="54" text-anchor="middle" fill="#92400e" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Estado</text>
+    <text x="50" y="68" text-anchor="middle" fill="#b45309" font-size="8.5" font-family="Consolas">sum=420</text>
+    <path d="M82 57 H116" stroke="#d97706" stroke-width="2" stroke-dasharray="3 2"/>
+    <polygon points="114,52 123,57 114,62" fill="#d97706"/>
+    <rect x="126" y="28" width="116" height="58" rx="9" fill="#d97706"/>
+    <text x="184" y="52" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="700" font-family="Segoe UI, Arial">Checkpoint guardado</text>
+    <text x="184" y="68" text-anchor="middle" fill="#fef3c7" font-size="8.5" font-family="Segoe UI, Arial">Recuperación sin reinicio</text>
+  
+</svg>

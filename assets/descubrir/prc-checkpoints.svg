@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#fffbeb" stroke="#dbe4f0"/>
+  
+    <line x1="20" y1="54" x2="240" y2="54" stroke="#cbd5e1" stroke-width="3"/>
+    <circle cx="52" cy="54" r="10" fill="#16a34a"/>
+    <text x="52" y="57" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">✓</text>
+    <text x="52" y="78" text-anchor="middle" fill="#166534" font-size="8" font-weight="700" font-family="Segoe UI, Arial">CP #1</text>
+    <circle cx="130" cy="54" r="10" fill="#16a34a"/>
+    <text x="130" y="57" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">✓</text>
+    <text x="130" y="78" text-anchor="middle" fill="#166534" font-size="8" font-weight="700" font-family="Segoe UI, Arial">CP #2</text>
+    <circle cx="206" cy="54" r="10" fill="#ef4444"/>
+    <text x="206" y="57" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">✕</text>
+    <path d="M202 40 Q168 18 138 42" stroke="#2563eb" stroke-width="1.8" fill="none"/>
+    <text x="170" y="22" text-anchor="middle" fill="#1d4ed8" font-size="8" font-weight="700" font-family="Segoe UI, Arial">Reanuda aquí</text>
+  
+</svg>

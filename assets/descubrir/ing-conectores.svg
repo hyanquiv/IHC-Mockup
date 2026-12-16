@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f0f7ff" stroke="#dbe4f0"/>
+  
+    <circle cx="34" cy="30" r="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="34" y="33" text-anchor="middle" fill="#1e40af" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">HTTP</text>
+    <circle cx="34" cy="58" r="12" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text x="34" y="61" text-anchor="middle" fill="#0369a1" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">MQTT</text>
+    <circle cx="34" cy="86" r="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+    <text x="34" y="89" text-anchor="middle" fill="#5b21b6" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">CDC</text>
+    <path d="M46 30 H96 M46 58 H96 M46 86 H96" stroke="#64748b" stroke-width="1.6" stroke-dasharray="3 2"/>
+    <rect x="96" y="22" width="60" height="72" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+    <text x="126" y="54" text-anchor="middle" fill="#1e40af" font-size="9.5" font-weight="700" font-family="Segoe UI, Arial">Adaptador</text>
+    <text x="126" y="68" text-anchor="middle" fill="#64748b" font-size="8.5" font-family="Segoe UI, Arial">Pull / Push</text>
+    <path d="M156 58 H194" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="192,53 201,58 192,63" fill="#2563eb"/>
+    <rect x="204" y="38" width="42" height="40" rx="8" fill="#1d4ed8"/>
+    <text x="225" y="61" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Flujo</text>
+  
+</svg>

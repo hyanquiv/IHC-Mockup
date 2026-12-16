@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#fef2f2" stroke="#dbe4f0"/>
+  
+    <rect x="16" y="24" width="120" height="26" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="76" y="40" text-anchor="middle" fill="#166534" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Flujo principal continuo →</text>
+    <path d="M76 50 V78 H114" stroke="#dc2626" stroke-width="2" stroke-dasharray="3 2"/>
+    <polygon points="112,73 121,78 112,83" fill="#dc2626"/>
+    <rect x="124" y="62" width="118" height="34" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.8"/>
+    <text x="183" y="77" text-anchor="middle" fill="#991b1b" font-size="9.5" font-weight="700" font-family="Segoe UI, Arial">Cola DLQ (Cuarentena)</text>
+    <text x="183" y="90" text-anchor="middle" fill="#b91c1c" font-size="8" font-family="Segoe UI, Arial">Auditoría sin frenar el flujo</text>
+  
+</svg>

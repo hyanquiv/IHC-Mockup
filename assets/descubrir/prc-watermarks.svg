@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#fffbeb" stroke="#dbe4f0"/>
+  
+    <line x1="18" y1="62" x2="242" y2="62" stroke="#64748b" stroke-width="1.6"/>
+    <circle cx="48" cy="62" r="6" fill="#16a34a"/>
+    <circle cx="88" cy="62" r="6" fill="#16a34a"/>
+    <line x1="132" y1="22" x2="132" y2="86" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="4 2"/>
+    <text x="132" y="16" text-anchor="middle" fill="#1d4ed8" font-size="8.5" font-weight="700" font-family="Segoe UI, Arial">Watermark (t=10s)</text>
+    <circle cx="176" cy="62" r="6" fill="#f59e0b"/>
+    <text x="176" y="82" text-anchor="middle" fill="#b45309" font-size="8" font-weight="700" font-family="Segoe UI, Arial">Dato tardío</text>
+    <text x="130" y="102" text-anchor="middle" fill="#475569" font-size="8.5" font-family="Segoe UI, Arial">Cierre controlado de ventanas</text>
+  
+</svg>

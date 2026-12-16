@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="116" viewBox="0 0 260 116" fill="none">
+  <rect x="0.5" y="0.5" width="259" height="115" rx="10" fill="#f0fdf4" stroke="#dbe4f0"/>
+  
+    <circle cx="26" cy="40" r="5" fill="#16a34a"/><circle cx="42" cy="40" r="5" fill="#16a34a"/>
+    <circle cx="26" cy="58" r="5" fill="#16a34a"/><circle cx="42" cy="58" r="5" fill="#16a34a"/>
+    <circle cx="26" cy="76" r="5" fill="#16a34a"/><circle cx="42" cy="76" r="5" fill="#16a34a"/>
+    <path d="M56 58 H96" stroke="#16a34a" stroke-width="2"/>
+    <polygon points="94,53 103,58 94,63" fill="#16a34a"/>
+    <rect x="108" y="34" width="60" height="48" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6"/>
+    <text x="138" y="61" text-anchor="middle" fill="#166534" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Agrupar</text>
+    <path d="M168 58 H194" stroke="#16a34a" stroke-width="2"/>
+    <rect x="196" y="34" width="48" height="48" rx="8" fill="#16a34a"/>
+    <text x="220" y="61" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700" font-family="Segoe UI, Arial">Disco</text>
+  
+</svg>
