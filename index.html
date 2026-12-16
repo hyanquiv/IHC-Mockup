@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pipeline Studio — Definición de Componentes y Prueba de Estrés ev/s</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- PANEL IZQUIERDO (30% en escritorio) -->
+    <aside class="left-panel" aria-label="Control de carga, línea de pipeline y almacén de componentes">
+      <!-- Bloque 1: Control de Flujo ev/s y Prueba de Estrés -->
+      <section class="panel-block load-block" aria-labelledby="load-section-title">
+        <div class="block-header">
+          <h2 id="load-section-title" class="block-title">Control de flujo ev/s</h2>
+          <output id="load-display" class="load-readout" for="load-slider">10,000 ev/s</output>
+        </div>
+
+        <div class="slider-group">
+          <label class="sr-only" for="load-slider">Carga de entrada en eventos por segundo</label>
+          <input
+            type="range"
+            id="load-slider"
+            class="load-slider"
+            min="1000"
+            max="20000"
+            step="500"
+            value="10000"
+          >
+          <div class="slider-scale" aria-hidden="true">
+            <span>1,000 ev/s</span>
+            <span>10,000 ev/s</span>
+            <span>20,000 ev/s</span>
+          </div>
+        </div>
+
+        <button type="button" id="run-stress-btn" class="btn btn-primary btn-full">
+          <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M11.5 2L4.5 11H10L8.5 18L15.5 9H10L11.5 2Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Ejecutar prueba de estrés</span>
+        </button>
+
+        <div id="stress-summary" class="stress-summary" role="status" aria-live="polite" hidden></div>
+      </section>
+
+      <!-- Bloque 2: Línea de Pipeline (Drag & Drop) -->
+      <section class="panel-block pipeline-block" aria-labelledby="pipeline-section-title">
+        <div class="block-header">
+          <h2 id="pipeline-section-title" class="block-title">Línea de pipeline</h2>
+          <span id="pipeline-count" class="count-pill">2 etapas</span>
+        </div>
+        <p class="block-hint">Arrastra componentes para agregar o reordenar. Haz clic en una etapa para editarla.</p>
+
+        <div id="pipeline-track" class="pipeline-track" aria-label="Secuencia lineal del pipeline">
+          <div id="pipeline-flow-packet" class="pipeline-flow-packet" aria-hidden="true" hidden></div>
+          <div id="pipeline-list" class="pipeline-list"></div>
+        </div>
+      </section>
+
+      <!-- Bloque 3: Zona de Eliminación con Confirmación -->
+      <section class="panel-block delete-block" aria-labelledby="delete-section-title">
+        <h2 id="delete-section-title" class="sr-only">Zona de eliminación de componentes</h2>
+        <div id="delete-zone" class="delete-zone" aria-label="Eliminar componente arrastrándolo aquí">
+          <div id="delete-idle-view" class="delete-idle-view">
+            <svg class="delete-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M3.5 5.5H16.5M7.5 5.5V4C7.5 3.44772 7.94772 3 8.5 3H11.5C12.0523 3 12.5 3.44772 12.5 4V5.5M5.5 5.5L6.2 15.6C6.24 16.38 6.89 17 7.68 17H12.32C13.11 17 13.76 16.38 13.8 15.6L14.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="delete-copy">
+              <strong class="delete-title">Eliminar componente</strong>
+              <span id="delete-helper-text" class="delete-helper">Arrastra aquí un componente de la línea</span>
+            </div>
+          </div>
+
+          <div id="delete-confirm-box" class="delete-confirm-box" role="alertdialog" aria-labelledby="delete-confirm-text" hidden>
+            <p id="delete-confirm-text" class="delete-confirm-text"></p>
+            <div class="delete-confirm-actions">
+              <button type="button" id="confirm-delete-btn" class="btn btn-danger btn-sm">Confirmar</button>
+              <button type="button" id="cancel-delete-btn" class="btn btn-secondary btn-sm">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bloque 4: Almacén de Componentes de Ejemplo -->
+      <section class="panel-block warehouse-block" aria-labelledby="warehouse-section-title">
+        <div class="block-header">
+          <h2 id="warehouse-section-title" class="block-title">Almacén de ejemplos</h2>
+          <button type="button" id="warehouse-define-btn" class="btn-link" title="Abrir chat para definir un nuevo componente">+ Nuevo</button>
+        </div>
+        <p class="block-hint">Arrastra un ejemplo hacia la línea del pipeline o haz clic para configurar su capacidad.</p>
+        <div id="warehouse-list" class="warehouse-list" aria-label="Componentes disponibles para arrastrar"></div>
+      </section>
+    </aside>
+
+    <!-- PANEL DERECHO (70% en escritorio): Área de trabajo / Overlay de Chat -->
+    <main class="right-panel" aria-label="Chat de definición de componentes">
+      <header class="workspace-header">
+        <div class="workspace-heading">
+          <h1 class="workspace-title">Chat de Definición de Componentes</h1>
+          <p class="workspace-subtitle">Define nombre, rol y capacidad máxima en ev/s para tu arquitectura</p>
+        </div>
+        <div class="workspace-actions">
+          <button type="button" id="define-component-btn" class="btn btn-primary">
+            + Definir componente
+          </button>
+          <button type="button" id="toggle-chat-btn" class="btn btn-secondary" aria-expanded="true" aria-controls="chat-overlay">
+            Ocultar chat
+          </button>
+        </div>
+      </header>
+
+      <div class="workspace-body">
+        <!-- Estado minimizado del overlay (oculto inicialmente porque el chat arranca abierto) -->
+        <div id="workspace-minimized" class="workspace-minimized" hidden>
+          <div class="minimized-card">
+            <h2 class="minimized-title">Chat de definición minimizado</h2>
+            <p class="minimized-copy">
+              Haz clic en <strong>+ Definir componente</strong> o selecciona cualquier componente del panel izquierdo para abrir el chat y ajustar su configuración.
+            </p>
+            <button type="button" id="reopen-chat-btn" class="btn btn-primary">
+              Abrir chat de definición
+            </button>
+          </div>
+        </div>
+
+        <!-- Overlay / Panel de Chat (abierto e iniciado automáticamente al cargar) -->
+        <section id="chat-overlay" class="chat-overlay" aria-label="Conversación de definición de componentes">
+          <div id="chat-messages" class="chat-messages" role="log" aria-live="polite"></div>
+
+          <!-- Formulario de Definición / Configuración bajo demanda dentro del chat -->
+          <div id="component-form-panel" class="component-form-panel" hidden>
+            <div class="form-mode-bar">
+              <span id="form-mode-badge" class="form-mode-badge">Nuevo componente</span>
+              <button type="button" id="close-form-btn" class="btn-icon-only" aria-label="Cerrar panel de configuración">
+                ✕
+              </button>
+            </div>
+
+            <form id="component-form" class="component-form" novalidate>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="comp-name" class="form-label">Nombre</label>
+                  <input
+                    type="text"
+                    id="comp-name"
+                    name="name"
+                    class="form-input"
+                    placeholder="Ej. Ingesta Distribuida"
+                    maxlength="48"
+                    required
+                  >
+                </div>
+
+                <div class="form-field">
+                  <label for="comp-role" class="form-label">Rol</label>
+                  <input
+                    type="text"
+                    id="comp-role"
+                    name="role"
+                    class="form-input"
+                    list="role-suggestions"
+                    placeholder="Ej. Ingesta"
+                    maxlength="36"
+                    required
+                  >
+                  <datalist id="role-suggestions">
+                    <option value="Ingesta"></option>
+                    <option value="Buffer / Cola"></option>
+                    <option value="Procesamiento"></option>
+                    <option value="Transformación"></option>
+                    <option value="Almacenamiento"></option>
+                  </datalist>
+                </div>
+
+                <div class="form-field">
+                  <label for="comp-capacity" class="form-label">Capacidad máxima (ev/s)</label>
+                  <input
+                    type="number"
+                    id="comp-capacity"
+                    name="capacity"
+                    class="form-input"
+                    placeholder="Ej. 15000"
+                    min="500"
+                    max="100000"
+                    step="500"
+                    required
+                  >
+                </div>
+              </div>
+
+              <p id="comp-form-error" class="form-error" role="alert" hidden></p>
+
+              <div class="form-actions">
+                <button type="submit" id="comp-submit-btn" class="btn btn-primary btn-sm">Crear componente</button>
+                <button type="button" id="comp-cancel-btn" class="btn btn-secondary btn-sm">Cancelar</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Compositor de mensajes del chat -->
+          <form id="chat-form" class="chat-composer" autocomplete="off">
+            <label for="chat-input" class="sr-only">Escribe un mensaje para definir o ajustar un componente</label>
+            <input
+              type="text"
+              id="chat-input"
+              class="chat-input"
+              placeholder="Escribe para definir un componente (ej. Ingesta Alta, rol Ingesta, 16000 ev/s)..."
+            >
+            <button type="submit" class="btn btn-primary">Enviar</button>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
