@@ -8,20 +8,20 @@
 
 const ArtifactRenderer = {
   LAYOUT: {
-    W: 1124,
-    H: 560,
-    nodeW: 206,
+    W: 800,
+    H: 870,
+    nodeW: 256,
     nodeH: 132,
     pos: {
-      '01': { x: 16,  y: 212 },
-      '02': { x: 300, y: 212 },
-      '04': { x: 618, y: 92 },
-      '03': { x: 618, y: 334 },
-      '05': { x: 900, y: 334 }
+      '01': { x: 272, y: 68 },
+      '02': { x: 272, y: 256 },
+      '04': { x: 68,  y: 484 },
+      '03': { x: 462, y: 484 },
+      '05': { x: 462, y: 664 }
     },
     lanes: {
-      rt:    { x: 602, y: 54,  w: 508, h: 186, title: 'Ruta Tiempo Real · trazo continuo (grupo-tiempo-real)', dashed: false },
-      batch: { x: 602, y: 296, w: 508, h: 192, title: 'Ruta HDFS + Batch · trazo segmentado (grupo-hdfs → Spark Batch)', dashed: true }
+      rt:    { x: 24,  y: 440, w: 344, h: 196, title: 'Ruta Tiempo Real · trazo continuo', dashed: false },
+      batch: { x: 404, y: 440, w: 372, h: 376, title: 'Ruta HDFS + Batch · trazo segmentado', dashed: true }
     }
   },
 
@@ -308,10 +308,10 @@ const ArtifactRenderer = {
     const st03 = AppState.getEffectiveStage ? AppState.getEffectiveStage('03') : AppState.stages['03'];
     const repl03 = (st03 && st03.params && st03.params.hdfsReplication) || 3;
     return [
-      { id: '01-02', source: '01', target: '02', label: 'Eventos',     dashed: false, labelDy: -22 },
-      { id: '02-04', source: '02', target: '04', label: 'Tiempo Real', dashed: false, labelDy: -22 },
-      { id: '02-03', source: '02', target: '03', label: 'Ruta HDFS',   dashed: true,  labelDy: 24  },
-      { id: '03-05', source: '03', target: '05', label: `HDFS x${repl03}`, dashed: true, labelDy: -22 }
+      { id: '01-02', source: '01', target: '02', label: 'Eventos',     dashed: false, labelDx: 58,  labelDy: 0 },
+      { id: '02-04', source: '02', target: '04', label: 'Tiempo Real', dashed: false, labelDx: -72, labelDy: -6 },
+      { id: '02-03', source: '02', target: '03', label: 'Ruta HDFS',   dashed: true,  labelDx: 72,  labelDy: -6 },
+      { id: '03-05', source: '03', target: '05', label: `HDFS x${repl03}`, dashed: true, labelDx: 64, labelDy: 0 }
     ];
   },
 
@@ -319,18 +319,18 @@ const ArtifactRenderer = {
     const { pos, nodeW, nodeH } = this.LAYOUT;
     const s = pos[edge.source];
     const t = pos[edge.target];
-    const x1 = s.x + nodeW;
-    const y1 = s.y + nodeH / 2;
-    const x2 = t.x;
-    const y2 = t.y + nodeH / 2;
-    const dx = Math.max(28, Math.abs(x2 - x1) * 0.46);
-    const cx1 = x1 + dx;
-    const cy1 = y1;
-    const cx2 = x2 - dx;
-    const cy2 = y2;
+    const x1 = s.x + nodeW / 2;
+    const y1 = s.y + nodeH;
+    const x2 = t.x + nodeW / 2;
+    const y2 = t.y;
+    const dy = Math.max(24, Math.abs(y2 - y1) * 0.48);
+    const cx1 = x1;
+    const cy1 = y1 + dy;
+    const cx2 = x2;
+    const cy2 = y2 - dy;
     const d = `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`;
-    const midX = (x1 + x2) / 2;
-    const midY = (y1 + y2) / 2 + (edge.labelDy || -20);
+    const midX = (x1 + x2) / 2 + (edge.labelDx || 0);
+    const midY = (y1 + y2) / 2 + (edge.labelDy || 0);
 
     const samplePoint = (u) => {
       const m = 1 - u;
@@ -399,37 +399,33 @@ const ArtifactRenderer = {
     targetEl.innerHTML = innerSvgMarkup;
   },
 
-  buildEmptyGuideInnerMarkup(c) {
-    return `
-      <rect x="222" y="188" width="680" height="176" rx="18"
-            fill="${c.cardBg}" stroke="${c.laneRtBorder}" stroke-width="1.6"/>
-      <rect x="372" y="206" width="380" height="26" rx="8" fill="${c.pillBrandBg}"/>
-      <text x="562" y="223" fill="${c.pillBrandText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">
-        Lienzo arquitectónico listo · 0/5 etapas
-      </text>
-      <text x="562" y="264" fill="${c.textPrimary}" font-size="15" font-weight="800" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif">
-        Envía tu primera etapa en el chat para comenzar a generar el mapa del pipeline
-      </text>
-      <text x="562" y="292" fill="${c.textSecondary}" font-size="12" font-weight="500" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif">
-        Cada fase dibujará su bloque, tecnología, parámetros activos y conexiones en vivo.
-      </text>
-      <rect x="272" y="314" width="580" height="30" rx="8" fill="${c.cardSubBg}"/>
-      <text x="562" y="333" fill="${c.textSecondary}" font-size="12" font-weight="600" text-anchor="middle" font-family="JetBrains Mono, monospace">
-        ● 01 Ingesta → ■ 02 Kafka → [ ▲ 04 Tiempo Real ∥ ◆ 03 HDFS ] → ★ 05 Batch
-      </text>
-    `;
+  buildEmptyGuideInnerMarkup() {
+    // El Mapa Vertical de Hitos muestra siempre los 5 hitos del conocimiento desde 0/5
+    return '';
   },
 
   buildEdgeInnerMarkup(edge, c, snapshot, { svgId = 'artifact-pipeline-svg', animateDraw = false, animateSurge = false, forExport = false } = {}) {
     const bothUnlocked = snapshot.unlockedIds.includes(edge.source) && snapshot.unlockedIds.includes(edge.target);
+    const geom = this.getEdgeGeometry(edge);
+    const dashAttr = edge.dashed ? 'stroke-dasharray="7 5"' : '';
+
+    // Mostrar ruta guía tenue incluso antes de desbloquear, para que el grafo espacial siempre comunique el flujo
     if (!bothUnlocked) {
-      return { visible: false, status: 'hidden', sig: 'hidden', markup: '' };
+      const sig = `${AppState.theme}|preview|${edge.dashed}`;
+      const markup = `
+        <path data-edge-path="${edge.id}" d="${geom.d}"
+              fill="none" stroke="${c.edgeIdle}" stroke-opacity="0.45" stroke-width="2.0" stroke-linecap="round" stroke-dasharray="5 5"/>
+        <polygon points="${geom.x2},${geom.y2} ${geom.x2 - 5},${geom.y2 - 9} ${geom.x2 + 5},${geom.y2 - 9}" fill="${c.edgeIdle}" fill-opacity="0.5"/>
+      `;
+      return { visible: true, status: 'preview', sig, markup };
     }
 
+    const stS = AppState.stages[edge.source];
     const stT = AppState.stages[edge.target];
     const evS = snapshot.evals[edge.source];
     const evT = snapshot.evals[edge.target];
     const bothVerified = AppState.isStageVerified(edge.source) && AppState.isStageVerified(edge.target);
+    const hasCorrection = Boolean((stS && stS.decisionStatus === 'needs_correction') || (stT && stT.decisionStatus === 'needs_correction'));
     const hasBottleneck = Boolean((evS && evS.status === 'bottleneck') || (evT && evT.status === 'bottleneck'));
     const hasDegraded = Boolean((evS && evS.status === 'degraded') || (evT && evT.status === 'degraded'));
     const isStale = Boolean(stT && stT.staleUpstream);
@@ -441,13 +437,13 @@ const ArtifactRenderer = {
     let pillText = c.textPrimary;
     let displayLabel = edge.label;
 
-    if (hasBottleneck) {
+    if (hasCorrection || hasBottleneck) {
       status = 'bottleneck';
       stroke = c.edgeBottleneck;
       strokeW = 3.5;
       pillBg = c.pillErrorBg;
       pillText = c.pillErrorText;
-      displayLabel = `✕ ${edge.label}`;
+      displayLabel = `⚠ ${edge.label}`;
     } else if (isStale || hasDegraded) {
       status = 'degraded';
       stroke = c.edgeWarn;
@@ -461,14 +457,11 @@ const ArtifactRenderer = {
       strokeW = 3.2;
     }
 
-    const geom = this.getEdgeGeometry(edge);
-    const dashAttr = edge.dashed ? 'stroke-dasharray="7 5"' : '';
     const maskAttr = (!forExport && animateDraw && edge.dashed) ? `mask="url(#${svgId}-mask-${edge.id})"` : '';
     const pathAnimCls = (!forExport && animateDraw && !edge.dashed) ? 'artifact-edge-draw-path' : '';
     const metaAnimCls = (!forExport && animateDraw) ? 'artifact-edge-meta-enter' : '';
-    const pillW = Math.min(108, Math.max(66, Math.round(displayLabel.length * 7.2 + 16)));
+    const pillW = Math.min(118, Math.max(72, Math.round(displayLabel.length * 7.2 + 18)));
 
-    // Partículas/flujos de saturación a lo largo de la curva mientras exista cuello de botella o degradación
     let particlesMarkup = '';
     if (status === 'bottleneck' || status === 'degraded') {
       const pts = [0.22, 0.5, 0.78].map(u => geom.samplePoint(u));
@@ -492,9 +485,9 @@ const ArtifactRenderer = {
             fill="none" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round" ${dashAttr} ${maskAttr}/>
       ${particlesMarkup}
       <g class="${metaAnimCls}" data-edge-meta="${edge.id}">
-        <polygon points="${geom.x2},${geom.y2} ${geom.x2 - 10},${geom.y2 - 5.5} ${geom.x2 - 10},${geom.y2 + 5.5}" fill="${stroke}"/>
-        <rect x="${geom.midX - pillW / 2}" y="${geom.midY - 12}" width="${pillW}" height="22" rx="6" fill="${pillBg}" stroke="${stroke}" stroke-width="1.1"/>
-        <text x="${geom.midX}" y="${geom.midY + 3}" fill="${pillText}" font-size="12" font-weight="700" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif">${this.escXml(displayLabel)}</text>
+        <polygon points="${geom.x2},${geom.y2} ${geom.x2 - 5.5},${geom.y2 - 10} ${geom.x2 + 5.5},${geom.y2 - 10}" fill="${stroke}"/>
+        <rect x="${geom.midX - pillW / 2}" y="${geom.midY - 11}" width="${pillW}" height="22" rx="6" fill="${pillBg}" stroke="${stroke}" stroke-width="1.1"/>
+        <text x="${geom.midX}" y="${geom.midY + 4}" fill="${pillText}" font-size="12" font-weight="700" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif">${this.escXml(displayLabel)}</text>
       </g>
     `;
 
@@ -507,40 +500,71 @@ const ArtifactRenderer = {
     const st = AppState.getEffectiveStage ? AppState.getEffectiveStage(stageId) : AppState.stages[stageId];
     const pal = AppState.getStagePalette(stageId);
     const unlocked = snapshot.unlockedIds.includes(stageId);
-    const hasAnyUnlocked = snapshot.unlockedCount > 0;
+    const availableIds = AppState.getNextAvailableStageIds ? AppState.getNextAvailableStageIds() : ['01'];
+    const isNextAvailable = !unlocked && availableIds.includes(stageId);
+    const isFocused = AppState.activeStageId === stageId;
     const displayName = this.STAGE_DISPLAY_NAME[stageId] || st.railTitle;
     const techName = this.STAGE_TECH[stageId] || st.langLabel;
 
     if (!unlocked) {
-      // En estado inicial 0/5, mostrar silueta punteada minimalista de cierre sin competir con la guía central
-      if (!hasAnyUnlocked) {
-        const sig = `${AppState.theme}|slot-empty|${stageId}`;
+      const focusRing = isFocused
+        ? `<rect x="${p.x - 4}" y="${p.y - 4}" width="${nodeW + 8}" height="${nodeH + 8}" rx="17" fill="none" stroke="${pal.accent}" stroke-width="2" stroke-opacity="0.85"/>`
+        : '';
+
+      if (isNextAvailable) {
+        const sig = `${AppState.theme}|available|${stageId}|${isFocused}`;
         const markup = `
+          ${focusRing}
           <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
-                fill="${c.cardLockedBg}" fill-opacity="0.45" stroke="${c.cardLockedBorder}" stroke-width="1.4" stroke-dasharray="6 5" stroke-opacity="0.55"/>
-          <text x="${p.x + 14}" y="${p.y + 26}" fill="${c.textMuted}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
-            ${this.escXml(`${pal.symbol} ${stageId}`)}
+                fill="${c.cardBg}" stroke="${pal.accent}" stroke-width="2.4" stroke-dasharray="7 4"/>
+          <rect x="${p.x}" y="${p.y}" width="6" height="${nodeH}" rx="3" fill="${pal.accent}"/>
+          <g transform="translate(${p.x + 14}, ${p.y + 12})">
+            <rect width="26" height="26" rx="7" fill="${pal.badgeBg}" stroke="${pal.border}" stroke-width="1"/>
+            <g transform="translate(2, 2)">
+              ${this.getStageIconPaths(stageId, pal.badgeText)}
+            </g>
+          </g>
+          <text x="${p.x + 46}" y="${p.y + 29}" fill="${pal.badgeText}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
+            ${this.escXml(`${pal.symbol} Hito ${stageId}`)}
+          </text>
+          <rect x="${p.x + nodeW - 114}" y="${p.y + 13}" width="104" height="23" rx="6" fill="${c.pillBrandBg}"/>
+          <text x="${p.x + nodeW - 62}" y="${p.y + 29}" fill="${c.pillBrandText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">
+            Por razonar
+          </text>
+          <text x="${p.x + 14}" y="${p.y + 58}" fill="${c.textPrimary}" font-size="13" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">
+            ${this.escXml(displayName)}
+          </text>
+          <text x="${p.x + 14}" y="${p.y + 78}" fill="${c.textSecondary}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">
+            ${this.escXml(techName)}
+          </text>
+          <rect x="${p.x + 12}" y="${p.y + 90}" width="${nodeW - 24}" height="28" rx="7" fill="${c.cardSubBg}"/>
+          <text x="${p.x + 20}" y="${p.y + 108}" fill="${c.pillBrandText}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">
+            Clic para analizar y decidir →
           </text>
         `;
-        return { unlocked: false, verified: false, status: 'empty-slot', sig, markup, accent: pal.accent };
+        return { unlocked: false, verified: false, status: 'available', sig, markup, accent: pal.accent };
       }
 
-      // Silueta de Cierre (Gestalt Closure): muestra estructura futura sin ruido visual
-      const sig = `${AppState.theme}|locked|${stageId}`;
+      const sig = `${AppState.theme}|locked|${stageId}|${isFocused}`;
       const markup = `
+        ${focusRing}
         <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
               fill="${c.cardLockedBg}" stroke="${c.cardLockedBorder}" stroke-width="1.6" stroke-dasharray="6 4"/>
         <text x="${p.x + 14}" y="${p.y + 28}" fill="${c.textMuted}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
-          ${this.escXml(`${pal.symbol} Etapa ${stageId}`)}
+          ${this.escXml(`${pal.symbol} Hito ${stageId}`)}
+        </text>
+        <rect x="${p.x + nodeW - 102}" y="${p.y + 13}" width="92" height="22" rx="6" fill="${c.cardSubBg}"/>
+        <text x="${p.x + nodeW - 56}" y="${p.y + 28}" fill="${c.textMuted}" font-size="12" font-weight="600" text-anchor="middle" font-family="JetBrains Mono, monospace">
+          Bloqueado
         </text>
         <text x="${p.x + 14}" y="${p.y + 56}" fill="${c.textSecondary}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
           ${this.escXml(displayName)}
         </text>
-        <text x="${p.x + 14}" y="${p.y + 80}" fill="${c.textMuted}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">
+        <text x="${p.x + 14}" y="${p.y + 78}" fill="${c.textMuted}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">
           ${this.escXml(techName)}
         </text>
         <text x="${p.x + 14}" y="${p.y + 108}" fill="${c.textMuted}" font-size="12" font-family="Plus Jakarta Sans, sans-serif">
-          Pendiente en el chat
+          Requiere hito previo en flujo
         </text>
       `;
       return { unlocked: false, verified: false, status: 'locked', sig, markup, accent: pal.accent };
@@ -552,8 +576,9 @@ const ArtifactRenderer = {
     const verified = vState === 'verified';
     const hasUnverifiedChanges = vState === 'unverified_changes';
     const isStale = vState === 'stale';
+    const needsCorrection = st && st.decisionStatus === 'needs_correction';
     const res = snapshot.evals[stageId];
-    const isBottleneck = Boolean(verified && res && res.status === 'bottleneck');
+    const isBottleneck = Boolean(res && res.status === 'bottleneck');
     const isDegraded = Boolean(verified && res && res.status === 'degraded');
 
     let nodeStatus = verified ? 'healthy' : 'pending';
@@ -564,9 +589,19 @@ const ArtifactRenderer = {
     let strokeW = 2.2;
     let pillBg = c.pillBrandBg;
     let pillText = c.pillBrandText;
-    let pillLabel = '○ Pendiente';
+    let pillLabel = 'Por evaluar';
 
-    if (isStale) {
+    if (needsCorrection || isBottleneck) {
+      nodeStatus = 'bottleneck';
+      cardFill = c.cardBottleneckBg;
+      subBg = c.cardSubBottleneckBg;
+      subText = c.pillErrorText;
+      borderColor = c.edgeBottleneck;
+      strokeW = 2.9;
+      pillBg = c.pillErrorBg;
+      pillText = c.pillErrorText;
+      pillLabel = '⚠ Corregir';
+    } else if (isStale) {
       nodeStatus = 'stale';
       cardFill = c.cardWarnBg;
       subBg = c.cardSubWarnBg;
@@ -585,17 +620,7 @@ const ArtifactRenderer = {
       strokeW = 2.6;
       pillBg = c.pillWarnBg;
       pillText = c.pillWarnText;
-      pillLabel = '↻ Sin verif.';
-    } else if (isBottleneck) {
-      nodeStatus = 'bottleneck';
-      cardFill = c.cardBottleneckBg;
-      subBg = c.cardSubBottleneckBg;
-      subText = c.pillErrorText;
-      borderColor = c.edgeBottleneck;
-      strokeW = 2.9;
-      pillBg = c.pillErrorBg;
-      pillText = c.pillErrorText;
-      pillLabel = `✓ ✕ ${res.latencyMs}ms`;
+      pillLabel = '↻ Re-evaluar';
     } else if (isDegraded) {
       nodeStatus = 'degraded';
       cardFill = c.cardWarnBg;
@@ -605,7 +630,7 @@ const ArtifactRenderer = {
       strokeW = 2.6;
       pillBg = c.pillWarnBg;
       pillText = c.pillWarnText;
-      pillLabel = `✓ ▲ ${res.latencyMs}ms`;
+      pillLabel = `▲ ${res.latencyMs}ms`;
     } else if (verified) {
       nodeStatus = 'healthy';
       pillBg = c.pillHealthyBg;
@@ -613,10 +638,15 @@ const ArtifactRenderer = {
       pillLabel = res ? `✓ ${res.latencyMs} ms` : '✓ Lista';
     }
 
+    const focusRing = isFocused
+      ? `<rect x="${p.x - 4}" y="${p.y - 4}" width="${nodeW + 8}" height="${nodeH + 8}" rx="17" fill="none" stroke="${borderColor}" stroke-width="2.2" stroke-opacity="0.9"/>`
+      : '';
+
     const paramLine = this.getNodeParamSummary(st);
-    const sig = `${AppState.theme}|active|${nodeStatus}|${verified}|${pillLabel}|${paramLine}|${interactive}`;
+    const sig = `${AppState.theme}|active|${nodeStatus}|${verified}|${pillLabel}|${paramLine}|${interactive}|${isFocused}`;
 
     const markup = `
+      ${focusRing}
       <rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="14"
             fill="${cardFill}" stroke="${borderColor}" stroke-width="${strokeW}"/>
       <rect x="${p.x}" y="${p.y}" width="6" height="${nodeH}" rx="3" fill="${borderColor}"/>
@@ -629,9 +659,9 @@ const ArtifactRenderer = {
         </g>
       </g>
 
-      <!-- Identificador y estado de verificación -->
-      <text x="${p.x + 45}" y="${p.y + 29}" fill="${pal.badgeText}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
-        ${this.escXml(`${pal.symbol} ${stageId}`)}
+      <!-- Identificador y estado -->
+      <text x="${p.x + 46}" y="${p.y + 29}" fill="${pal.badgeText}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">
+        ${this.escXml(`${pal.symbol} Hito ${stageId}`)}
       </text>
       <rect x="${p.x + nodeW - 114}" y="${p.y + 13}" width="104" height="23" rx="6" fill="${pillBg}"/>
       <text x="${p.x + nodeW - 62}" y="${p.y + 29}" fill="${pillText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace" data-node-pill="${stageId}">
@@ -639,7 +669,7 @@ const ArtifactRenderer = {
       </text>
 
       <!-- Nombre de etapa y tecnología -->
-      <text x="${p.x + 14}" y="${p.y + 57}" fill="${c.textPrimary}" font-size="13" font-weight="700" font-family="Plus Jakarta Sans, sans-serif">
+      <text x="${p.x + 14}" y="${p.y + 57}" fill="${c.textPrimary}" font-size="13" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">
         ${this.escXml(displayName)}
       </text>
       <text x="${p.x + 14}" y="${p.y + 76}" fill="${c.textSecondary}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">
@@ -647,8 +677,8 @@ const ArtifactRenderer = {
       </text>
 
       <!-- Parámetros activos en vivo -->
-      <rect x="${p.x + 11}" y="${p.y + 89}" width="${nodeW - 20}" height="30" rx="7" fill="${subBg}"/>
-      <text x="${p.x + 18}" y="${p.y + 108}" fill="${subText}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif" data-node-params="${stageId}">
+      <rect x="${p.x + 12}" y="${p.y + 89}" width="${nodeW - 24}" height="30" rx="7" fill="${subBg}"/>
+      <text x="${p.x + 20}" y="${p.y + 108}" fill="${subText}" font-size="12" font-weight="600" font-family="Plus Jakarta Sans, sans-serif" data-node-params="${stageId}">
         ${this.escXml(paramLine)}
       </text>
     `;
@@ -676,11 +706,11 @@ const ArtifactRenderer = {
     const configLabel = AppState.getActiveConfigSummaryLabel
       ? AppState.getActiveConfigSummaryLabel()
       : (snapshot.activeBranch ? snapshot.activeBranch.shortName : 'Configuración Base');
-    let title = 'Arquitectura Lambda · Lienzo listo (0/5)';
+    let title = 'Mapa Vertical de Hitos · 0/5 consolidados';
     if (snapshot.isComplete) {
-      title = 'Arquitectura Lambda Completa · 5/5';
-    } else if (snapshot.unlockedCount > 0) {
-      title = `Arquitectura Lambda en evolución · ${snapshot.verifiedCount}/${snapshot.total}`;
+      title = 'Mapa de Hitos Completo · 5/5 consolidados';
+    } else if (snapshot.unlockedCount > 0 || snapshot.verifiedCount > 0) {
+      title = `Mapa Vertical de Hitos · ${snapshot.verifiedCount}/${snapshot.total} consolidados`;
     }
     const meta = `${configLabel} · ${PipelineSimulator.formatInt(AppState.globalLoadRate)} ev/s`;
     return { title, meta };
@@ -693,7 +723,6 @@ const ArtifactRenderer = {
     const { W, H, pos } = this.LAYOUT;
     const { title, meta } = this.buildHeaderTexts(snapshot);
     const edges = this.getEdgesDefinition();
-    const hasAnyUnlocked = snapshot.unlockedCount > 0;
     const sizeAttrs = forExport ? `width="${W}" height="${H}"` : '';
 
     // Máscaras SVG para trazado progresivo stroke-dashoffset en flechas discontinuas (02 ⇢ 03 ⇢ 05)
@@ -745,13 +774,13 @@ const ArtifactRenderer = {
       `;
     }).join('');
 
-    const rtLaneStyle = hasAnyUnlocked ? (forExport ? `style="opacity:${snapshot.rtLaneActive ? '1' : '0.42'};"` : '') : 'style="display:none;"';
-    const batchLaneStyle = hasAnyUnlocked ? (forExport ? `style="opacity:${snapshot.batchLaneActive ? '1' : '0.42'};"` : '') : 'style="display:none;"';
+    const rtLaneStyle = forExport ? `style="opacity:${snapshot.rtLaneActive ? '1' : '0.6'};"` : '';
+    const batchLaneStyle = forExport ? `style="opacity:${snapshot.batchLaneActive ? '1' : '0.6'};"` : '';
     const rtLaneCls = `artifact-lane-group ${snapshot.rtLaneActive ? 'is-lane-active' : 'is-lane-idle'}`;
     const batchLaneCls = `artifact-lane-group ${snapshot.batchLaneActive ? 'is-lane-active' : 'is-lane-idle'}`;
 
     return `
-      <svg id="${svgId}" ${sizeAttrs} viewBox="0 0 ${W} ${H}" data-theme="${AppState.theme}" data-unlocked-count="${snapshot.unlockedCount}" data-verified-count="${snapshot.verifiedCount}" data-generating="false" class="w-full h-auto block rounded-xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa visual del pipeline de datos">
+      <svg id="${svgId}" ${sizeAttrs} viewBox="0 0 ${W} ${H}" data-theme="${AppState.theme}" data-unlocked-count="${snapshot.unlockedCount}" data-verified-count="${snapshot.verifiedCount}" data-generating="false" class="w-full h-auto block rounded-xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa visual vertical de hitos del conocimiento">
         <defs>
           <pattern id="${svgId}-grid" width="24" height="24" patternUnits="userSpaceOnUse">
             <path d="M 24 0 L 0 0 0 24" fill="none" stroke="${c.gridStroke}" stroke-width="0.7" stroke-opacity="${c.gridOpacity}"/>
@@ -759,18 +788,18 @@ const ArtifactRenderer = {
           ${masksMarkup}
         </defs>
 
-        <!-- Lámina base + retícula técnica sutil en el área de diagrama (sin texto encima) -->
+        <!-- Lámina base + retícula técnica sutil -->
         <rect data-svg-plate="true" width="${W}" height="${H}" rx="16" fill="${c.bg}" stroke="${snapshot.isComplete ? c.edgeHealthy : c.plateBorder}" stroke-width="${snapshot.isComplete ? '1.8' : '1.2'}"/>
         <rect data-svg-grid-rect="true" x="10" y="48" width="${W - 20}" height="${H - 92}" rx="10" fill="url(#${svgId}-grid)"/>
 
-        <!-- Franja superior sólida (Figura/Fondo limpio para encabezado) -->
+        <!-- Franja superior sólida -->
         <rect data-svg-header-bg="true" x="2" y="2" width="${W - 4}" height="46" rx="14" fill="${c.bg}"/>
         <text data-svg-header-title="true" x="22" y="32" fill="${c.textPrimary}" font-size="15" font-weight="800" font-family="Plus Jakarta Sans, sans-serif">
           ${this.escXml(title)}
         </text>
         <g data-svg-complete-badge="true" ${snapshot.isComplete ? '' : 'style="display:none;"'}>
-          <rect x="358" y="14" width="114" height="24" rx="7" fill="${c.pillHealthyBg}"/>
-          <text x="415" y="30" fill="${c.pillHealthyText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">✓ Verificado</text>
+          <rect x="372" y="14" width="114" height="24" rx="7" fill="${c.pillHealthyBg}"/>
+          <text x="429" y="30" fill="${c.pillHealthyText}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">✓ Verificado</text>
         </g>
         <text data-svg-header-meta="true" x="${W - 22}" y="32" fill="${c.textSecondary}" font-size="12" font-weight="600" text-anchor="end" font-family="JetBrains Mono, monospace">
           ${this.escXml(meta)}
@@ -789,15 +818,12 @@ const ArtifactRenderer = {
           ${edgesMarkup}
         </g>
 
-        <!-- Bloques de arquitectura por etapa -->
+        <!-- Bloques de hitos del conocimiento -->
         <g data-svg-nodes-layer="true">
           ${nodesMarkup}
         </g>
 
-        <!-- Guía visual de estado inicial (0/5) sobre fondo opaco limpio -->
-        <g data-artifact-empty-guide="true" ${hasAnyUnlocked ? 'style="display:none;"' : ''}>
-          ${this.buildEmptyGuideInnerMarkup(c)}
-        </g>
+        <g data-artifact-empty-guide="true" style="display:none;"></g>
 
         <!-- Franja inferior sólida (Figura/Fondo limpio para pie de lámina) -->
         <rect data-svg-footer-bg="true" x="2" y="${H - 42}" width="${W - 4}" height="40" rx="14" fill="${c.bg}"/>
@@ -1256,7 +1282,11 @@ const ArtifactRenderer = {
               <i data-lucide="award" class="w-5 h-5 shrink-0"></i>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-              <button id="btn-complete-download-png" type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-brand px-3 py-1.5 text-xs">
+              <button type="button" onclick="openDeliverableModal('master-prompt')" class="btn-brand px-3 py-1.5 text-xs">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>Prompt Maestro Final</span>
+              </button>
+              <button id="btn-complete-download-png" type="button" onclick="ArtifactRenderer.downloadImage('png')" class="btn-secondary px-3 py-1.5 text-xs">
                 <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
                 <span>Descargar PNG</span>
               </button>
@@ -1282,6 +1312,17 @@ const ArtifactRenderer = {
     }
 
     if (metricsHost) {
+      const s01Ok = AppState.isStageVerified('01');
+      const s02Ok = AppState.isStageVerified('02');
+      const s03Ok = AppState.isStageVerified('03');
+      const s04Ok = AppState.isStageVerified('04');
+      const s05Ok = AppState.isStageVerified('05');
+      const objChips = [
+        { label: '01→02 Streaming tolerante', done: s01Ok && s02Ok },
+        { label: '04 Procesamiento tiempo real', done: s04Ok },
+        { label: '03 HDFS + 05 Batch histórico', done: s03Ok && s05Ok },
+        { label: 'Flujo completo 5/5', done: isComplete }
+      ];
       metricsHost.innerHTML = `
         <div class="grid grid-cols-3 gap-2 text-xs">
           <div class="p-2.5 rounded-xl surface-card border theme-border space-y-0.5">
@@ -1297,12 +1338,25 @@ const ArtifactRenderer = {
             <strong class="font-mono theme-text-primary block">${snapshot.unlockedCount > 0 ? `${latestHdfsGb} GB/h` : '—'}</strong>
           </div>
         </div>
-        <div class="flex items-center justify-between gap-2 flex-wrap pt-1 text-xs">
+        <div class="p-2.5 rounded-xl surface-1 border theme-border space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold theme-text-primary">Objetivos de la Consigna</span>
+            <div>${healthHtml}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            ${objChips.map(o => `
+              <span class="px-2 py-1 rounded-lg font-medium truncate ${o.done ? 'badge-success' : 'surface-2 theme-text-secondary border theme-border'}">
+                ${o.done ? '✓' : '○'} ${o.label}
+              </span>
+            `).join('')}
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5 text-xs">
           <div class="flex items-center gap-3 theme-text-secondary">
             <span class="inline-flex items-center gap-1.5"><span class="inline-block w-5 h-0.5 bg-sky-500"></span>Tiempo Real</span>
             <span class="inline-flex items-center gap-1.5"><span class="inline-block w-5 border-t-2 border-dashed border-teal-500"></span>HDFS → Batch</span>
           </div>
-          <div>${healthHtml}</div>
+          <span class="font-mono theme-text-secondary">${snapshot.verifiedCount}/${snapshot.totalCount} hitos</span>
         </div>
       `;
     }

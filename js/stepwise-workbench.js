@@ -232,10 +232,9 @@ const StepwiseWorkbench = {
   },
 
   // ============================================================================
-  // APERTURA CONTROLADA: IMAGEN DE CONSIGNA + PRIMER PROMPT PRELLENADO EN EL CHAT
-  // (Congelado antes de pulsar "Empezar" en ?eval=1; espera Enter o clic en Enviar)
+  // APERTURA EN MODO ESTUDIO DE HITOS (SIN AUTORESOLVER NI FORMULARIO LINEAL)
   // ============================================================================
-  startOpeningSequence({ focusPrompt = true } = {}) {
+  startOpeningSequence({ focusPrompt = false } = {}) {
     if (this.isBlockedByEvalGate()) {
       this.freezeForEvalGate();
       return;
@@ -244,16 +243,16 @@ const StepwiseWorkbench = {
     this._frozenForEval = false;
     this.cancelAllSequences({ cancelIntro: true, cancelAutoType: true, clearInput: true });
 
-    if (AppState.getUnlockedCount() > 0) {
-      this._introPhase = 'plan_shown';
-      this._prefilledStageId = null;
-      this.renderAll();
-      return;
+    if (!AppState.activeStageId || !AppState.stages[AppState.activeStageId]) {
+      AppState.activeStageId = '01';
     }
-
-    this._introPhase = 'ready_to_start';
-    this.renderAll(null, { instant: true });
-    this.prefillPromptForStage('01', { focus: focusPrompt, isInitial: true });
+    this._introPhase = 'plan_shown';
+    this._prefilledStageId = null;
+    this.renderAll(AppState.activeStageId, { instant: true });
+    if (focusPrompt) {
+      const firstBtn = document.getElementById(`btn-milestone-chip-${AppState.activeStageId}`);
+      if (firstBtn) firstBtn.focus();
+    }
   },
 
   // ============================================================================
@@ -503,11 +502,6 @@ const StepwiseWorkbench = {
         if (event === 'hypothesis_created' || event === 'hypothesis_discarded' || event === 'hypothesis_undo_adopted') {
           this.hideBranchUndoBanner();
         }
-        if ((event === 'stage_verified' || event === 'hypothesis_created') && payload && payload.autoPeekArtifact && window.peekArtifactPanel) {
-          window.peekArtifactPanel(3500);
-        } else if (event === 'all_verified' && payload && payload.autoOpenArtifact && window.openArtifactPanel) {
-          window.openArtifactPanel({ pin: true });
-        }
 
         const pulseId = (payload && (payload.stageId || payload.forkedFromStageId)) || null;
         const artifactOpts = {
@@ -523,38 +517,34 @@ const StepwiseWorkbench = {
           if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
             this.flashCodeLines(payload.stageId, st.lastAffectedLines);
           }
-        } else if (event === 'hypothesis_undo_adopted' && payload && payload.stageId) {
-          this.scrollToElement(`phase-section-${payload.stageId}`);
         } else if ((event === 'stage_verified' || event === 'stage_reset') && payload && payload.stageId) {
           const st = AppState.stages[payload.stageId];
           if (st && st.lastAffectedLines && st.lastAffectedLines.length > 0) {
             this.flashCodeLines(payload.stageId, st.lastAffectedLines);
           }
-          if (event === 'stage_verified') {
-            const sugg = document.getElementById('chat-composer-suggestions');
-            if (sugg && !this.prefersReducedMotion()) {
-              sugg.classList.remove('seq-block-enter');
-              void sugg.offsetWidth;
-              sugg.classList.add('seq-block-enter');
-            }
-
-            // Prellenar el requerimiento de la siguiente etapa única en el compositor esperando Enter o clic en Enviar
-            // (Tras Etapa 02 se muestran las dos rutas paralelas 03 HDFS ∥ 04 Tiempo Real para elección libre)
-            const newlyNext = Array.isArray(payload.newlyUnlockedNext) ? payload.newlyUnlockedNext : [];
-            if (
-              !AppState.isFreeMode &&
-              newlyNext.length === 1 &&
-              this.shouldAutoTypeNextAfterVerify(payload.stageId, newlyNext[0])
-            ) {
-              this.prefillPromptForStage(newlyNext[0], { focus: false, isInitial: false });
-            }
-          }
         } else if (event === 'hypothesis_created' && payload && payload.stageId) {
-          this.scrollToElement(`phase-section-${payload.stageId}`);
           const hyp = AppState.localHypothesis;
           if (hyp && hyp.lastAffectedLines && hyp.lastAffectedLines.length > 0) {
             this.flashCodeLines(payload.stageId, hyp.lastAffectedLines, 'hypothesis');
           }
+        }
+      } else if (
+        event === 'stage_focused' ||
+        event === 'stage_companion_tab_changed' ||
+        event === 'stage_strategy_selected' ||
+        event === 'stage_feedback_error' ||
+        event === 'stage_restructured'
+      ) {
+        const sId = (payload && payload.stageId) || AppState.activeStageId || '01';
+        this.renderAll(sId, {
+          instant: true,
+          highlightSaturation: event === 'stage_feedback_error'
+        });
+        if (event === 'stage_feedback_error') {
+          this.scrollToElement(`feedback-diagnostic-${sId}`);
+        } else if (event === 'stage_restructured' || event === 'stage_focused') {
+          const scroller = document.getElementById('chat-thread-scroll');
+          if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' });
         }
       } else if (event === 'split_side_selected' && payload && payload.stageId) {
         this.rerenderSinglePhaseSection(payload.stageId);
@@ -627,12 +617,10 @@ const StepwiseWorkbench = {
         if (window.lucide) lucide.createIcons();
       } else if (event === 'global_load_changed' && payload) {
         this.cancelAllSequences({ cancelAutoType: false });
-        CodeTemplates.STAGE_ORDER.forEach(id => {
-          if (AppState.isStageUnlocked(id)) {
-            this.rerenderSinglePhaseSection(id);
-          }
-        });
+        this.renderChatThread();
         this.renderHeaderSync();
+        this.renderComposerContextBar();
+        if (window.lucide) lucide.createIcons();
         if (window.ArtifactRenderer) {
           const impacted = [
             ...(payload.bottleneckStages || []),
@@ -674,9 +662,6 @@ const StepwiseWorkbench = {
         this.resetGuidedTypingCursor(true);
         this.renderComposerContextBar();
         this.syncChatInputState();
-      } else if (event === 'stage_focused' && payload && payload.stageId) {
-        this.rerenderSinglePhaseSection(payload.stageId);
-        this.scrollToElement(`phase-section-${payload.stageId}`);
       } else if (event === 'composer_updated') {
         this.resetGuidedTypingCursor(true);
         this.renderComposerContextBar();
@@ -970,7 +955,7 @@ const StepwiseWorkbench = {
   },
 
   // ============================================================================
-  // HILO VERTICAL DE 5 SECCIONES DE FASE (CONTINUIDAD + PROXIMIDAD + FIGURA/FONDO)
+  // STUDIO DE HITOS DEL CONOCIMIENTO + TUTOR SOCRÁTICO (NO LINEAL / NO PRE-RESUELTO)
   // ============================================================================
   renderChatThread() {
     const threadEl = document.getElementById('chat-thread');
@@ -984,14 +969,593 @@ const StepwiseWorkbench = {
 
     threadEl.classList.toggle('has-split-card', Boolean(AppState.localHypothesis));
 
-    const parts = [this.buildWelcomeSectionHtml()];
-    parts.push(this.buildVerticalPhasesFlowHtml());
+    const activeId = (AppState.activeStageId && AppState.stages[AppState.activeStageId])
+      ? AppState.activeStageId
+      : '01';
+    AppState.activeStageId = activeId;
 
+    const parts = [this.buildCompanionHeaderStripHtml(activeId)];
     if (AppState.getVerifiedCount() >= AppState.getTotalStages()) {
       parts.push(this.buildCompleteSectionHtml());
     }
+    parts.push(this.buildMilestoneStudioHtml(activeId));
 
     threadEl.innerHTML = parts.join('');
+  },
+
+  buildCompanionHeaderStripHtml(activeId) {
+    const sc = AppState.activeScenario;
+    const available = AppState.getNextAvailableStageIds();
+    const shortLabels = {
+      '01': 'Ingesta',
+      '02': 'Kafka',
+      '03': 'HDFS',
+      '04': 'Streaming',
+      '05': 'Batch'
+    };
+
+    const chipsHtml = CodeTemplates.STAGE_ORDER.map(id => {
+      const st = AppState.stages[id];
+      const pal = AppState.getStagePalette(id);
+      const isSelected = id === activeId;
+      const vState = AppState.getStageVerificationState(id);
+      const isNeedsFix = st.decisionStatus === 'needs_correction' || (st.unlocked && !st.verified && vState !== 'verified' && st.lastVerification && st.lastVerification.issues && st.lastVerification.issues.length > 0);
+      const isVerified = vState === 'verified';
+      const isAvail = available.includes(id);
+      const isLocked = !st.unlocked && !isAvail && !AppState.isFreeMode;
+
+      let stateText = 'Por razonar';
+      let icon = '●';
+      let cls = '';
+      if (isVerified) {
+        stateText = 'Consolidado';
+        icon = '✓';
+        cls = 'is-verified';
+      } else if (isNeedsFix || vState === 'stale' || vState === 'unverified_changes') {
+        stateText = 'Corregir';
+        icon = '⚠';
+        cls = 'is-error';
+      } else if (isLocked) {
+        stateText = 'Bloqueado';
+        icon = '🔒';
+        cls = 'is-locked';
+      } else if (isAvail || st.unlocked) {
+        stateText = 'Disponible';
+        icon = '○';
+      }
+
+      return `
+        <button
+          id="btn-milestone-chip-${id}"
+          type="button"
+          data-action="focus-stage"
+          data-stage-id="${id}"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
+          class="milestone-chip ${cls} ${isSelected ? 'is-selected' : ''}"
+          title="Hito ${id}: ${this.esc(st.railTitle)} (${stateText})"
+        >
+          <div class="flex items-center justify-between gap-1 w-full">
+            <span class="font-mono font-extrabold" style="color: ${isSelected ? pal.badgeText : ''};">${id}</span>
+            <span aria-hidden="true">${icon}</span>
+          </div>
+          <span class="font-bold truncate w-full">${this.esc(shortLabels[id] || st.railTitle)}</span>
+          <span class="text-xs theme-text-secondary truncate w-full">${this.esc(stateText)}</span>
+        </button>
+      `;
+    }).join('');
+
+    return `
+      <section class="surface-1 border theme-border rounded-2xl p-3.5 space-y-3 shadow-sm" aria-label="Navegación entre hitos del conocimiento">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-md badge-brand text-xs font-mono font-bold shrink-0">Tutor E/P/S</span>
+            <h2 class="text-xs font-extrabold theme-text-primary truncate">${this.esc(sc ? sc.title : 'Arquitectura Big Data')}</h2>
+          </div>
+          <button
+            id="btn-open-consigna-modal"
+            type="button"
+            data-action="open-consigna-modal"
+            class="btn-secondary px-2.5 py-1 text-xs shrink-0"
+            title="Abrir consigna visual del proyecto (docs/tarea_alvaro.png)"
+          >
+            <i data-lucide="image" class="w-3.5 h-3.5 text-brand-500"></i>
+            <span>Ver Consigna</span>
+          </button>
+        </div>
+
+        <div class="milestone-switcher-rail" role="tablist" aria-label="Selector rápido de hitos">
+          ${chipsHtml}
+        </div>
+      </section>
+    `;
+  },
+
+  buildMilestoneStudioHtml(stageId) {
+    const st = AppState.stages[stageId];
+    if (!st) return '';
+    const pal = AppState.getStagePalette(stageId);
+    const available = AppState.getNextAvailableStageIds();
+    const isAvail = available.includes(stageId);
+    const isLocked = !st.unlocked && !isAvail && !AppState.isFreeMode;
+    const vState = AppState.getStageVerificationState(stageId);
+    const isVerified = vState === 'verified';
+    const isNeedsFix = st.decisionStatus === 'needs_correction' || (st.lastVerification && st.lastVerification.issues && st.lastVerification.issues.length > 0 && !isVerified);
+
+    let statusPillHtml = `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-brand">Hito por razonar</span>`;
+    if (isVerified) {
+      statusPillHtml = `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-success">✓ Hito consolidado</span>`;
+    } else if (isNeedsFix || vState === 'stale' || vState === 'unverified_changes') {
+      statusPillHtml = `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-error">⚠ Requiere corrección</span>`;
+    } else if (isLocked) {
+      statusPillHtml = `<span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full badge-warn">🔒 Bloqueado por flujo</span>`;
+    }
+
+    if (isLocked) {
+      const reason = AppState.getBlockedDependencyMessage(stageId);
+      const nextTarget = available[0] || AppState.getPendingVerificationStageIds()[0] || '01';
+      const nextSt = AppState.stages[nextTarget];
+      return `
+        <article id="milestone-studio-${stageId}" class="surface-1 border theme-border rounded-2xl p-4 space-y-3.5 shadow-sm">
+          <div class="flex items-start justify-between gap-2 flex-wrap">
+            <div class="space-y-0.5">
+              <span class="text-xs font-mono font-bold" style="color: ${pal.badgeText};">${pal.symbol} Hito ${stageId} · ${this.esc(st.railTitle)}</span>
+              <h3 class="text-sm font-extrabold theme-text-primary">${this.esc(st.title)}</h3>
+            </div>
+            ${statusPillHtml}
+          </div>
+
+          <div class="p-3.5 rounded-xl surface-2 border theme-border space-y-2.5">
+            <div class="flex items-start gap-2.5">
+              <i data-lucide="git-branch" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5"></i>
+              <div class="space-y-1">
+                <p class="text-xs font-bold theme-text-primary">Por qué este hito espera su turno</p>
+                <p class="text-xs theme-text-secondary leading-relaxed">${this.esc(reason)}</p>
+              </div>
+            </div>
+            ${nextSt ? `
+              <div class="pt-1 flex items-center gap-2 flex-wrap">
+                <button type="button" data-action="focus-stage" data-stage-id="${nextTarget}" class="btn-brand px-3 py-1.5 text-xs">
+                  <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                  <span>Ir a razonar Hito ${nextTarget}: ${this.esc(nextSt.railTitle)}</span>
+                </button>
+                <button type="button" data-action="set-companion-tab" data-stage-id="${stageId}" data-tab="doubts" class="btn-secondary px-3 py-1.5 text-xs">
+                  <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                  <span>Consultar dudas sobre ${stageId}</span>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+
+          ${this.buildCompanionDoubtsTabHtml(stageId)}
+        </article>
+      `;
+    }
+
+    const activeTab = st.companionTab || 'reason';
+    const qaCount = (st.nestedQuestions || []).length + (stageId === '01' ? (AppState.generalQuestions || []).length : 0);
+
+    let tabBodyHtml = '';
+    if (activeTab === 'doubts') {
+      tabBodyHtml = this.buildCompanionDoubtsTabHtml(stageId);
+    } else if (activeTab === 'code') {
+      tabBodyHtml = this.buildCodeStudioTabHtml(stageId);
+    } else {
+      tabBodyHtml = this.buildDecisionReasoningTabHtml(stageId);
+    }
+
+    return `
+      <article id="milestone-studio-${stageId}" class="surface-1 border theme-border rounded-2xl p-4 space-y-4 shadow-sm" style="border-top: 3px solid ${pal.accent};">
+        <div class="flex items-start justify-between gap-2 flex-wrap">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-mono font-bold px-2 py-0.5 rounded-md" style="background-color: ${pal.badgeBg}; color: ${pal.badgeText}; border: 1px solid ${pal.border};">
+                ${pal.symbol} Hito ${stageId}
+              </span>
+              ${statusPillHtml}
+            </div>
+            <h3 class="text-sm font-extrabold theme-text-primary leading-snug">${this.esc(st.title)}</h3>
+            <p class="text-xs theme-text-secondary leading-relaxed">${this.esc(st.consignaSummary)}</p>
+          </div>
+        </div>
+
+        <div class="companion-tabs-bar" role="tablist" aria-label="Modos de acompañamiento del hito ${stageId}">
+          <button
+            id="tab-btn-reason-${stageId}"
+            type="button"
+            role="tab"
+            aria-selected="${activeTab === 'reason' ? 'true' : 'false'}"
+            data-action="set-companion-tab"
+            data-stage-id="${stageId}"
+            data-tab="reason"
+            class="companion-tab-btn ${activeTab === 'reason' ? 'is-active' : ''}"
+          >
+            1. Razonar y Decidir
+          </button>
+          <button
+            id="tab-btn-doubts-${stageId}"
+            type="button"
+            role="tab"
+            aria-selected="${activeTab === 'doubts' ? 'true' : 'false'}"
+            data-action="set-companion-tab"
+            data-stage-id="${stageId}"
+            data-tab="doubts"
+            class="companion-tab-btn ${activeTab === 'doubts' ? 'is-active' : ''}"
+          >
+            2. Tutor y Dudas (${qaCount})
+          </button>
+          <button
+            id="tab-btn-code-${stageId}"
+            type="button"
+            role="tab"
+            aria-selected="${activeTab === 'code' ? 'true' : 'false'}"
+            data-action="set-companion-tab"
+            data-stage-id="${stageId}"
+            data-tab="code"
+            class="companion-tab-btn ${activeTab === 'code' ? 'is-active' : ''}"
+          >
+            3. Código y Prompt IA
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          ${tabBodyHtml}
+        </div>
+      </article>
+    `;
+  },
+
+  buildDecisionReasoningTabHtml(stageId) {
+    const st = AppState.stages[stageId];
+    const dilemma = AppState.getMilestoneDilemma(stageId);
+    const vState = AppState.getStageVerificationState(stageId);
+    const isVerified = vState === 'verified';
+    const evalRes = PipelineSimulator.evaluateStage(
+      stageId,
+      st.params,
+      AppState.globalLoadRate,
+      st.customAssumptions || [],
+      AppState.getUpstreamContext ? AppState.getUpstreamContext() : {}
+    );
+    const issues = (st.lastVerification && st.lastVerification.issues && st.lastVerification.issues.length > 0 && !isVerified)
+      ? st.lastVerification.issues
+      : ((st.unlocked || st.decisionStatus === 'needs_correction') ? (evalRes.issues || []) : []);
+    const needsFix = st.decisionStatus === 'needs_correction' || (!isVerified && issues.length > 0);
+    const rateLabel = `${Math.round(AppState.globalLoadRate / 1000)}k ev/s`;
+
+    let feedbackHtml = '';
+    if (needsFix) {
+      const historyItems = (st.feedbackHistory || []).slice(-3);
+      feedbackHtml = `
+        <div id="feedback-diagnostic-${stageId}" class="feedback-diagnostic-card space-y-2.5" role="alert">
+          <div class="flex items-start gap-2.5">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5"></i>
+            <div class="space-y-1 flex-1">
+              <p class="text-xs font-extrabold theme-text-primary">Diagnóstico del Tutor: este planteamiento requiere reestructuración</p>
+              <p class="text-xs theme-text-secondary leading-relaxed">
+                Bajo <strong>${this.esc(rateLabel)}</strong> la decisión actual genera incompatibilidad técnica o cuello de botella. Los hitos posteriores siguen bloqueados hasta corregir este paso.
+              </p>
+            </div>
+          </div>
+          <ul class="space-y-1 pl-5 list-disc text-xs theme-text-primary">
+            ${(issues.length > 0 ? issues : ['La estrategia elegida no garantiza resiliencia ni latencia objetivo en la consigna.']).map(iss => `
+              <li>${this.esc(iss)}</li>
+            `).join('')}
+          </ul>
+          <div class="socratic-hint-box text-xs theme-text-secondary">
+            <strong class="theme-text-primary">Pista para corregir:</strong> ${this.esc(dilemma.socraticHint)}
+          </div>
+          ${historyItems.length > 1 ? `
+            <div class="text-xs theme-text-secondary pt-1 border-t theme-border">
+              <span class="font-bold">Intentos registrados:</span> ${historyItems.length}
+            </div>
+          ` : ''}
+          <div class="flex items-center gap-2 flex-wrap pt-1">
+            <button
+              id="btn-restructure-milestone-${stageId}"
+              type="button"
+              data-action="restructure-milestone"
+              data-stage-id="${stageId}"
+              class="btn-warning px-3 py-1.5 text-xs"
+            >
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Reestructurar enfoque del hito</span>
+            </button>
+            <button
+              type="button"
+              data-action="set-companion-tab"
+              data-stage-id="${stageId}"
+              data-tab="code"
+              class="btn-secondary px-3 py-1.5 text-xs"
+            >
+              <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+              <span>Ajustar parámetros técnicos</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    let consolidatedHtml = '';
+    if (isVerified) {
+      const nextAvail = AppState.getNextAvailableStageIds().filter(id => id !== stageId);
+      const nextButtonsHtml = nextAvail.map(nId => {
+        const nSt = AppState.stages[nId];
+        return `
+          <button type="button" data-action="focus-stage" data-stage-id="${nId}" class="btn-brand px-3 py-1.5 text-xs">
+            <span>Siguiente Hito ${nId}: ${this.esc(nSt ? nSt.railTitle : nId)}</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+      }).join('');
+
+      consolidatedHtml = `
+        <div class="rounded-xl p-3.5 border border-emerald-500/45 surface-2 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0"></i>
+              <span class="text-xs font-extrabold theme-text-primary">Hito ${stageId} consolidado (${evalRes.latencyMs} ms · ${this.esc(rateLabel)})</span>
+            </div>
+            <button type="button" data-action="open-stage-prompt" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1 text-xs">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-brand-500"></i>
+              <span>Prompt IA Fase ${stageId}</span>
+            </button>
+          </div>
+          <p class="text-xs theme-text-secondary">
+            Throughput validado: <strong class="font-mono theme-text-primary">${this.esc(evalRes.throughput)}</strong> · Contrapresión: <strong class="theme-text-primary">${this.esc(evalRes.backpressure)}</strong>
+          </p>
+          <div class="flex items-center gap-2 flex-wrap">
+            ${nextButtonsHtml}
+            <button type="button" data-action="fork-from-stage" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1.5 text-xs">
+              <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
+              <span>Comparar Hipótesis A/B</span>
+            </button>
+            <button type="button" data-action="restructure-milestone" data-stage-id="${stageId}" class="btn-secondary px-2.5 py-1.5 text-xs">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Reestructurar hito</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    const kb = dilemma.knowledgeBase || null;
+    const knowledgeBaseHtml = kb ? `
+      <details class="knowledge-base-card" open>
+        <summary class="text-xs font-extrabold theme-text-primary cursor-pointer select-none flex items-center gap-2">
+          <i data-lucide="book-open" class="w-4 h-4 text-brand-500 shrink-0"></i>
+          <span>${this.esc(kb.title)}</span>
+        </summary>
+        <div class="mt-2.5 grid grid-cols-1 gap-2">
+          ${(kb.pillars || []).map(p => `
+            <div class="p-2.5 rounded-lg surface-1 border theme-border space-y-0.5">
+              <strong class="text-xs theme-text-primary block">${this.esc(p.term)}</strong>
+              <p class="text-xs theme-text-secondary leading-relaxed">${this.esc(p.explanation)}</p>
+            </div>
+          `).join('')}
+        </div>
+      </details>
+    ` : '';
+
+    const strategiesHtml = (dilemma.strategies || []).map(strat => {
+      const picked = st.selectedStrategyId === strat.id;
+      const cfgPills = (strat.configBreakdown || []).map(c => `
+        <span class="px-2 py-0.5 rounded-md surface-2 border theme-border text-xs font-mono theme-text-secondary">${this.esc(c)}</span>
+      `).join('');
+
+      return `
+        <div class="strategy-option-wrapper ${picked ? 'is-picked' : ''}">
+          <button
+            id="btn-strategy-${strat.id}"
+            type="button"
+            data-action="select-milestone-strategy"
+            data-stage-id="${stageId}"
+            data-strategy-id="${this.esc(strat.id)}"
+            aria-pressed="${picked ? 'true' : 'false'}"
+            class="strategy-option-card ${picked ? 'is-picked' : ''}"
+          >
+            <div class="flex items-start justify-between gap-2 flex-wrap">
+              <div class="space-y-1 min-w-0 flex-1">
+                ${strat.keyConcept ? `
+                  <span class="inline-block text-xs font-mono font-bold px-2 py-0.5 rounded surface-2 theme-text-secondary border theme-border">
+                    Concepto: ${this.esc(strat.keyConcept)}
+                  </span>
+                ` : ''}
+                <span class="text-xs font-extrabold theme-text-primary block">${this.esc(strat.title)}</span>
+              </div>
+              <span class="text-xs font-mono px-2 py-0.5 rounded shrink-0 ${picked ? 'badge-brand' : 'surface-2 theme-text-secondary'}">
+                ${picked ? '✓ Enfoque elegido' : 'Seleccionar'}
+              </span>
+            </div>
+
+            <p class="text-xs theme-text-secondary mt-1.5 leading-relaxed">${this.esc(strat.summary)}</p>
+
+            <div class="strategy-breakdown-grid mt-2.5 space-y-1.5 text-xs">
+              ${strat.mechanism ? `
+                <div class="leading-relaxed">
+                  <strong class="theme-text-primary">Cómo opera:</strong>
+                  <span class="theme-text-secondary"> ${this.esc(strat.mechanism)}</span>
+                </div>
+              ` : ''}
+              ${strat.tradeoff ? `
+                <div class="leading-relaxed">
+                  <strong class="theme-text-primary">Implicación y compromiso:</strong>
+                  <span class="theme-text-secondary"> ${this.esc(strat.tradeoff)}</span>
+                </div>
+              ` : ''}
+              ${cfgPills ? `
+                <div class="flex flex-wrap gap-1.5 pt-1" aria-label="Configuración que aplica esta opción">
+                  ${cfgPills}
+                </div>
+              ` : ''}
+            </div>
+          </button>
+
+          ${strat.tutorQuestion ? `
+            <div class="px-3 py-2 border-t theme-border flex items-center justify-between gap-2 flex-wrap surface-2 rounded-b-xl">
+              <span class="text-xs theme-text-secondary">¿Dudas sobre qué implica esta alternativa?</span>
+              <button
+                type="button"
+                data-action="ask-quick-question"
+                data-stage-id="${stageId}"
+                data-question="${this.esc(strat.tutorQuestion)}"
+                class="btn-ghost-link text-xs inline-flex items-center gap-1"
+              >
+                <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500"></i>
+                <span>Consultar al tutor sobre esta opción</span>
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+
+    return `
+      ${feedbackHtml}
+      ${consolidatedHtml}
+
+      <div class="space-y-2">
+        <h4 class="text-xs font-extrabold theme-text-primary">${this.esc(dilemma.dilemmaTitle)}</h4>
+        <p class="text-xs theme-text-secondary leading-relaxed">${this.esc(dilemma.dilemmaPrompt)}</p>
+      </div>
+
+      ${knowledgeBaseHtml}
+
+      <details class="socratic-hint-box" open>
+        <summary class="text-xs font-bold theme-text-primary cursor-pointer select-none">
+          Preguntas guía para tu razonamiento (sin revelar la respuesta)
+        </summary>
+        <ul class="mt-2 space-y-1 pl-4 list-disc text-xs theme-text-secondary">
+          ${(dilemma.guidingQuestions || []).map(gq => `<li>${this.esc(gq)}</li>`).join('')}
+        </ul>
+      </details>
+
+      <div class="space-y-2.5" role="radiogroup" aria-label="Planteamientos arquitectónicos del Hito ${stageId}">
+        <span class="text-xs font-bold theme-text-primary block">Compara la ficha técnica y elige el enfoque más sólido para este hito:</span>
+        <div class="space-y-2.5">
+          ${strategiesHtml}
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="reasoning-note-${stageId}" class="text-xs font-bold theme-text-primary block">
+          Tu justificación breve (por qué soporta el flujo y ${this.esc(rateLabel)}):
+        </label>
+        <textarea
+          id="reasoning-note-${stageId}"
+          data-reasoning-note="${stageId}"
+          rows="2"
+          placeholder="Ej. Elegí este enfoque porque evita contención de discos y garantiza reintentos ante picos de carga..."
+          class="w-full theme-input rounded-xl px-3 py-2 text-xs leading-relaxed resize-y"
+        >${this.esc(st.reasoningNote || '')}</textarea>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+        <button
+          id="btn-evaluate-milestone-${stageId}"
+          type="button"
+          data-action="evaluate-milestone-decision"
+          data-stage-id="${stageId}"
+          class="btn-verify-primary flex-1"
+        >
+          <i data-lucide="play" class="w-4 h-4"></i>
+          <span>${isVerified ? `Re-evaluar hito bajo ${rateLabel}` : `Evaluar decisión bajo ${rateLabel}`}</span>
+        </button>
+        <button
+          type="button"
+          data-action="set-companion-tab"
+          data-stage-id="${stageId}"
+          data-tab="doubts"
+          class="btn-secondary px-3 py-2 text-xs shrink-0"
+        >
+          <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500"></i>
+          <span>Tengo dudas</span>
+        </button>
+      </div>
+    `;
+  },
+
+  buildCompanionDoubtsTabHtml(stageId) {
+    const st = AppState.stages[stageId];
+    const sectorSuggs = AppState.getSectorQuerySuggestions ? AppState.getSectorQuerySuggestions(stageId) : [];
+    const qaList = [
+      ...(st && st.nestedQuestions ? st.nestedQuestions : []),
+      ...(stageId === '01' && AppState.generalQuestions ? AppState.generalQuestions : [])
+    ];
+
+    return `
+      <div class="space-y-3">
+        <div class="rounded-xl p-3 surface-2 border theme-border space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-extrabold theme-text-primary">Opciones de consulta del sector (${this.esc(st ? st.railTitle : stageId)})</span>
+            <span class="text-xs theme-text-secondary">Acompañamiento técnico sin spoilers</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${sectorSuggs.map((sg, idx) => `
+              <button
+                ${idx === 0 ? 'id="btn-ask-quick-explain"' : ''}
+                type="button"
+                data-action="ask-quick-question"
+                data-stage-id="${stageId}"
+                data-question="${this.esc(sg.question)}"
+                class="btn-secondary px-2.5 py-1.5 text-xs"
+              >
+                <i data-lucide="help-circle" class="w-3.5 h-3.5 text-brand-500"></i>
+                <span>${this.esc(sg.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+          <p class="text-xs theme-text-secondary">
+            También puedes escribir cualquier duda libre en la barra inferior y el tutor te responderá contextualizado en este hito.
+          </p>
+        </div>
+
+        ${qaList.length > 0 ? `
+          <div class="space-y-2.5" id="qa-container-${stageId}">
+            ${qaList.map(qa => this.buildNestedQaItemHtml(qa)).join('')}
+          </div>
+        ` : `
+          <div class="rounded-xl p-4 border border-dashed theme-border text-xs theme-text-secondary text-center">
+            Aún no has consultado dudas sobre el Hito ${stageId}. Selecciona una opción arriba o escribe tu duda abajo.
+          </div>
+        `}
+      </div>
+    `;
+  },
+
+  buildCodeStudioTabHtml(stageId) {
+    const st = AppState.stages[stageId];
+    if (!st) return '';
+    const unlockedOrAttempted = st.unlocked || st.decisionStatus !== 'unattempted' || AppState.isFreeMode;
+
+    if (!unlockedOrAttempted) {
+      return `
+        <div class="rounded-xl p-4 surface-2 border theme-border space-y-3">
+          <div class="flex items-start gap-2.5">
+            <i data-lucide="compass" class="w-4 h-4 text-brand-500 shrink-0 mt-0.5"></i>
+            <div class="space-y-1">
+              <h4 class="text-xs font-extrabold theme-text-primary">Primero razona tu enfoque antes de ver la implementación</h4>
+              <p class="text-xs theme-text-secondary leading-relaxed">
+                Para favorecer la adquisición real del conocimiento, los parámetros editables, el código Python reactivo y el <strong>Prompt IA de la fase</strong> se habilitan en cuanto plantees y evalúes tu decisión en la pestaña <strong>1. Razonar y Decidir</strong>.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-action="set-companion-tab" data-stage-id="${stageId}" data-tab="reason" class="btn-brand px-3 py-1.5 text-xs">
+              <span>Ir a Razonar y Decidir</span>
+            </button>
+            <button type="button" data-action="set-companion-tab" data-stage-id="${stageId}" data-tab="doubts" class="btn-secondary px-3 py-1.5 text-xs">
+              <span>Consultar opciones del sector</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <section id="phase-section-${stageId}" data-phase-section="${stageId}" class="space-y-3">
+        ${this.buildStageCardHtml(stageId)}
+      </section>
+    `;
   },
 
   buildWelcomeSectionHtml() {
@@ -1531,16 +2095,74 @@ const StepwiseWorkbench = {
   },
 
   buildNestedQaItemHtml(qa) {
+    const io = qa.ioFlow;
+    const opts = Array.isArray(qa.configOptions) ? qa.configOptions : [];
+    const followUps = Array.isArray(qa.followUpOptions) ? qa.followUpOptions : [];
+
     return `
-      <div id="qa-item-${this.esc(qa.id)}" data-nested-qa-stage="${this.esc(qa.stageId || 'general')}" class="nested-qa-item p-3.5 rounded-xl surface-1 border theme-border space-y-2 animate-attention-once">
+      <div id="qa-item-${this.esc(qa.id)}" data-nested-qa-stage="${this.esc(qa.stageId || 'general')}" class="nested-qa-item p-3.5 rounded-xl surface-1 border theme-border space-y-2.5 animate-attention-once">
         <div class="flex items-start gap-2 text-xs">
           <span class="px-2 py-0.5 rounded-md badge-brand font-bold shrink-0">Tú</span>
           <p class="theme-text-primary font-semibold leading-snug">${this.esc(qa.userText)}</p>
         </div>
-        <div class="pl-3 border-l-2 border-brand-500/60 space-y-1.5 text-xs">
+        <div class="pl-3 border-l-2 border-brand-500/60 space-y-2.5 text-xs">
           <p class="theme-text-primary leading-relaxed">${this.esc(qa.aiText)}</p>
+
+          ${io && (io.input || io.process || io.output) ? `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="p-2 rounded-lg surface-2 border theme-border space-y-0.5">
+                <span class="font-mono font-bold text-sky-400 block">Entrada</span>
+                <span class="theme-text-secondary leading-snug block">${this.esc(io.input)}</span>
+              </div>
+              <div class="p-2 rounded-lg surface-2 border theme-border space-y-0.5">
+                <span class="font-mono font-bold text-brand-400 block">Proceso</span>
+                <span class="theme-text-secondary leading-snug block">${this.esc(io.process)}</span>
+              </div>
+              <div class="p-2 rounded-lg surface-2 border theme-border space-y-0.5">
+                <span class="font-mono font-bold text-emerald-400 block">Salida</span>
+                <span class="theme-text-secondary leading-snug block">${this.esc(io.output)}</span>
+              </div>
+            </div>
+          ` : ''}
+
+          ${opts.length > 0 ? `
+            <details class="rounded-lg surface-2 border theme-border p-2.5 space-y-2" ${qa.focusTopic === 'options' ? 'open' : ''}>
+              <summary class="cursor-pointer font-bold theme-text-primary flex items-center justify-between gap-2 select-none">
+                <span>Opciones configurables de este sector (${opts.length})</span>
+                <span class="font-mono text-xs theme-text-secondary">Ver / ocultar detalle</span>
+              </summary>
+              <div class="pt-2 border-t theme-border space-y-2">
+                ${opts.map(opt => `
+                  <div class="p-2 rounded-lg surface-1 border theme-border space-y-1">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <strong class="theme-text-primary">${this.esc(opt.label)}</strong>
+                      <span class="font-mono text-xs px-1.5 py-0.5 rounded badge-brand">${this.esc(opt.tier === 'core' ? 'Troncal' : 'Avanzado')}</span>
+                    </div>
+                    ${opt.help ? `<p class="theme-text-secondary leading-snug">${this.esc(opt.help)}</p>` : ''}
+                    <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                      ${opt.choices.map(c => `
+                        <span class="font-mono text-xs px-2 py-0.5 rounded ${c.active ? 'badge-success font-bold' : 'surface-2 theme-text-secondary border theme-border'}">
+                          ${c.active ? '✓ ' : ''}${this.esc(c.label)}
+                        </span>
+                      `).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </details>
+          ` : ''}
+
+          ${qa.bottleneckTip ? `
+            <div class="p-2.5 rounded-lg surface-2 border theme-border space-y-1">
+              <span class="font-bold text-amber-400 block">Comportamiento bajo alta carga / Cuello de botella</span>
+              <p class="theme-text-secondary leading-snug"><strong class="theme-text-primary">Síntoma:</strong> ${this.esc(qa.bottleneckTip.symptom)}</p>
+              <p class="theme-text-secondary leading-snug"><strong class="theme-text-primary">Mitigación recomendada:</strong> ${this.esc(qa.bottleneckTip.recommendedFix)}</p>
+            </div>
+          ` : ''}
+
           ${qa.analogy ? `<p class="theme-text-secondary italic leading-snug">${this.esc(qa.analogy)}</p>` : ''}
           ${qa.connRule ? `<p class="theme-text-secondary leading-snug"><strong class="theme-text-primary">Flujo:</strong> ${this.esc(qa.connRule)}</p>` : ''}
+
           ${Array.isArray(qa.glossary) && qa.glossary.length > 0 ? `
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
               ${qa.glossary.map(g => `
@@ -1549,6 +2171,29 @@ const StepwiseWorkbench = {
                   <span class="theme-text-secondary leading-snug block">${this.esc(g.def)}</span>
                 </div>
               `).join('')}
+            </div>
+          ` : ''}
+
+          ${followUps.length > 0 || qa.stageId ? `
+            <div class="pt-1.5 border-t theme-border flex items-center gap-1.5 flex-wrap">
+              <span class="theme-text-secondary font-semibold">Profundizar:</span>
+              ${followUps.map(fu => `
+                <button
+                  type="button"
+                  data-action="ask-quick-question"
+                  data-stage-id="${this.esc(qa.stageId || '')}"
+                  data-question="${this.esc(fu.question)}"
+                  class="btn-secondary px-2 py-1 text-xs"
+                >${this.esc(fu.label)}</button>
+              `).join('')}
+              ${qa.stageId ? `
+                <button
+                  type="button"
+                  data-action="open-stage-prompt"
+                  data-stage-id="${this.esc(qa.stageId)}"
+                  class="btn-secondary px-2 py-1 text-xs"
+                >Prompt IA Etapa ${this.esc(qa.stageId)}</button>
+              ` : ''}
             </div>
           ` : ''}
         </div>
@@ -1591,9 +2236,12 @@ const StepwiseWorkbench = {
         <div class="px-4 py-2.5 rounded-xl surface-1 border border-emerald-500/50 flex items-center justify-between gap-3 flex-wrap text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 shrink-0"></i>
-            <span class="theme-text-primary font-semibold">Pipeline completo y verificado — revisa el mapa final y las descargas en el panel derecho.</span>
+            <span class="theme-text-primary font-semibold">Pipeline completo y verificado — revisa el mapa final, la guía .md y el Prompt Maestro del proyecto.</span>
           </div>
-          <button type="button" onclick="openArtifactPanel()" class="btn-secondary px-2.5 py-1 text-xs shrink-0">Ver mapa final</button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="openDeliverableModal('master-prompt')" class="btn-brand px-2.5 py-1 text-xs shrink-0">Prompt Maestro Final</button>
+            <button type="button" onclick="openArtifactPanel()" class="btn-secondary px-2.5 py-1 text-xs shrink-0">Ver mapa final</button>
+          </div>
         </div>
       </section>
     `;
@@ -2165,6 +2813,10 @@ const StepwiseWorkbench = {
 
             <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
               ${forkButtonHtml}
+              <button type="button" data-action="open-stage-prompt" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Obtener el prompt individual de esta etapa para otra IA">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500" aria-hidden="true"></i>
+                <span>Prompt IA</span>
+              </button>
               <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Hacer una pregunta anidada en esta etapa">
                 <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500" aria-hidden="true"></i>
                 <span>Preguntar</span>
@@ -2215,6 +2867,10 @@ const StepwiseWorkbench = {
                 <i data-lucide="edit-3" class="w-3.5 h-3.5 text-amber-500" aria-hidden="true"></i>
                 <span>Refinar prompt</span>
               </button>
+              <button type="button" data-action="open-stage-prompt" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Obtener el prompt individual de esta etapa para otra IA">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500" aria-hidden="true"></i>
+                <span>Prompt IA</span>
+              </button>
               <button type="button" data-action="ask-stage" data-stage-id="${stageId}" class="btn-ghost-action px-2.5 py-1 text-xs" title="Preguntar o pedir explicación anidada en esta etapa">
                 <i data-lucide="message-circle-question" class="w-3.5 h-3.5 text-brand-500" aria-hidden="true"></i>
                 <span>Preguntar</span>
@@ -2260,14 +2916,55 @@ const StepwiseWorkbench = {
     `;
   },
 
+  buildSelectedOptionDetailHtml(item, currentVal) {
+    const selectedOpt = (item.options || []).find(o => String(o.value) === String(currentVal)) || item.options[0];
+    if (!selectedOpt) return '';
+    return `
+      <div class="space-y-1">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-extrabold theme-text-primary">Selección activa: ${this.esc(selectedOpt.label)}</span>
+        </div>
+        ${selectedOpt.detail ? `<p class="text-xs theme-text-secondary leading-relaxed">${this.esc(selectedOpt.detail)}</p>` : ''}
+        ${selectedOpt.implication ? `<p class="text-xs theme-text-primary leading-relaxed"><strong>Efecto:</strong> ${this.esc(selectedOpt.implication)}</p>` : ''}
+      </div>
+    `;
+  },
+
+  buildOptionsComparisonHtml(item) {
+    const hasDetails = (item.options || []).some(o => o.detail || o.implication);
+    if (!hasDetails) return '';
+    return `
+      <details class="option-compare-details">
+        <summary class="text-xs font-bold theme-text-secondary cursor-pointer select-none">
+          Ver guía de todas las opciones (${item.options.length})
+        </summary>
+        <div class="mt-2 space-y-1.5">
+          ${item.options.map(opt => `
+            <div class="p-2 rounded-lg surface-1 border theme-border text-xs space-y-0.5">
+              <strong class="theme-text-primary block">${this.esc(opt.label)}</strong>
+              ${opt.detail ? `<p class="theme-text-secondary leading-snug">${this.esc(opt.detail)}</p>` : ''}
+              ${opt.implication ? `<p class="theme-text-secondary leading-snug"><em>Impacto:</em> ${this.esc(opt.implication)}</p>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </details>
+    `;
+  },
+
   buildSingleAssumptionFieldHtml(st, item) {
     const currentVal = st.params[item.key];
     const fieldId = `assump-${st.id}-${item.key}`;
     const helpHtml = item.help ? `<p class="assumption-help">${this.esc(item.help)}</p>` : '';
+    const detailCalloutHtml = `
+      <div class="option-detail-callout" data-option-detail="${st.id}-${item.key}">
+        ${this.buildSelectedOptionDetailHtml(item, currentVal)}
+      </div>
+      ${this.buildOptionsComparisonHtml(item)}
+    `;
 
     if (item.control === 'select') {
       return `
-        <div class="space-y-1" data-assumption-row="${st.id}-${item.key}" data-assumption-tier="${item.tier || 'core'}">
+        <div class="space-y-1.5" data-assumption-row="${st.id}-${item.key}" data-assumption-tier="${item.tier || 'core'}">
           <label for="${fieldId}" class="text-xs font-bold theme-text-primary block">${this.esc(item.label)}</label>
           ${helpHtml}
           <select
@@ -2279,17 +2976,19 @@ const StepwiseWorkbench = {
           >
             ${item.options.map(opt => `<option value="${this.esc(opt.value)}" ${String(currentVal) === String(opt.value) ? 'selected' : ''}>${this.esc(opt.label)}</option>`).join('')}
           </select>
+          ${detailCalloutHtml}
         </div>
       `;
     }
 
     return `
-      <div class="space-y-1" data-assumption-row="${st.id}-${item.key}" data-assumption-tier="${item.tier || 'core'}">
+      <div class="space-y-1.5" data-assumption-row="${st.id}-${item.key}" data-assumption-tier="${item.tier || 'core'}">
         <span id="${fieldId}-lbl" class="text-xs font-bold theme-text-primary block">${this.esc(item.label)}</span>
         ${helpHtml}
         <div class="flex flex-wrap gap-2 pt-0.5" role="group" aria-labelledby="${fieldId}-lbl">
           ${item.options.map(opt => {
             const active = String(currentVal) === String(opt.value);
+            const tip = [opt.detail, opt.implication].filter(Boolean).join(' ');
             return `
               <button
                 type="button"
@@ -2297,12 +2996,14 @@ const StepwiseWorkbench = {
                 data-stage-id="${st.id}"
                 data-param-key="${item.key}"
                 data-param-value="${this.esc(opt.value)}"
+                title="${this.esc(tip)}"
                 aria-pressed="${active ? 'true' : 'false'}"
                 class="assumption-chip px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${active ? 'is-selected' : ''}"
               >${this.esc(opt.label)}</button>
             `;
           }).join('')}
         </div>
+        ${detailCalloutHtml}
       </div>
     `;
   },
@@ -2607,6 +3308,12 @@ const StepwiseWorkbench = {
         });
 
         const schema = CodeTemplates.ASSUMPTION_SCHEMAS[stageId] || [];
+        schema.forEach(item => {
+          const detailBox = card.querySelector(`[data-option-detail="${stageId}-${item.key}"]`);
+          if (detailBox) {
+            detailBox.innerHTML = this.buildSelectedOptionDetailHtml(item, st.params[item.key]);
+          }
+        });
         const countBadge = card.querySelector(`[data-assump-count="${stageId}"]`);
         if (countBadge) countBadge.innerText = `${schema.length + st.customAssumptions.length} activas`;
 
@@ -2727,14 +3434,13 @@ const StepwiseWorkbench = {
       threadEl.classList.toggle('has-split-card', Boolean(AppState.localHypothesis));
     }
     const existing = document.getElementById(`phase-section-${stageId}`);
-    if (!existing) return;
-    const unlockedIds = (AppState.unlockOrder || []).filter(id => AppState.isStageUnlocked(id));
-    CodeTemplates.STAGE_ORDER.forEach(id => {
-      if (AppState.isStageUnlocked(id) && !unlockedIds.includes(id)) unlockedIds.push(id);
-    });
-    const isLast = unlockedIds.length > 0 && unlockedIds[unlockedIds.length - 1] === stageId;
+    if (!existing) {
+      this.renderChatThread();
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
     const tmp = document.createElement('div');
-    tmp.innerHTML = this.buildPhaseSectionHtml(stageId, null, isLast).trim();
+    tmp.innerHTML = `<section id="phase-section-${stageId}" data-phase-section="${stageId}" class="space-y-3">${this.buildStageCardHtml(stageId)}</section>`.trim();
     const fresh = tmp.firstElementChild;
     if (fresh) {
       existing.replaceWith(fresh);
@@ -2974,21 +3680,24 @@ const StepwiseWorkbench = {
       return;
     }
 
-    // 2. Modo consulta anidada dirigida a una fase específica (+ chip rápido 1-clic de explicación)
+    // 2. Modo consulta anidada dirigida a una fase específica (+ opciones detalladas del sector)
     if (AppState.askingStageId) {
       const st = AppState.stages[AppState.askingStageId];
       const pal = AppState.getStagePalette(st.id);
+      const sectorSuggs = AppState.getSectorQuerySuggestions ? AppState.getSectorQuerySuggestions(st.id) : [];
       bar.innerHTML = `
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
             <span id="pill-asking-stage" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5" style="background-color: ${pal.badgeBg}; color: ${pal.badgeText}; border: 1px solid ${pal.border};">
               <i data-lucide="message-circle-question" class="w-3.5 h-3.5"></i>
-              <span>Preguntando en Fase ${this.esc(st.id)} (${this.esc(st.railTitle)})</span>
+              <span>Consultando Sector ${this.esc(st.id)} (${this.esc(st.railTitle)})</span>
             </span>
-            <button id="btn-ask-quick-explain" type="button" data-action="explain-stage" data-stage-id="${st.id}" class="btn-secondary px-2.5 py-1 text-xs">
-              <i data-lucide="help-circle" class="w-3.5 h-3.5 text-brand-500"></i>
-              <span>¿Cómo funciona esta etapa?</span>
-            </button>
+            ${sectorSuggs.map((sg, idx) => `
+              <button ${idx === 0 ? 'id="btn-ask-quick-explain"' : ''} type="button" data-action="ask-quick-question" data-stage-id="${st.id}" data-question="${this.esc(sg.question)}" class="btn-secondary px-2.5 py-1 text-xs">
+                <i data-lucide="help-circle" class="w-3.5 h-3.5 text-brand-500"></i>
+                <span>${this.esc(sg.label)}</span>
+              </button>
+            `).join('')}
           </div>
           <button type="button" data-action="cancel-ask" class="btn-secondary px-2.5 py-1 text-xs shrink-0">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
@@ -3000,47 +3709,20 @@ const StepwiseWorkbench = {
       return;
     }
 
-    const info = this.getGuidedPromptInfo();
+    const activeId = (AppState.activeStageId && AppState.stages[AppState.activeStageId])
+      ? AppState.activeStageId
+      : '01';
+    const activeSt = AppState.stages[activeId];
+    const activePal = AppState.getStagePalette(activeId);
+    const sectorSuggs = (AppState.getSectorQuerySuggestions ? AppState.getSectorQuerySuggestions(activeId) : []).slice(0, 2);
 
-    if (info.mode === 'waiting') {
-      const waitId = info.waitingId;
-      const vState = AppState.getStageVerificationState(waitId);
-      const isReverify = vState === 'unverified_changes' || vState === 'stale';
-      const guideText = isReverify
-        ? `Re-verifica los cambios de la Etapa ${waitId} en la tarjeta superior para continuar`
-        : (waitId === '05'
-          ? `Verifica la Etapa ${waitId} en la tarjeta superior para completar el pipeline`
-          : `Verifica la Etapa ${waitId} en la tarjeta superior para desbloquear el siguiente paso`);
-      bar.innerHTML = `
-        <div
-          class="composer-verify-guide ${isReverify ? 'is-reverify' : 'is-pending'} flex items-center justify-between gap-2 text-xs"
-          data-composer-verify-guide="${this.esc(waitId)}"
-          data-verify-state="${this.esc(vState)}"
-          role="status"
-          aria-live="polite"
-        >
-          <div class="flex items-center gap-2 min-w-0">
-            <i data-lucide="${isReverify ? 'refresh-cw' : 'arrow-up-circle'}" class="w-4 h-4 shrink-0 ${isReverify ? 'verify-guide-icon-warn' : 'verify-guide-icon-pending'}" aria-hidden="true"></i>
-            <span class="theme-text-primary font-medium truncate">${this.esc(guideText)}</span>
-          </div>
-          <button type="button" data-action="focus-verify-stage" data-stage-id="${this.esc(waitId)}" class="btn-ghost-link text-xs shrink-0">
-            <span>Ir a Etapa ${this.esc(waitId)}</span>
-          </button>
-        </div>
-      `;
-      if (window.lucide) lucide.createIcons();
-      return;
-    }
-
-    if (info.mode === 'complete') {
+    if (AppState.getVerifiedCount() >= AppState.getTotalStages()) {
       bar.innerHTML = `
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-xs font-bold theme-text-secondary">Sugerencias:</span>
-          <button type="button" data-action="ask-quick-question" data-question="¿Cómo escala Kafka con 6 particiones bajo 15k ev/s?" class="btn-secondary px-2.5 py-1 text-xs">
-            ¿Cómo escala Kafka a 15k ev/s?
-          </button>
-          <button type="button" data-action="ask-quick-question" data-question="¿Por qué usar Avro en la etapa 01?" class="btn-secondary px-2.5 py-1 text-xs">
-            ¿Por qué Avro en etapa 01?
+          <span class="text-xs font-bold theme-text-secondary">Arquitectura completa:</span>
+          <button type="button" onclick="openDeliverableModal('master-prompt')" class="btn-brand px-3 py-1 text-xs">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Prompt Maestro Final</span>
           </button>
           <button type="button" onclick="openDeliverableModal()" class="btn-primary px-3 py-1 text-xs">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -3052,83 +3734,27 @@ const StepwiseWorkbench = {
       return;
     }
 
-    const isParallel = info.available && info.available.length > 1;
-    if (isParallel) {
-      const parallelLabels = {
-        '03': 'Continuar con Etapa 03: HDFS',
-        '04': 'Continuar con Etapa 04: Tiempo Real'
-      };
-      bar.innerHTML = `
-        <div class="flex items-center gap-2 flex-wrap" data-parallel-choice-bar="true">
-          <span class="text-xs font-bold theme-text-secondary">Elige la siguiente ruta paralela:</span>
-          ${info.available.map(id => {
-            const optSt = AppState.stages[id];
-            const optPal = AppState.getStagePalette(id);
-            const chipLabel = parallelLabels[id] || `Continuar con Etapa ${id}: ${optSt.railTitle}`;
-            return `
-              <button
-                id="btn-parallel-stage-${id}"
-                type="button"
-                data-action="start-autotype-stage"
-                data-stage-id="${id}"
-                class="btn-brand px-3 py-1.5 text-xs"
-              >
-                <span>${optPal.symbol} ${this.esc(chipLabel)}</span>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      `;
-    } else {
-      const st = info.stage;
-      const pal = AppState.getStagePalette(info.targetId);
-      const isInitialStart = AppState.getUnlockedCount() === 0;
-      const ta = document.getElementById('chat-input');
-      const hasPrefilledReady = Boolean(
-        ta &&
-        this.stripAutoTypeCursor(ta.value).trim().length > 0 &&
-        (this._prefilledStageId === info.targetId || isInitialStart)
-      );
-
-      if (hasPrefilledReady) {
-        const promptCue = isInitialStart
-          ? 'Presiona Enter o haz clic en Enviar para comenzar'
-          : `Presiona Enter o haz clic en Enviar para continuar con la Etapa ${info.targetId}`;
-        bar.innerHTML = `
-          <div id="composer-ready-prompt-hint" data-prefilled-stage="${this.esc(info.targetId)}" class="flex items-center justify-between gap-2 flex-wrap text-xs" role="status" aria-live="polite">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2 py-0.5 rounded-md font-mono font-bold" style="background-color: ${pal.badgeBg}; color: ${pal.badgeText}; border: 1px solid ${pal.border};">
-                ${pal.symbol} Etapa ${this.esc(info.targetId)} lista
-              </span>
-              <span class="theme-text-primary font-semibold">${this.esc(promptCue)}</span>
-            </div>
-          </div>
-        `;
-      } else {
-        const singleLabels = {
-          '01': 'Continuar con Etapa 01: Ingesta',
-          '02': 'Continuar con Etapa 02: Kafka',
-          '03': 'Continuar con Etapa 03: HDFS',
-          '04': 'Continuar con Etapa 04: Tiempo Real',
-          '05': 'Continuar con Etapa 05: Análisis Batch'
-        };
-        const labelTxt = singleLabels[info.targetId] || `Continuar con Etapa ${info.targetId}: ${st.railTitle}`;
-        bar.innerHTML = `
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-bold theme-text-secondary">${isInitialStart ? 'Primer paso:' : 'Siguiente etapa:'}</span>
-            <button
-              id="btn-composer-quick-stage"
-              type="button"
-              data-action="start-autotype-stage"
-              data-stage-id="${info.targetId}"
-              class="${isInitialStart ? 'btn-brand' : 'btn-secondary'} px-3 py-1.5 text-xs"
-            >
-              <span>${pal.symbol} ${this.esc(labelTxt)}</span>
+    bar.innerHTML = `
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+          <span class="text-xs font-mono font-bold px-2 py-0.5 rounded-md shrink-0" style="background-color: ${activePal.badgeBg}; color: ${activePal.badgeText}; border: 1px solid ${activePal.border};">
+            Tutor Hito ${this.esc(activeId)}
+          </span>
+          ${sectorSuggs.map((sg) => `
+            <button type="button" data-action="ask-quick-question" data-stage-id="${activeId}" data-question="${this.esc(sg.question)}" class="btn-secondary px-2 py-1 text-xs">
+              <i data-lucide="help-circle" class="w-3 h-3 text-brand-500"></i>
+              <span>${this.esc(sg.label)}</span>
             </button>
-          </div>
-        `;
-      }
-    }
+          `).join('')}
+        </div>
+        ${activeSt && activeSt.decisionStatus === 'needs_correction' ? `
+          <button type="button" data-action="restructure-milestone" data-stage-id="${activeId}" class="btn-warning px-2.5 py-1 text-xs shrink-0">
+            <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+            <span>Reestructurar ${this.esc(activeId)}</span>
+          </button>
+        ` : ''}
+      </div>
+    `;
     if (window.lucide) lucide.createIcons();
   },
 
@@ -3138,38 +3764,21 @@ const StepwiseWorkbench = {
     const footer = document.getElementById('chat-composer-footer');
     if (!input) return;
 
+    const activeId = (AppState.activeStageId && AppState.stages[AppState.activeStageId])
+      ? AppState.activeStageId
+      : '01';
+    const activeSt = AppState.stages[activeId];
+
     if (footer) {
-      footer.dataset.composerMode = this._autoTyping
-        ? 'ai-drafting'
-        : (AppState.refiningStageId
-          ? 'refine'
-          : (AppState.askingStageId ? 'ask' : 'normal'));
+      footer.dataset.composerMode = AppState.refiningStageId
+        ? 'refine'
+        : 'ask';
     }
 
-    const isDes = window.isDesignerMode && window.isDesignerMode();
-    if (this._autoTyping) {
-      input.placeholder = `Redactando Etapa ${this._autoTyping.stageId} según tu imagen...`;
-    } else if (this._buildingStage) {
-      input.placeholder = `Estructurando Etapa ${this._buildingStage.stageId}...`;
-    } else if (this._refiningAnimStageId) {
-      input.placeholder = `Forjando refinamiento en Etapa ${this._refiningAnimStageId}...`;
-    } else if (AppState.refiningStageId) {
-      input.placeholder = `Escribe el ajuste para refinar la Etapa ${AppState.refiningStageId}...`;
-    } else if (AppState.askingStageId) {
-      input.placeholder = `Escribe tu pregunta sobre la Etapa ${AppState.askingStageId} (se anidará en su sección)...`;
+    if (AppState.refiningStageId) {
+      input.placeholder = `Escribe el ajuste para refinar el Hito ${AppState.refiningStageId}...`;
     } else {
-      const info = this.getGuidedPromptInfo();
-      if (info.mode === 'next_stage' && info.available && info.available.length > 1) {
-        input.placeholder = 'Elige Etapa 03 (HDFS) o Etapa 04 (Tiempo Real) arriba, o haz una pregunta...';
-      } else if (info.mode === 'next_stage' && info.stage) {
-        input.placeholder = (isDes && this.demoTypingEnabled)
-          ? `La IA redactará Etapa ${info.targetId} (Alt+T alterna tipeo auto) o escribe una consulta...`
-          : `Describe la Etapa ${info.targetId} (${info.stage.railTitle}) o haz una pregunta...`;
-      } else if (info.mode === 'waiting') {
-        input.placeholder = `Haz una pregunta sobre la Etapa ${info.waitingId} o verifica su código arriba...`;
-      } else {
-        input.placeholder = 'Haz una pregunta sobre cualquier etapa (ej. ¿Por qué Avro en etapa 01?)...';
-      }
+      input.placeholder = `Pregunta al tutor sobre el Hito ${activeId} (${activeSt ? activeSt.railTitle : ''}) o consulta trade-offs...`;
     }
 
     if (sendBtn) {
@@ -3319,7 +3928,7 @@ const StepwiseWorkbench = {
       if (!val) {
         ta.classList.add('input-error-active');
         AppState.showEphemeralNotice({
-          message: 'Escribe tu requerimiento o elige una sugerencia para continuar.',
+          message: 'Escribe una duda o consulta sobre el hito activo.',
           type: 'info',
           durationMs: 4000
         });
@@ -3331,7 +3940,13 @@ const StepwiseWorkbench = {
       ta.value = '';
       this.autoResizeTextarea(ta);
       this.resetGuidedTypingCursor(false);
-      AppState.handleUserChatSubmit(val);
+      if (AppState.refiningStageId) {
+        AppState.handleUserChatSubmit(val);
+      } else {
+        const targetId = AppState.resolveQuestionTargetStage ? AppState.resolveQuestionTargetStage(val) : (AppState.activeStageId || '01');
+        AppState.activeStageId = targetId;
+        AppState.postStageExplanationTurn(targetId, val);
+      }
       this.syncChatInputState();
     });
   },
@@ -3391,17 +4006,57 @@ const StepwiseWorkbench = {
         return;
       }
 
-      if (action === 'pending-stage-click' || action === 'artifact-node-click') {
-        AppState.attemptOpenStage(stageId);
+      if (action === 'focus-stage') {
+        if (stageId && AppState.stages[stageId]) {
+          AppState.activeStageId = stageId;
+          AppState.emit('stage_focused', { stageId });
+        }
+        return;
+      } else if (action === 'set-companion-tab') {
+        const tab = btn.getAttribute('data-tab');
+        if (stageId && tab && AppState.setStageCompanionTab) {
+          AppState.setStageCompanionTab(stageId, tab);
+        }
+        return;
+      } else if (action === 'select-milestone-strategy') {
+        const stratId = btn.getAttribute('data-strategy-id');
+        if (stageId && stratId && AppState.selectMilestoneStrategy) {
+          AppState.selectMilestoneStrategy(stageId, stratId);
+        }
+        return;
+      } else if (action === 'evaluate-milestone-decision') {
+        if (stageId && AppState.evaluateMilestoneDecision) {
+          const noteEl = document.querySelector(`[data-reasoning-note="${stageId}"]`);
+          AppState.evaluateMilestoneDecision(stageId, noteEl ? noteEl.value : null);
+        }
+        return;
+      } else if (action === 'restructure-milestone') {
+        if (stageId && AppState.restructureMilestone) {
+          AppState.restructureMilestone(stageId);
+        }
+        return;
+      } else if (action === 'pending-stage-click' || action === 'artifact-node-click') {
+        if (stageId && AppState.stages[stageId]) {
+          const isAvail = AppState.getNextAvailableStageIds().includes(stageId);
+          if (AppState.isStageUnlocked(stageId) || isAvail || AppState.isFreeMode) {
+            AppState.attemptOpenStage(stageId);
+          } else {
+            AppState.activeStageId = stageId;
+            AppState.attemptOpenStage(stageId);
+            AppState.emit('stage_focused', { stageId });
+          }
+        }
       } else if (action === 'send-suggested-stage') {
         const st = AppState.stages[stageId];
         this._prefilledStageId = null;
         AppState.unlockStageWithPrompt(stageId, st ? st.defaultPrompt : '');
       } else if (action === 'ask-quick-question') {
         const q = btn.getAttribute('data-question');
-        if (q) AppState.postStageExplanationTurn(null, q);
+        if (q) AppState.postStageExplanationTurn(stageId || null, q);
       } else if (action === 'explain-stage') {
         AppState.postStageExplanationTurn(stageId);
+      } else if (action === 'open-stage-prompt') {
+        if (window.openStagePromptModal) window.openStagePromptModal(stageId);
       } else if (action === 'ask-stage') {
         AppState.startAskStage(stageId);
       } else if (action === 'cancel-ask') {
@@ -3520,7 +4175,14 @@ const StepwiseWorkbench = {
 
     document.addEventListener('input', (e) => {
       const ta = e.target.closest('[data-manual-code]');
-      if (ta) AppState.setManualCode(ta.getAttribute('data-manual-code'), ta.value);
+      if (ta) {
+        AppState.setManualCode(ta.getAttribute('data-manual-code'), ta.value);
+        return;
+      }
+      const noteTa = e.target.closest('[data-reasoning-note]');
+      if (noteTa && AppState.setStageReasoningNote) {
+        AppState.setStageReasoningNote(noteTa.getAttribute('data-reasoning-note'), noteTa.value);
+      }
     });
 
     document.addEventListener('submit', (e) => {

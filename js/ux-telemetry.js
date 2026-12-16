@@ -311,6 +311,12 @@
     if (el.closest('#artifact-load-selector') || el.closest('#header-collapsed-load-pill')) {
       return 'Control Carga';
     }
+    if (el.closest('[data-action="select-milestone-strategy"]')) return 'Hito - Estrategias';
+    if (el.closest('[data-action="evaluate-milestone-decision"]')) return 'Hito - Evaluar Decisión';
+    if (el.closest('[data-action="restructure-milestone"]') || el.closest('[id^="feedback-diagnostic-"]')) return 'Hito - Reestructurar';
+    if (el.closest('[data-action="set-companion-tab"]') || el.closest('.companion-tabs-bar')) return 'Tutor - Pestañas';
+    if (el.closest('.milestone-switcher-rail')) return 'Selector Hitos';
+
     if (
       el.closest('#artifact-svg-host') ||
       el.closest('#modal-artifact-zoom') ||
@@ -333,6 +339,7 @@
     }
 
     if (el.closest('#modal-deliverable') || el.closest('#btn-open-deliverable')) return 'Modal Exportar';
+    if (el.closest('#modal-stage-prompt') || el.closest('[data-action="open-stage-prompt"]')) return 'Prompt IA Etapa';
     if (el.closest('#modal-confirm-action')) return 'Modal Confirmación';
 
     if (el.closest('#app-top-header')) {
@@ -665,12 +672,24 @@
     },
 
     activateEvaluation() {
+      this.detachLiveListeners();
+      this.stopWebGazerSafely();
       this.isEvalEnabled = true;
       this.sessionStarted = false;
       window.__DATAFORGE_EVAL_STARTED__ = false;
       this.cleanupPreviewOverlays();
       this.resetTelemetryBuffers();
       this.state = 'WAITING_START';
+
+      try {
+        if (
+          window.AppState &&
+          typeof window.AppState.resetAllPipeline === 'function' &&
+          (window.AppState.getUnlockedCount() > 0 || (window.AppState.chatTurns && window.AppState.chatTurns.length > 0))
+        ) {
+          window.AppState.resetAllPipeline();
+        }
+      } catch (_) {}
 
       this.ensureOverlayLayers();
       this.hideTelemetryHud();
@@ -680,8 +699,7 @@
       try {
         if (
           window.StepwiseWorkbench &&
-          typeof window.StepwiseWorkbench.freezeForEvalGate === 'function' &&
-          (!window.AppState || window.AppState.getUnlockedCount() === 0)
+          typeof window.StepwiseWorkbench.freezeForEvalGate === 'function'
         ) {
           window.StepwiseWorkbench.freezeForEvalGate();
         }
@@ -1043,24 +1061,34 @@
       }
 
       try {
-        document.body.classList.add('ux-webgazer-hidden');
+        // Mostrar vista previa compacta + cuadro facial solo durante calibración para verificar encuadre/luz
+        document.body.classList.remove('ux-webgazer-hidden');
+        document.body.classList.add('ux-webgazer-calibrating');
         if (window.webgazer.params) {
           window.webgazer.params.faceMeshSolutionPath = './mediapipe/face_mesh';
+          window.webgazer.params.videoViewerWidth = 180;
+          window.webgazer.params.videoViewerHeight = 135;
         }
         if (typeof window.webgazer.saveDataAcrossSessions === 'function') {
           window.webgazer.saveDataAcrossSessions(false);
         }
+        if (typeof window.webgazer.clearData === 'function') {
+          await window.webgazer.clearData();
+        }
         if (typeof window.webgazer.setRegression === 'function') {
           window.webgazer.setRegression('ridge');
         }
+        if (typeof window.webgazer.applyKalmanFilter === 'function') {
+          window.webgazer.applyKalmanFilter(true);
+        }
         if (typeof window.webgazer.showVideoPreview === 'function') {
-          window.webgazer.showVideoPreview(false);
+          window.webgazer.showVideoPreview(true);
         }
         if (typeof window.webgazer.showFaceOverlay === 'function') {
-          window.webgazer.showFaceOverlay(false);
+          window.webgazer.showFaceOverlay(true);
         }
         if (typeof window.webgazer.showFaceFeedbackBox === 'function') {
-          window.webgazer.showFaceFeedbackBox(false);
+          window.webgazer.showFaceFeedbackBox(true);
         }
         if (typeof window.webgazer.showPredictionPoints === 'function') {
           window.webgazer.showPredictionPoints(false);
@@ -1074,10 +1102,14 @@
         });
 
         await window.webgazer.begin();
+        // Desactivar entrenamiento automático por mousemove/click para evitar doble registro y sesgo de cursor
+        if (typeof window.webgazer.removeMouseEventListeners === 'function') {
+          window.webgazer.removeMouseEventListeners();
+        }
         this.webcamReady = true;
         this.webcamStarting = false;
         this.trackingMode = 'webcam';
-        this.updateCameraStatusText('Webcam activa — mira y haz clic 2 veces en cada punto');
+        this.updateCameraStatusText('Webcam activa — centra tu rostro y haz clic 2 veces en cada punto');
       } catch (_) {
         this.webcamStarting = false;
         this.webcamReady = false;
@@ -1103,9 +1135,17 @@
       const id = dotBtn.getAttribute('data-calib-id');
       if (!id || this.calibClicks[id] === undefined) return;
 
-      // Si hay webcam disponible pero aún no iniciada y estamos en modo webcam, iniciarla
-      if (this.trackingMode === 'webcam' && this.cameraDetected && !this.webcamReady && !this.webcamStarting) {
-        this.startWebcamCalibration();
+      // En modo webcam, no contar clics hasta que la cámara y WebGazer estén realmente activos
+      if (this.trackingMode === 'webcam' && !this.webcamReady) {
+        if (this.cameraDetected && !this.webcamStarting) {
+          this.startWebcamCalibration();
+        }
+        this.updateCameraStatusText(
+          this.webcamStarting
+            ? 'Espera a que la cámara termine de iniciar antes de calibrar los puntos...'
+            : 'Pulsa "Activar cámara" (o espera) antes de calibrar los puntos.'
+        );
+        return;
       }
 
       if (this.calibClicks[id] < CALIB_CLICKS_REQUIRED) {
@@ -1247,9 +1287,16 @@
       this.initHeatmapInstance();
       this.state = 'RUNNING';
 
-      if (this.trackingMode === 'webcam' && window.webgazer && typeof window.webgazer.resume === 'function') {
+      if (this.trackingMode === 'webcam' && window.webgazer) {
+        document.body.classList.remove('ux-webgazer-calibrating');
+        document.body.classList.add('ux-webgazer-hidden');
         try {
-          window.webgazer.resume();
+          if (typeof window.webgazer.showVideoPreview === 'function') window.webgazer.showVideoPreview(false);
+          if (typeof window.webgazer.showFaceOverlay === 'function') window.webgazer.showFaceOverlay(false);
+          if (typeof window.webgazer.showFaceFeedbackBox === 'function') window.webgazer.showFaceFeedbackBox(false);
+          if (typeof window.webgazer.showPredictionPoints === 'function') window.webgazer.showPredictionPoints(false);
+          if (typeof window.webgazer.removeMouseEventListeners === 'function') window.webgazer.removeMouseEventListeners();
+          if (typeof window.webgazer.resume === 'function') window.webgazer.resume();
         } catch (_) {}
       }
 
@@ -2094,6 +2141,8 @@
         if (
           target.closest('#btn-open-deliverable') ||
           target.closest('#modal-deliverable') ||
+          target.closest('#modal-stage-prompt') ||
+          actionAttr === 'open-stage-prompt' ||
           target.closest('#btn-complete-export-guide')
         ) {
           return '1.4.3';
@@ -2706,6 +2755,26 @@
           break;
         }
 
+        case 'stage_feedback_error': {
+          const stageId = p.stageId || '-';
+          const leaf = this.activeTask === 'T2' ? '2.2.2' : '1.2.3.1';
+          if (!this.isActiveTaskFrozen()) {
+            this.switchActiveHtaLeaf(leaf, now);
+          }
+          this.recordAction('feedback_correccion_hito', stageId, `Retroalimentación socrática en Hito ${stageId}`, leaf);
+          break;
+        }
+
+        case 'stage_restructured': {
+          const stageId = p.stageId || '-';
+          const leaf = this.activeTask === 'T2' ? '2.3.1.1' : '1.2.3.2';
+          if (this.activeTask === 'T2' && this.estadoT2 === 'en_curso') {
+            this.markStageModifiedInT2(stageId, now);
+          }
+          this.recordAction('hito_reestructurado', stageId, `Hito ${stageId} reabierto para reestructurar enfoque`, leaf);
+          break;
+        }
+
         case 'theme_changed':
           this.recordAction('tema_cambiado', '-', `Tema cambiado a ${String(payload)}`, this.activeHtaLeafCode || this.activeSubtask);
           break;
@@ -2857,8 +2926,23 @@
     // DETENCIÓN DE WEBGAZER Y RECURSOS
     // =========================================================================
     stopWebGazerSafely() {
+      document.body.classList.remove('ux-webgazer-calibrating');
+      document.body.classList.add('ux-webgazer-hidden');
+
+      // 1. Detener pistas de cámara ANTES de webgazer.end() porque end() elimina #webgazerVideoFeed del DOM
+      try {
+        const videoEl = document.getElementById('webgazerVideoFeed');
+        if (videoEl && videoEl.srcObject && typeof videoEl.srcObject.getTracks === 'function') {
+          videoEl.srcObject.getTracks().forEach(t => t.stop());
+          videoEl.srcObject = null;
+        }
+      } catch (_) {}
+
       try {
         if (window.webgazer) {
+          if (typeof window.webgazer.removeMouseEventListeners === 'function') {
+            window.webgazer.removeMouseEventListeners();
+          }
           if (typeof window.webgazer.setGazeListener === 'function') {
             window.webgazer.setGazeListener(() => {});
           }
@@ -2868,14 +2952,6 @@
           if (this.webcamReady && typeof window.webgazer.end === 'function') {
             window.webgazer.end();
           }
-        }
-      } catch (_) {}
-
-      try {
-        const videoEl = document.getElementById('webgazerVideoFeed');
-        if (videoEl && videoEl.srcObject && typeof videoEl.srcObject.getTracks === 'function') {
-          videoEl.srcObject.getTracks().forEach(t => t.stop());
-          videoEl.srcObject = null;
         }
       } catch (_) {}
 
@@ -3375,7 +3451,7 @@
         finalEstadoT2 = 'incompleta_sin_reconfirmar';
         finalT2Ms = Math.max(finalT2Ms, endMs - this.t2StartTime);
       } else {
-        finalEstadoT2 = 'incompleta_sin_reconfirmar';
+        finalEstadoT2 = 'pendiente';
         finalT2Ms = 0;
       }
 
