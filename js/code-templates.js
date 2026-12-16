@@ -70,10 +70,30 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '2',
         options: [
-          { value: '1', label: '1 (Secuencial)' },
-          { value: '2', label: '2 fuentes' },
-          { value: '4', label: '4 fuentes' },
-          { value: '8', label: '8 fuentes' }
+          {
+            value: '1',
+            label: '1 (Secuencial)',
+            detail: 'Un único proceso lee y envía todas las fuentes en serie.',
+            implication: 'Flujo simple de depurar, pero todo el tráfico espera en un solo hilo.'
+          },
+          {
+            value: '2',
+            label: '2 fuentes',
+            detail: 'Dos hilos/procesos independientes separan telemetría IoT y logs web.',
+            implication: 'Paralelismo básico adecuado para cargas bajas o medias (1k–5k ev/s).'
+          },
+          {
+            value: '4',
+            label: '4 fuentes',
+            detail: 'Cuatro productores emiten en paralelo hacia Kafka repartiendo E/S.',
+            implication: 'Evita bloqueos por un único emisor y aprovecha múltiples particiones.'
+          },
+          {
+            value: '8',
+            label: '8 fuentes',
+            detail: 'Ocho procesos concurrentes maximizan la tasa de escritura al cluster.',
+            implication: 'Máxima capacidad de ingesta en picos extremos; requiere suficiente ancho de banda.'
+          }
         ],
         help: 'Número de fuentes simultáneas (sensores IoT + logs web) enviando eventos.'
       },
@@ -84,10 +104,20 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'json',
         options: [
-          { value: 'json', label: 'JSON' },
-          { value: 'avro', label: 'Apache Avro' }
+          {
+            value: 'json',
+            label: 'JSON',
+            detail: 'Formato de texto legible humano que repite nombres de campo en cada mensaje.',
+            implication: 'Fácil de leer en pruebas, pero ocupa ~45% más ancho de banda y CPU al parsear.'
+          },
+          {
+            value: 'avro',
+            label: 'Apache Avro',
+            detail: 'Formato binario compacto con esquema tipado separado del payload.',
+            implication: 'Reduce drásticamente el tamaño en red y evita errores de esquema aguas abajo.'
+          }
         ],
-        help: 'JSON es legible; Apache Avro reduce ~45% el tamaño de red con esquema estricto.'
+        help: 'Cómo se codifica cada evento antes de viajar por la red hacia Kafka.'
       },
       {
         key: 'compression',
@@ -96,11 +126,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'none',
         options: [
-          { value: 'none', label: 'Sin compresión' },
-          { value: 'lz4', label: 'LZ4' },
-          { value: 'snappy', label: 'Snappy' }
+          {
+            value: 'none',
+            label: 'Sin compresión',
+            detail: 'Envía cada byte sin comprimir directo al socket de red.',
+            implication: 'Cero consumo de CPU en emisor, pero satura red y disco en cargas altas.'
+          },
+          {
+            value: 'lz4',
+            label: 'LZ4',
+            detail: 'Algoritmo de compresión en memoria de muy baja latencia y altísima velocidad.',
+            implication: 'Reduce tráfico de red con sobrecarga mínima de CPU; ideal para streaming en vivo.'
+          },
+          {
+            value: 'snappy',
+            label: 'Snappy',
+            detail: 'Compresor rápido diseñado para equilibrar ratio de compresión y velocidad.',
+            implication: 'Buen balance entre tamaño de paquete y uso de procesador en productores.'
+          }
         ],
-        help: 'LZ4 y Snappy reducen el ancho de banda bajo cargas críticas (15k ev/s).'
+        help: 'Reduce el volumen de bytes enviados por red agrupados en el buffer del productor.'
       },
       {
         key: 'partitionKey',
@@ -109,11 +154,26 @@ const CodeTemplates = {
         control: 'select',
         defaultValue: 'device_id',
         options: [
-          { value: 'device_id', label: 'device_id (por sensor)' },
-          { value: 'user_id', label: 'user_id (por usuario)' },
-          { value: 'none', label: 'Sin clave (round-robin)' }
+          {
+            value: 'device_id',
+            label: 'device_id (por sensor)',
+            detail: 'Hashea el ID del sensor para enviarlo siempre a la misma partición Kafka.',
+            implication: 'Preserva el orden cronológico por dispositivo para alertas en tiempo real.'
+          },
+          {
+            value: 'user_id',
+            label: 'user_id (por usuario)',
+            detail: 'Agrupa todos los eventos de una misma sesión/usuario en una partición fija.',
+            implication: 'Mantiene orden por usuario; en IoT puro puede crear particiones desbalanceadas.'
+          },
+          {
+            value: 'none',
+            label: 'Sin clave (round-robin)',
+            detail: 'Distribuye mensajes por turnos entre todas las particiones sin afinidad.',
+            implication: 'Balancea volumen, pero rompe el orden secuencial de eventos de un mismo sensor.'
+          }
         ],
-        help: 'Garantiza orden de eventos de una misma fuente al repartir entre particiones.'
+        help: 'Define cómo Kafka asigna cada evento a una partición específica.'
       },
       {
         key: 'lingerMs',
@@ -122,11 +182,26 @@ const CodeTemplates = {
         control: 'select',
         defaultValue: '0',
         options: [
-          { value: '0', label: '0 ms (envío inmediato)' },
-          { value: '10', label: '10 ms (óptimo en picos)' },
-          { value: '25', label: '25 ms (alto rendimiento)' }
+          {
+            value: '0',
+            label: '0 ms (envío inmediato)',
+            detail: 'Despacha cada mensaje apenas se produce sin esperar más eventos.',
+            implication: 'Menor retardo individual, pero multiplica llamadas de red e invalida compresión por lote.'
+          },
+          {
+            value: '10',
+            label: '10 ms (óptimo en picos)',
+            detail: 'Espera hasta 10 ms para empaquetar decenas de eventos en una sola petición.',
+            implication: 'Mejora fuertemente el throughput y la eficiencia de LZ4/Snappy con latencia casi imperceptible.'
+          },
+          {
+            value: '25',
+            label: '25 ms (alto rendimiento)',
+            detail: 'Acumula micro-lotes más grandes antes de transmitir al broker.',
+            implication: 'Maximiza compresión por red, añadiendo hasta 25 ms extra de latencia en origen.'
+          }
         ],
-        help: 'Agrupa mensajes en lotes compactos antes de enviarlos por red.'
+        help: 'Tiempo máximo de espera del buffer para agrupar mensajes en un lote compacto.'
       }
     ],
 
@@ -138,12 +213,32 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '3',
         options: [
-          { value: '1', label: '1 partición' },
-          { value: '3', label: '3 particiones' },
-          { value: '6', label: '6 particiones' },
-          { value: '12', label: '12 particiones' }
+          {
+            value: '1',
+            label: '1 partición',
+            detail: 'Todo el tópico es una única cola secuencial almacenada en un solo broker líder.',
+            implication: 'Impide leer en paralelo: solo 1 consumidor activo por grupo, generando cuello de botella.'
+          },
+          {
+            value: '3',
+            label: '3 particiones',
+            detail: 'Divide el tópico en 3 carriles independientes distribuidos entre brokers.',
+            implication: 'Permite hasta 3 lectores paralelos por grupo; suficiente hasta ~5k–10k ev/s.'
+          },
+          {
+            value: '6',
+            label: '6 particiones',
+            detail: 'Crea 6 carriles paralelos de lectura y escritura en el tópico.',
+            implication: 'Soporta cargas de hasta 15k ev/s repartiendo el procesamiento entre 6 tareas.'
+          },
+          {
+            value: '12',
+            label: '12 particiones',
+            detail: 'Alta fragmentación en 12 carriles para escalado horizontal intenso.',
+            implication: 'Gran concurrencia si Spark tiene suficientes ejecutores; consume más descriptores en brokers.'
+          }
         ],
-        help: 'Más particiones permiten mayor paralelismo de consumo bajo alta carga.'
+        help: 'Unidad de paralelismo en Kafka: define cuántos consumidores leen simultáneamente.'
       },
       {
         key: 'replication',
@@ -152,11 +247,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '1',
         options: [
-          { value: '1', label: 'x1 (sin réplica)' },
-          { value: '2', label: 'x2' },
-          { value: '3', label: 'x3 (tolerante a fallos)' }
+          {
+            value: '1',
+            label: 'x1 (sin réplica)',
+            detail: 'Cada partición existe en un solo broker sin copias de respaldo.',
+            implication: 'Menor latencia de escritura, pero la caída de un nodo provoca pérdida de datos.'
+          },
+          {
+            value: '2',
+            label: 'x2',
+            detail: 'Mantiene 1 líder y 1 réplica seguidora en brokers distintos.',
+            implication: 'Tolera la caída de 1 nodo; exige al menos 2 brokers disponibles.'
+          },
+          {
+            value: '3',
+            label: 'x3 (tolerante a fallos)',
+            detail: 'Mantiene 1 líder y 2 réplicas sincronizadas (estándar en producción).',
+            implication: 'Alta disponibilidad real ante fallos sin detener el pipeline, con triple uso de disco en broker.'
+          }
         ],
-        help: 'Réplicas del tópico entre brokers para no perder mensajes ante caídas.'
+        help: 'Número de copias de cada partición repartidas entre nodos del cluster Kafka.'
       },
       {
         key: 'consumerGroups',
@@ -165,10 +275,20 @@ const CodeTemplates = {
         control: 'select',
         defaultValue: '2_independent',
         options: [
-          { value: '2_independent', label: '2 grupos independientes (RT + HDFS)' },
-          { value: '1_shared', label: '1 grupo compartido (compiten)' }
+          {
+            value: '2_independent',
+            label: '2 grupos independientes (RT + HDFS)',
+            detail: 'Cada ruta (Spark Streaming y el escritor HDFS) lleva su propio puntero de lectura (offset).',
+            implication: 'Garantiza arquitectura Lambda: ambos sistemas reciben el 100% de los eventos sin interferirse.'
+          },
+          {
+            value: '1_shared',
+            label: '1 grupo compartido (compiten)',
+            detail: 'Tiempo Real y HDFS comparten el mismo consumer group y se reparten los mensajes.',
+            implication: 'Cada evento va a uno OR otro destino, perdiendo ~50% de eventos en alertas o histórico.'
+          }
         ],
-        help: '2 grupos garantizan que Tiempo Real y HDFS reciban el 100% de los eventos.'
+        help: 'Determina si los consumidores reciben copias completas del flujo o se reparten eventos.'
       },
       {
         key: 'topicName',
@@ -177,10 +297,20 @@ const CodeTemplates = {
         control: 'select',
         defaultValue: 'eventos-plataforma',
         options: [
-          { value: 'eventos-plataforma', label: 'eventos-plataforma' },
-          { value: 'telemetria-iot', label: 'telemetria-iot' }
+          {
+            value: 'eventos-plataforma',
+            label: 'eventos-plataforma',
+            detail: 'Canal unificado para eventos de plataforma y sensores en producción.',
+            implication: 'Centraliza el bus de mensajería siguiendo la convención estándar del proyecto.'
+          },
+          {
+            value: 'telemetria-iot',
+            label: 'telemetria-iot',
+            detail: 'Canal específico orientado únicamente a tramas de sensores IoT.',
+            implication: 'Útil si separas fuentes IoT del tráfico web en tópicos dedicados.'
+          }
         ],
-        help: 'Canal distribuido donde escriben los productores y leen los consumidores.'
+        help: 'Identificador lógico del canal donde publican productores y leen las dos rutas.'
       },
       {
         key: 'retentionHours',
@@ -189,11 +319,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '24',
         options: [
-          { value: '6', label: '6 horas' },
-          { value: '24', label: '24 horas' },
-          { value: '72', label: '72 horas' }
+          {
+            value: '6',
+            label: '6 horas',
+            detail: 'Conserva mensajes en el log de Kafka durante 6 horas antes de purgarlos.',
+            implication: 'Bajo uso de disco, pero deja poco margen de recuperación si HDFS cae por mantenimiento.'
+          },
+          {
+            value: '24',
+            label: '24 horas',
+            detail: 'Ventana diaria de retención en disco para re-consumir eventos.',
+            implication: 'Permite recuperar fallos ocurridos durante la jornada laboral completa.'
+          },
+          {
+            value: '72',
+            label: '72 horas',
+            detail: 'Retiene 3 días de eventos en los discos de Kafka.',
+            implication: 'Resiliencia de fin de semana frente a caídas prolongadas de almacenamiento; requiere más disco.'
+          }
         ],
-        help: 'Ventana de respaldo en disco para re-procesar eventos ante fallos.'
+        help: 'Cuánto tiempo guarda Kafka los mensajes por si algún consumidor necesita re-leerlos.'
       }
     ],
 
@@ -205,11 +350,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'parquet',
         options: [
-          { value: 'parquet', label: 'Parquet (columnar)' },
-          { value: 'orc', label: 'ORC (columnar)' },
-          { value: 'csv', label: 'CSV (texto plano)' }
+          {
+            value: 'parquet',
+            label: 'Parquet (columnar)',
+            detail: 'Almacena datos por columnas con estadísticas min/max y compatibilidad nativa con Spark.',
+            implication: 'Ahorra ~70% de espacio y acelera Spark Batch leyendo solo las columnas consultadas.'
+          },
+          {
+            value: 'orc',
+            label: 'ORC (columnar)',
+            detail: 'Formato columnar altamente optimizado para el ecosistema Hadoop/Hive.',
+            implication: 'Excelente compresión y saltos por índice; muy sólido para cargas analíticas pesadas.'
+          },
+          {
+            value: 'csv',
+            label: 'CSV (texto plano)',
+            detail: 'Guarda cada registro como texto separado por comas sin esquema ni tipos.',
+            implication: 'Fácil de inspeccionar manualmente, pero multiplica espacio x3 y obliga a escanear todo el archivo.'
+          }
         ],
-        help: 'Parquet/ORC comprimen y aceleran consultas por columnas frente a CSV.'
+        help: 'Define cómo se estructuran físicamente los bytes dentro de los DataNodes de HDFS.'
       },
       {
         key: 'compression',
@@ -218,11 +378,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'snappy',
         options: [
-          { value: 'none', label: 'Sin compresión' },
-          { value: 'snappy', label: 'Snappy' },
-          { value: 'zstd', label: 'Zstandard (Zstd)' }
+          {
+            value: 'none',
+            label: 'Sin compresión',
+            detail: 'Persiste columnas sin compresión adicional en los bloques.',
+            implication: 'Rápido al escribir, pero desperdicia espacio replicado x3 y ancho de banda de disco.'
+          },
+          {
+            value: 'snappy',
+            label: 'Snappy',
+            detail: 'Compresión columnar rápida optimizada para lectura veloz en Spark.',
+            implication: 'Equilibrio clásico entre bajo consumo de CPU y reducción notable de almacenamiento.'
+          },
+          {
+            value: 'zstd',
+            label: 'Zstandard (Zstd)',
+            detail: 'Compresor moderno con ratio superior manteniendo alta velocidad de descompresión.',
+            implication: 'Reduce hasta ~35% extra de disco frente a Snappy; excelente para históricos replicados x3.'
+          }
         ],
-        help: 'Zstd reduce hasta 35% el espacio replicado x3 en los DataNodes.'
+        help: 'Compresión interna de cada bloque almacenado en HDFS.'
       },
       {
         key: 'hdfsReplication',
@@ -231,11 +406,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '3',
         options: [
-          { value: '1', label: 'x1 (sin respaldo)' },
-          { value: '2', label: 'x2' },
-          { value: '3', label: 'x3 (estándar HDFS)' }
+          {
+            value: '1',
+            label: 'x1 (sin respaldo)',
+            detail: 'Guarda 1 sola copia de cada bloque en un único DataNode.',
+            implication: 'Cualquier falla de disco o reinicio provoca pérdida permanente de histórico.'
+          },
+          {
+            value: '2',
+            label: 'x2',
+            detail: 'Replica cada bloque en 2 DataNodes distintos del cluster.',
+            implication: 'Tolera caída de 1 nodo con menor costo de almacenamiento que x3.'
+          },
+          {
+            value: '3',
+            label: 'x3 (estándar HDFS)',
+            detail: 'Copia cada bloque en 2 nodos del mismo rack y 1 de otro rack distinto.',
+            implication: 'Resistencia estándar de Hadoop frente a fallo simultáneo de nodos o switch de rack.'
+          }
         ],
-        help: 'Copias de cada bloque en DataNodes distintos para tolerancia a fallos.'
+        help: 'Número de copias físicas de cada bloque distribuidas en los DataNodes.'
       },
       {
         key: 'blockSizeMb',
@@ -244,11 +434,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '128',
         options: [
-          { value: '64', label: '64 MB' },
-          { value: '128', label: '128 MB' },
-          { value: '256', label: '256 MB' }
+          {
+            value: '64',
+            label: '64 MB',
+            detail: 'Divide archivos en bloques más pequeños de 64 MB.',
+            implication: 'Genera el doble de metadatos en el NameNode que 128 MB bajo volúmenes grandes.'
+          },
+          {
+            value: '128',
+            label: '128 MB',
+            detail: 'Tamaño estándar moderno de HDFS para equilibrar tareas Map/Spark.',
+            implication: 'Evita fragmentar metadatos en el NameNode y da una unidad ideal de lectura a Spark Batch.'
+          },
+          {
+            value: '256',
+            label: '256 MB',
+            detail: 'Bloques grandes orientados a archivos históricos muy masivos.',
+            implication: 'Reduce metadatos al mínimo; con poco volumen puede reducir el número de tareas paralelas.'
+          }
         ],
-        help: '128 MB equilibra paralelismo de lectura en Spark Batch y memoria del NameNode.'
+        help: 'Tamaño de cada fragmento físico administrado por el NameNode.'
       },
       {
         key: 'partitionBy',
@@ -257,11 +462,26 @@ const CodeTemplates = {
         control: 'select',
         defaultValue: 'fecha',
         options: [
-          { value: 'fecha', label: 'Por fecha (/fecha=YYYY-MM-DD/)' },
-          { value: 'fecha_tipo', label: 'Por fecha y tipo (/fecha=.../tipo=.../)' },
-          { value: 'none', label: 'Sin particionado (carpeta única)' }
+          {
+            value: 'fecha',
+            label: 'Por fecha (/fecha=YYYY-MM-DD/)',
+            detail: 'Organiza los archivos en subcarpetas por día calendario.',
+            implication: 'Permite a Spark Batch saltar carpetas completas cuando filtra por rango de fechas.'
+          },
+          {
+            value: 'fecha_tipo',
+            label: 'Por fecha y tipo (/fecha=.../tipo=.../)',
+            detail: 'Subdivide cada día por categoría de evento.',
+            implication: 'Acelera filtros por tipo, aunque aumenta riesgo de muchos archivos pequeños si hay pocos eventos/tipo.'
+          },
+          {
+            value: 'none',
+            label: 'Sin particionado (carpeta única)',
+            detail: 'Mezcla todos los días históricos dentro de un único directorio raíz.',
+            implication: 'Obliga a Spark Batch a leer el 100% del histórico incluso si solo pides los datos de ayer.'
+          }
         ],
-        help: 'Permite a Spark Batch leer solo los días necesarios sin escanear todo el histórico.'
+        help: 'Estructura de carpetas en HDFS que habilita o bloquea el podado de particiones.'
       },
       {
         key: 'compactionTrigger',
@@ -270,11 +490,26 @@ const CodeTemplates = {
         control: 'select',
         defaultValue: '1 minute',
         options: [
-          { value: '10 seconds', label: '10 s (muchos archivos pequeños)' },
-          { value: '1 minute', label: '1 minuto (equilibrado)' },
-          { value: '5 minutes', label: '5 minutos (bloques óptimos 128 MB)' }
+          {
+            value: '10 seconds',
+            label: '10 s (muchos archivos pequeños)',
+            detail: 'Cierra y abre archivos nuevos en HDFS cada 10 segundos.',
+            implication: 'Crea el "Small Files Problem" que agota la RAM del NameNode y frena Spark.'
+          },
+          {
+            value: '1 minute',
+            label: '1 minuto (equilibrado)',
+            detail: 'Agrupa eventos durante 60 s antes de consolidar un archivo Parquet.',
+            implication: 'Balance práctico entre visibilidad pronta en histórico y tamaño saludable de archivo.'
+          },
+          {
+            value: '5 minutes',
+            label: '5 minutos (bloques óptimos 128 MB)',
+            detail: 'Acumula 5 minutos de streaming para acercarse al bloque completo de 128 MB.',
+            implication: 'Óptimo para salud del NameNode y velocidad máxima de lectura en análisis Batch.'
+          }
         ],
-        help: 'Agrupar cada 5 min evita saturar al NameNode con miles de archivos diminutos.'
+        help: 'Frecuencia con la que se cierran archivos nuevos dentro de HDFS.'
       }
     ],
 
@@ -286,11 +521,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '5 seconds',
         options: [
-          { value: '5 seconds', label: '5 segundos' },
-          { value: '10 seconds', label: '10 segundos' },
-          { value: '30 seconds', label: '30 segundos' }
+          {
+            value: '5 seconds',
+            label: '5 segundos',
+            detail: 'Calcula promedios, conteos y alertas cada 5 segundos de tiempo de evento.',
+            implication: 'Detección casi instantánea; exige buena paralelización para procesar a tiempo en picos.'
+          },
+          {
+            value: '10 seconds',
+            label: '10 segundos',
+            detail: 'Agrupa eventos en bloques de 10 segundos para métricas en vivo.',
+            implication: 'Estabiliza ráfagas de red y reduce presión de escritura frente a 5 segundos.'
+          },
+          {
+            value: '30 seconds',
+            label: '30 segundos',
+            detail: 'Ventana más amplia de medio minuto por cálculo de alerta.',
+            implication: 'Menor carga de cálculo por micro-batch, a costa de avisar anomalías hasta 30 s después.'
+          }
         ],
-        help: 'Intervalo de agregación continua para emitir métricas y alertas en vivo.'
+        help: 'Intervalo de tiempo de evento usado para agrupar métricas y disparar alertas.'
       },
       {
         key: 'watermark',
@@ -299,11 +549,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '10 seconds',
         options: [
-          { value: 'none', label: 'Sin watermark' },
-          { value: '10 seconds', label: '10 segundos' },
-          { value: '30 seconds', label: '30 segundos' }
+          {
+            value: 'none',
+            label: 'Sin watermark',
+            detail: 'Mantiene abiertas en RAM todas las ventanas históricas indefinidamente.',
+            implication: 'Riesgo crítico de OutOfMemoryError al crecer el estado sin límite con el paso de las horas.'
+          },
+          {
+            value: '10 seconds',
+            label: '10 segundos',
+            detail: 'Tolera retrasos de red de hasta 10 s y luego limpia el estado viejo de memoria.',
+            implication: 'Equilibrio seguro entre precisión de alertas y memoria RAM acotada y estable.'
+          },
+          {
+            value: '30 seconds',
+            label: '30 segundos',
+            detail: 'Espera hasta 30 s eventos retrasados de sensores móviles antes de cerrar la ventana.',
+            implication: 'Captura mayor porcentaje de tramas tardías, reteniendo 3× más ventanas activas en RAM.'
+          }
         ],
-        help: 'Sin watermark el estado en memoria crece indefinidamente hasta saturar el clúster.'
+        help: 'Límite de tolerancia temporal tras el cual Spark descarta estado antiguo de RAM.'
       },
       {
         key: 'shufflePartitions',
@@ -312,12 +577,32 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: '3',
         options: [
-          { value: '1', label: '1 tarea' },
-          { value: '3', label: '3 tareas' },
-          { value: '6', label: '6 tareas' },
-          { value: '12', label: '12 tareas' }
+          {
+            value: '1',
+            label: '1 tarea',
+            detail: 'Ejecuta toda la agregación de streaming en un único hilo.',
+            implication: 'Satura rápidamente la CPU y genera retrasos crecientes (lag) cuando Kafka envía desde varias particiones.'
+          },
+          {
+            value: '3',
+            label: '3 tareas',
+            detail: 'Reparte las agregaciones por clave en 3 tareas concurrentes.',
+            implication: 'Alineado con tópicos de 3 particiones; buen balance en cargas de 1k–5k ev/s.'
+          },
+          {
+            value: '6',
+            label: '6 tareas',
+            detail: 'Paraleliza el shuffle de estado en 6 tareas simultáneas.',
+            implication: 'Ideal cuando Kafka opera con 6 particiones o en ráfagas de hasta 15k ev/s.'
+          },
+          {
+            value: '12',
+            label: '12 tareas',
+            detail: 'Divide el estado de ventana en 12 tareas paralelas.',
+            implication: 'Máxima concurrencia en nodos multi-core; añade pequeño overhead de coordinación si la carga es mínima.'
+          }
         ],
-        help: 'Alineado al número de particiones Kafka para evitar cuellos de botella en agregaciones.'
+        help: 'Número de tareas usadas en Spark al agrupar por ventana o dispositivo.'
       },
       {
         key: 'outputMode',
@@ -326,11 +611,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'update',
         options: [
-          { value: 'update', label: 'update' },
-          { value: 'append', label: 'append' },
-          { value: 'complete', label: 'complete' }
+          {
+            value: 'update',
+            label: 'update',
+            detail: 'Emite únicamente las filas de ventanas cuyos contadores cambiaron en este micro-lote.',
+            implication: 'Minimiza tráfico de salida e integra con alertas en tiempo real sin reenviar todo.'
+          },
+          {
+            value: 'append',
+            label: 'append',
+            detail: 'Emite cada ventana una sola vez cuando su watermark expira y ya no cambiará.',
+            implication: 'Garantiza resultados definitivos sin duplicados, aunque retrasa la alerta hasta cerrar watermark.'
+          },
+          {
+            value: 'complete',
+            label: 'complete',
+            detail: 'Reescribe toda la tabla completa acumulada desde el inicio en cada tick.',
+            implication: 'Imposible de sostener bajo alto volumen porque el tráfico de salida crece sin fin.'
+          }
         ],
-        help: 'update emite solo las ventanas modificadas con menor latencia de red.'
+        help: 'Controla qué resultados de las ventanas se escriben hacia el tablero o servicio de alertas.'
       },
       {
         key: 'checkpoint',
@@ -339,10 +639,20 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'enabled',
         options: [
-          { value: 'enabled', label: 'Activado' },
-          { value: 'disabled', label: 'Desactivado' }
+          {
+            value: 'enabled',
+            label: 'Activado',
+            detail: 'Guarda offsets procesados y estado de ventanas en HDFS de forma atómica.',
+            implication: 'Permite recuperar el cálculo exactamente donde quedó si un worker de Spark cae.'
+          },
+          {
+            value: 'disabled',
+            label: 'Desactivado',
+            detail: 'No persiste offsets ni estado entre reinicios del job.',
+            implication: 'Cualquier reinicio pierde las ventanas abiertas y rompe la garantía exactly-once.'
+          }
         ],
-        help: 'Permite reanudar el flujo exactamente donde quedó si un nodo falla.'
+        help: 'Mecanismo de recuperación ante fallos para Spark Structured Streaming.'
       }
     ],
 
@@ -354,10 +664,20 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'false',
         options: [
-          { value: 'false', label: 'Desactivado (estático)' },
-          { value: 'true', label: 'Activado (true)' }
+          {
+            value: 'false',
+            label: 'Desactivado (estático)',
+            detail: 'Usa el plan físico fijo decidido antes de conocer el tamaño real de las particiones.',
+            implication: 'Vulnerable a "data skew": si un día o sensor tiene 10× más datos, esa tarea frena todo el job.'
+          },
+          {
+            value: 'true',
+            label: 'Activado (true)',
+            detail: 'Re-optimiza planes en tiempo de ejecución: fusiona particiones pequeñas y divide las desbalanceadas.',
+            implication: 'Evita cuellos de botella por datos desiguales en reportes históricos masivos.'
+          }
         ],
-        help: 'AQE balancea particiones desiguales automáticamente en agrupaciones históricas masivas.'
+        help: 'Adaptive Query Execution de Spark 3 para ajustar el plan durante la corrida.'
       },
       {
         key: 'partitionPruning',
@@ -366,10 +686,20 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'date_range',
         options: [
-          { value: 'date_range', label: 'Podado por rango de fecha' },
-          { value: 'full_scan', label: 'Escaneo completo' }
+          {
+            value: 'date_range',
+            label: 'Podado por rango de fecha',
+            detail: 'Lee únicamente las subcarpetas /fecha=.../ que coinciden con el filtro SQL/DataFrame.',
+            implication: 'Reduce lectura de disco HDFS en órdenes de magnitud al consultar solo semanas o meses.'
+          },
+          {
+            value: 'full_scan',
+            label: 'Escaneo completo',
+            detail: 'Abre y procesa absolutamente todos los archivos históricos existentes en /data/raw/.',
+            implication: 'Desperdicia red, CPU y DataNodes I/O; los reportes diarios se vuelven cada vez más lentos.'
+          }
         ],
-        help: 'Lee únicamente las carpetas de fechas solicitadas ahorrando E/S en DataNodes.'
+        help: 'Estrategia de acceso sobre los directorios históricos persistidos en HDFS.'
       },
       {
         key: 'outputFormat',
@@ -378,11 +708,26 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'parquet',
         options: [
-          { value: 'parquet', label: 'Parquet' },
-          { value: 'json', label: 'JSON' },
-          { value: 'csv', label: 'CSV' }
+          {
+            value: 'parquet',
+            label: 'Parquet',
+            detail: 'Persiste el agregado final Gold en formato columnar comprimido con metadatos.',
+            implication: 'Listo para herramientas BI, consultas SQL ultrarrápidas y mínimo espacio.'
+          },
+          {
+            value: 'json',
+            label: 'JSON',
+            detail: 'Genera archivos de texto JSON por cada registro agregado.',
+            implication: 'Compatible con APIs web simples, pero lento para herramientas analíticas masivas.'
+          },
+          {
+            value: 'csv',
+            label: 'CSV',
+            detail: 'Exporta tabla plana en texto separado por comas.',
+            implication: 'Útil solo para hojas de cálculo pequeñas; pierde tipos numéricos y compresión columnar.'
+          }
         ],
-        help: 'Formato final de las tablas consolidadas para el informe del equipo.'
+        help: 'Formato analítico de salida donde se publican los KPIs consolidados del equipo.'
       },
       {
         key: 'sourcePath',
@@ -391,10 +736,20 @@ const CodeTemplates = {
         control: 'select',
         defaultValue: 'hdfs://namenode:9000/data/raw/',
         options: [
-          { value: 'hdfs://namenode:9000/data/raw/', label: 'hdfs://namenode:9000/data/raw/' },
-          { value: 'hdfs://namenode:9000/data/raw/fecha=2025-05-01/', label: '.../data/raw/fecha=2025-05-01/' }
+          {
+            value: 'hdfs://namenode:9000/data/raw/',
+            label: 'hdfs://namenode:9000/data/raw/',
+            detail: 'Apunta a la raíz del lago crudo para filtrar dinámicamente múltiples fechas.',
+            implication: 'Permite calcular acumulados multi-día o semanales aprovechando partition pruning.'
+          },
+          {
+            value: 'hdfs://namenode:9000/data/raw/fecha=2025-05-01/',
+            label: '.../data/raw/fecha=2025-05-01/',
+            detail: 'Fija la lectura estrictamente a la carpeta de una única fecha puntual.',
+            implication: 'Útil para reprocesar un día aislado sin tocar el resto del histórico.'
+          }
         ],
-        help: 'Lee directamente los bloques distribuidos persistidos en la Etapa 03 (HDFS).'
+        help: 'Ubicación física en HDFS desde donde Spark Batch ingiere el histórico.'
       },
       {
         key: 'writeMode',
@@ -403,10 +758,20 @@ const CodeTemplates = {
         control: 'chips',
         defaultValue: 'overwrite',
         options: [
-          { value: 'overwrite', label: 'overwrite' },
-          { value: 'append', label: 'append' }
+          {
+            value: 'overwrite',
+            label: 'overwrite',
+            detail: 'Reemplaza los resultados de la partición destino garantizando idempotencia al re-ejecutar.',
+            implication: 'Evita filas duplicadas si lanzas el reporte dos veces por error.'
+          },
+          {
+            value: 'append',
+            label: 'append',
+            detail: 'Añade nuevos archivos encima de los ya existentes en la carpeta destino.',
+            implication: 'Puede duplicar métricas históricas si se reintenta un job fallido sin limpieza previa.'
+          }
         ],
-        help: 'Define si el reporte diario reemplaza la tabla destino o acumula registros.'
+        help: 'Comportamiento al guardar el resumen diario en /data/gold/.'
       }
     ]
   },

@@ -9,7 +9,7 @@ let _lastFocusedBeforeModal = null;
 let _activeToastTimer = null;
 let _artifactPeekTimer = null;
 let _isArtifactPeeking = false;
-window.isArtifactUserPinned = false;
+window.isArtifactUserPinned = true;
 const ARTIFACT_PEEK_DURATION_MS = 3500;
 
 if (typeof window.isEvalWaitingStart !== 'function') {
@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       updateFreeModeButtonUI();
       updateDeliverableButtonCTA();
       updateDesignerRequirementsBar();
-      collapseArtifactPanel();
+      openArtifactPanel({ pin: true });
     } else if (event === 'mode_changed') {
       updateFreeModeButtonUI();
       if (payload && payload.isFreeMode) openArtifactPanel();
@@ -60,7 +60,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   StepwiseWorkbench.init();
 
   if (window.isEvalWaitingStart()) {
-    collapseArtifactPanel();
     const ta = document.getElementById('chat-input');
     if (ta) {
       ta.value = '';
@@ -584,13 +583,97 @@ function bindDeliverableControls() {
       }
     };
   }
+  const btnCopyMaster = document.getElementById('btn-copy-master-prompt');
+  if (btnCopyMaster) {
+    btnCopyMaster.onclick = () => {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(AppState.getMasterProjectPrompt()).then(() => {
+          showToast('Prompt Maestro Final copiado al portapapeles.', 'success');
+        }).catch(() => {});
+      }
+    };
+  }
+  const btnDownloadMaster = document.getElementById('btn-download-master-prompt');
+  if (btnDownloadMaster) {
+    btnDownloadMaster.onclick = () => {
+      triggerTextDownload('DATAFORGE_Prompt_Maestro_Final.md', AppState.getMasterProjectPrompt(), 'text/markdown;charset=utf-8');
+      showToast('Prompt Maestro Final descargado (DATAFORGE_Prompt_Maestro_Final.md).', 'success');
+    };
+  }
   const btnSvg = document.getElementById('btn-export-artifact-svg');
   if (btnSvg) btnSvg.onclick = () => ArtifactRenderer.downloadImage('svg');
   const btnPng = document.getElementById('btn-export-artifact-png');
   if (btnPng) btnPng.onclick = () => ArtifactRenderer.downloadImage('png');
 }
 
-window.openDeliverableModal = function() {
+let _currentPromptModalStageId = '01';
+
+function renderStagePromptModalContent(stageId) {
+  const targetId = CodeTemplates.STAGE_ORDER.includes(stageId) ? stageId : '01';
+  _currentPromptModalStageId = targetId;
+  const st = AppState.getEffectiveStage(targetId) || AppState.stages[targetId];
+
+  const titleEl = document.getElementById('stage-prompt-title');
+  const subEl = document.getElementById('stage-prompt-subtitle');
+  const textEl = document.getElementById('stage-prompt-text');
+  const switcherEl = document.getElementById('stage-prompt-switcher');
+
+  if (titleEl && st) titleEl.innerText = `Prompt IA — Etapa ${targetId}: ${st.railTitle}`;
+  if (subEl && st) subEl.innerText = `Archivo objetivo: ${st.filename} · Consumo directo para otra IA (solo esta fase).`;
+  if (textEl) textEl.innerText = AppState.getStageAIPrompt(targetId);
+
+  if (switcherEl) {
+    switcherEl.innerHTML = CodeTemplates.STAGE_ORDER.map(id => {
+      const itemSt = AppState.stages[id];
+      const active = id === targetId;
+      return `
+        <button
+          type="button"
+          data-prompt-switch-stage="${id}"
+          class="${active ? 'btn-brand' : 'btn-secondary'} px-2.5 py-1 text-xs font-mono"
+        >
+          ${id}${itemSt ? ` · ${itemSt.railTitle.split(' ')[0]}` : ''}
+        </button>
+      `;
+    }).join('');
+    switcherEl.querySelectorAll('[data-prompt-switch-stage]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        renderStagePromptModalContent(btn.getAttribute('data-prompt-switch-stage'));
+      });
+    });
+  }
+
+  const copyBtn = document.getElementById('btn-copy-stage-prompt');
+  if (copyBtn) {
+    copyBtn.onclick = () => {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(AppState.getStageAIPrompt(_currentPromptModalStageId)).then(() => {
+          showToast(`Prompt de Etapa ${_currentPromptModalStageId} copiado al portapapeles.`, 'success');
+        }).catch(() => {});
+      }
+    };
+  }
+
+  const dlBtn = document.getElementById('btn-download-stage-prompt');
+  if (dlBtn) {
+    dlBtn.onclick = () => {
+      const id = _currentPromptModalStageId;
+      triggerTextDownload(`DATAFORGE_Prompt_Etapa_${id}.md`, AppState.getStageAIPrompt(id), 'text/markdown;charset=utf-8');
+      showToast(`Prompt de Etapa ${id} descargado (DATAFORGE_Prompt_Etapa_${id}.md).`, 'success');
+    };
+  }
+}
+
+window.openStagePromptModal = function(stageId = '01') {
+  renderStagePromptModalContent(stageId);
+  window.openAccessibleModal('modal-stage-prompt', 'btn-copy-stage-prompt');
+};
+
+window.closeStagePromptModal = function() {
+  window.closeAccessibleModal('modal-stage-prompt');
+};
+
+window.openDeliverableModal = function(focusSection = null) {
   const verified = AppState.getVerifiedCount();
   const total = AppState.getTotalStages();
   const configLabel = AppState.getActiveConfigSummaryLabel ? AppState.getActiveConfigSummaryLabel() : 'Configuración Base';
@@ -620,6 +703,9 @@ window.openDeliverableModal = function() {
   const guideBox = document.getElementById('deliverable-guide-text');
   if (guideBox) guideBox.innerText = AppState.getConsolidatedMarkdownGuide();
 
+  const masterBox = document.getElementById('deliverable-master-prompt-text');
+  if (masterBox) masterBox.innerText = AppState.getMasterProjectPrompt();
+
   const stageBtns = document.getElementById('deliverable-stage-downloads');
   if (stageBtns) {
     stageBtns.innerHTML = CodeTemplates.STAGE_ORDER.map(id => {
@@ -642,6 +728,14 @@ window.openDeliverableModal = function() {
   }
 
   window.openAccessibleModal('modal-deliverable');
+  if (focusSection === 'master-prompt') {
+    setTimeout(() => {
+      const sec = document.getElementById('deliverable-master-prompt-section');
+      if (sec && typeof sec.scrollIntoView === 'function') {
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
+  }
 };
 
 window.closeDeliverableModal = function() {
@@ -863,7 +957,7 @@ function bindKeyboardShortcuts() {
   }
 
   window.addEventListener('keydown', (e) => {
-    const modalIds = ['modal-confirm-action', 'modal-consigna-image', 'modal-deliverable', 'modal-artifact-zoom', 'modal-hta-guide'];
+    const modalIds = ['modal-confirm-action', 'modal-consigna-image', 'modal-deliverable', 'modal-stage-prompt', 'modal-artifact-zoom', 'modal-hta-guide'];
     const activeModal = modalIds.map(id => document.getElementById(id)).find(m => m && !m.classList.contains('hidden')) || null;
 
     if (e.key === 'Tab' && activeModal) {

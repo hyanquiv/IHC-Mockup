@@ -176,6 +176,11 @@ const AppState = {
       unlocked: false,
       verified: false,
       unverifiedChanges: false,
+      decisionStatus: 'unattempted', // 'unattempted' | 'needs_correction' | 'verified'
+      selectedStrategyId: null,
+      reasoningNote: '',
+      feedbackHistory: [],
+      companionTab: 'reason', // 'reason' | 'doubts' | 'code'
       collapsed: false,
       loadRate: this.globalLoadRate,
       executionResult: null,
@@ -226,7 +231,7 @@ const AppState = {
     this.isFreeMode = false;
     this._savedGuidedSnapshot = null;
     this.preferredParallelStageId = '03';
-    this.activeStageId = null;
+    this.activeStageId = '01';
     this.refiningStageId = null;
     this.askingStageId = null;
     this.ephemeralNotice = null;
@@ -234,7 +239,7 @@ const AppState = {
     this.unlockOrder = [];
     this.chatTurns = [];
     this.generalQuestions = [];
-    this.lastActionHtaPlan = 'Plan 1.1 · Extraer requisitos e iniciar Etapa 01';
+    this.lastActionHtaPlan = 'Plan 1.1 · Razonar e iniciar Hito 01 en el Mapa de Conocimiento';
     this.localHypothesis = null;
     this.lastAdoptedUndoSnapshot = null;
 
@@ -611,61 +616,615 @@ const AppState = {
     return this.unlockStageWithPrompt(targetId, text);
   },
 
+  getSectorQuerySuggestions(stageId) {
+    const map = {
+      '01': [
+        { label: 'Detalle técnico y flujo E/P/S', question: 'Dame el detalle completo del sector 01 (Ingesta): entrada, proceso, salida y estado actual.' },
+        { label: 'Opciones de configuración', question: '¿Qué opciones de configuración tengo en la etapa 01 y cuándo elegir cada una?' },
+        { label: 'JSON vs Avro y compresión', question: '¿Por qué usar Apache Avro o LZ4 en lugar de JSON sin compresión en los productores?' },
+        { label: 'Cuellos de botella en ingesta', question: '¿Qué cuello de botella ocurre en la etapa 01 bajo carga crítica y cómo mitigarlo?' }
+      ],
+      '02': [
+        { label: 'Detalle técnico y flujo E/P/S', question: 'Dame el detalle completo del sector 02 (Kafka): entrada, proceso, salida y estado actual.' },
+        { label: 'Opciones de configuración', question: '¿Qué opciones de configuración tengo en Apache Kafka (etapa 02) y qué implica cada una?' },
+        { label: 'Particiones y consumer groups', question: '¿Cómo funcionan las particiones y los 2 consumer groups independientes en Kafka?' },
+        { label: 'Cuellos de botella en Kafka', question: '¿Qué cuello de botella ocurre en Kafka bajo 10k-15k ev/s y cómo escalarlo?' }
+      ],
+      '03': [
+        { label: 'Detalle técnico y flujo E/P/S', question: 'Dame el detalle completo del sector 03 (HDFS): entrada, proceso, salida y estado actual.' },
+        { label: 'Opciones de configuración', question: '¿Qué opciones de almacenamiento tengo en HDFS (etapa 03) y cuál conviene?' },
+        { label: 'Parquet/ORC, bloques y réplica x3', question: '¿Por qué usar Parquet o ORC con bloques de 128 MB y replicación x3 en HDFS?' },
+        { label: 'Cuellos de botella en HDFS', question: '¿Qué problema ocurre con archivos pequeños o compresión en HDFS bajo alta carga?' }
+      ],
+      '04': [
+        { label: 'Detalle técnico y flujo E/P/S', question: 'Dame el detalle completo del sector 04 (Tiempo Real): entrada, proceso, salida y estado actual.' },
+        { label: 'Opciones de configuración', question: '¿Qué opciones de configuración tengo en Spark Streaming (etapa 04) y qué cambia cada una?' },
+        { label: 'Ventanas y watermark', question: '¿Cómo funciona el watermark para datos tardíos y las ventanas deslizantes en tiempo real?' },
+        { label: 'Cuellos de botella en Tiempo Real', question: '¿Qué cuello de botella eleva la latencia en Tiempo Real y cómo solucionarlo?' }
+      ],
+      '05': [
+        { label: 'Detalle técnico y flujo E/P/S', question: 'Dame el detalle completo del sector 05 (Batch): entrada, proceso, salida y estado actual.' },
+        { label: 'Opciones de configuración', question: '¿Qué opciones de configuración tengo en Spark Batch (etapa 05) y cuándo activarlas?' },
+        { label: 'AQE y lectura directa HDFS', question: '¿Cómo aprovecha Spark Batch los bloques de HDFS y la optimización AQE?' },
+        { label: 'Cuellos de botella en Batch', question: '¿Qué problema de rendimiento puede ocurrir en Spark Batch y cómo mitigarlo?' }
+      ]
+    };
+    return map[stageId] || map['01'];
+  },
+
   postStageExplanationTurn(stageId = null, customQuestion = null) {
     const resolvedId = this.resolveQuestionTargetStage(customQuestion, stageId);
-    const st = resolvedId ? this.stages[resolvedId] : this.stages['01'];
-    const guide = st ? (st.studentGuide || {}) : {};
-    const q = (customQuestion || '').trim() || `Explícame cómo funciona la Etapa ${st.id} (${st.railTitle}) sin cambiar mi código.`;
+    const effId = resolvedId || '01';
+    const st = this.getEffectiveStage(effId) || this.stages[effId];
+    const dsNode = this.getDatasetNode(effId) || {};
+    const guide = (st && st.studentGuide) || dsNode.studentGuide || {};
+    const bottleneck = dsNode.bottleneckGuide || null;
+    const schema = CodeTemplates.ASSUMPTION_SCHEMAS[effId] || [];
+    const upstream = this.getEffectiveUpstreamContext ? this.getEffectiveUpstreamContext() : this.getUpstreamContext();
+    const liveEval = st ? PipelineSimulator.evaluateStage(effId, st.params, this.globalLoadRate, st.customAssumptions || [], upstream) : null;
+
+    const q = (customQuestion || '').trim() || `Dame el detalle técnico completo de la Etapa ${st.id} (${st.railTitle}) y sus opciones de configuración.`;
     const low = q.toLowerCase();
 
+    const activeSummary = schema.map(item => {
+      const val = st && st.params ? st.params[item.key] : item.defaultValue;
+      const opt = item.options.find(o => o.value === val);
+      return `${item.label}: ${opt ? opt.label : val}`;
+    }).join(' · ');
+
     let answer = '';
-    if (low.includes('avro')) {
-      answer = 'Apache Avro serializa cada evento en formato binario compacto con esquema explícito: reduce ~43% el tamaño de red respecto a JSON y evita errores de campos faltantes aguas abajo.';
+    let focusTopic = 'general';
+    if (low.includes('cuello') || low.includes('botella') || low.includes('carga') || low.includes('escal') || low.includes('latencia') || low.includes('15k') || low.includes('10k')) {
+      focusTopic = 'bottleneck';
+      const healthNote = liveEval
+        ? ` Estado actual a ${PipelineSimulator.formatInt(this.globalLoadRate)} ev/s: ${liveEval.status === 'healthy' ? 'Saludable' : (liveEval.status === 'bottleneck' ? 'Cuello de botella detectado' : 'Degradado')} (~${liveEval.latencyMs} ms).`
+        : '';
+      answer = bottleneck
+        ? `Diagnóstico del sector ${st.id}: ${bottleneck.symptom} Parámetro clave a ajustar: ${bottleneck.parameterToChange}. Acción recomendada: ${bottleneck.recommendedFix}.${healthNote}`
+        : `Bajo cargas de 10,000 a 15,000 ev/s conviene escalar paralelismo y compresión en ${st.railTitle}.${healthNote}`;
+    } else if (low.includes('opci') || low.includes('parámet') || low.includes('paramet') || low.includes('config')) {
+      focusTopic = 'options';
+      answer = `La Etapa ${st.id} (${st.railTitle}) expone ${schema.length} opciones principales de configuración. Configuración activa ahora: ${activeSummary}. Revisa el desglose inferior para comparar cada alternativa y su impacto en el código y rendimiento.`;
+    } else if (low.includes('avro')) {
+      focusTopic = 'options';
+      answer = 'Apache Avro serializa cada evento en formato binario compacto con esquema explícito: reduce ~43% el tamaño de red respecto a JSON, valida contratos de campos y mejora el throughput bajo cargas de 10k-15k ev/s.';
     } else if (low.includes('linger') || low.includes('productor') || low.includes('ingesta')) {
-      answer = 'Usar múltiples productores concurrentes con clave de partición (device_id) y micro-lotes (linger.ms) mantiene el orden por origen y multiplica el rendimiento sin saturar la red.';
-    } else if (low.includes('partici') || low.includes('kafka')) {
-      answer = 'Cada partición actúa como un carril paralelo en Kafka. Con 3 a 6 particiones varios consumidores procesan eventos a la vez sin lag; con 1 sola partición todo se encola en fila.';
-    } else if (low.includes('grupo') || low.includes('consumidor')) {
-      answer = 'Separar dos grupos independientes (grupo-tiempo-real y grupo-hdfs) permite que ambas rutas lean el 100% de los eventos a su propio ritmo sin competir ni perder mensajes.';
+      answer = `En la Etapa 01, múltiples productores concurrentes con clave de partición (${st.params.partitionKey || 'device_id'}) y micro-lotes (linger.ms=${st.params.lingerMs || '0'}) mantienen el orden por origen y multiplican el rendimiento sin saturar la red.`;
+    } else if (low.includes('partici') || low.includes('grupo') || low.includes('consumidor') || low.includes('kafka')) {
+      answer = `En Apache Kafka (Etapa 02), cada partición (actualmente ${st.params.partitions || '3'}) actúa como un carril paralelo de lectura. Mantener 2 consumer groups independientes (cg-realtime y cg-hdfs-sink) permite que Tiempo Real y HDFS consuman el 100% de los eventos sin competir entre sí.`;
     } else if (low.includes('watermark') || low.includes('tard') || low.includes('ventana')) {
-      answer = 'El watermark establece cuánto tiempo esperar mensajes que llegan tarde por red (ej. 10 s). Sin watermark, Spark acumula estado en RAM sin límite hasta saturarse.';
-    } else if (low.includes('parquet') || low.includes('hdfs') || low.includes('replic') || low.includes('csv')) {
-      answer = 'HDFS divide el histórico en bloques de 128 MB con 3 copias (dfs.replication=3). Guardar en formato columnar Parquet particionado por fecha reduce volumen y acelera Spark Batch.';
+      answer = `En Spark Structured Streaming (Etapa 04), la ventana (${st.params.windowDuration || '5 seconds'}) agrupa eventos recientes y el watermark (${st.params.watermark || '10 seconds'}) define cuánto esperar eventos retrasados antes de liberar el estado en memoria.`;
+    } else if (low.includes('parquet') || low.includes('orc') || low.includes('hdfs') || low.includes('replic') || low.includes('csv') || low.includes('bloque')) {
+      answer = `HDFS (Etapa 03) divide el histórico en bloques de ${st.params.blockSizeMb || '128'} MB con replicación x${st.params.hdfsReplication || '3'}. Usar formato columnar (${(st.params.fileFormat || 'parquet').toUpperCase()}) con compresión (${st.params.compression || 'snappy'}) y particionado por fecha reduce almacenamiento y acelera las lecturas de Spark Batch.`;
     } else if (low.includes('aqe') || low.includes('batch')) {
-      answer = 'Spark Batch lee directamente los bloques de HDFS en paralelo. Activar AQE (spark.sql.adaptive.enabled=true) equilibra particiones desiguales automáticamente.';
+      answer = `Spark Batch (Etapa 05) lee directamente los bloques distribuidos de HDFS en paralelo sin pasar por un único nodo. Activar AQE (${st.params.aqeEnabled === 'true' ? 'habilitado' : 'desactivado'}) y podado por fecha optimiza consultas históricas y reportes consolidados.`;
     } else {
-      answer = this.cleanTextForUser(guide.what || st.summary);
+      answer = `${this.cleanTextForUser(guide.what || st.summary)} Configuración vigente: ${activeSummary}.`;
     }
+
+    const configOptions = schema.map(item => {
+      const currentVal = st && st.params ? st.params[item.key] : item.defaultValue;
+      return {
+        key: item.key,
+        label: item.label,
+        tier: item.tier,
+        currentValue: currentVal,
+        help: item.help || '',
+        choices: item.options.map(o => ({
+          value: o.value,
+          label: o.label,
+          active: String(o.value) === String(currentVal)
+        }))
+      };
+    });
+
+    const ioFlow = (guide.input || guide.process || guide.output)
+      ? {
+          input: this.cleanTextForUser(guide.input || ''),
+          process: this.cleanTextForUser(guide.process || ''),
+          output: this.cleanTextForUser(guide.output || '')
+        }
+      : null;
+
+    const allSuggestions = this.getSectorQuerySuggestions(effId);
+    const followUpOptions = allSuggestions.filter(s => s.question.toLowerCase() !== low).slice(0, 3);
 
     const qaItem = {
       id: `qa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-      stageId: resolvedId || null,
+      stageId: resolvedId || effId,
       stageTitle: st ? st.shortTitle : 'Pipeline',
       userText: q,
       aiText: answer,
+      focusTopic,
+      ioFlow,
+      configOptions,
+      bottleneckTip: bottleneck ? {
+        symptom: bottleneck.symptom,
+        parameterToChange: bottleneck.parameterToChange,
+        recommendedFix: bottleneck.recommendedFix
+      } : null,
       analogy: guide.analogy || '',
       connRule: this.cleanTextForUser(guide.connRule || ''),
-      glossary: (guide.glossary || []).slice(0, 2)
+      glossary: (guide.glossary || []).slice(0, 4),
+      followUpOptions
     };
 
     this.askingStageId = null;
     this.dismissEphemeralNotice();
 
-    if (resolvedId && this.stages[resolvedId] && this.stages[resolvedId].unlocked) {
+    if (resolvedId && this.stages[resolvedId]) {
       const targetStage = this.stages[resolvedId];
       if (!Array.isArray(targetStage.nestedQuestions)) targetStage.nestedQuestions = [];
       targetStage.nestedQuestions.push(qaItem);
       targetStage.collapsed = false;
+      targetStage.companionTab = 'doubts';
       this.activeStageId = resolvedId;
-      this.lastActionHtaPlan = `Plan 2.1.3 · Consulta anidada en Sección Etapa ${resolvedId} (sin alterar código)`;
+      this.lastActionHtaPlan = targetStage.unlocked
+        ? `Plan 2.1.3 · Consulta detallada en Hito ${resolvedId} (sin alterar código)`
+        : `Plan 1.1 · Consulta guiada antes de decidir Hito ${resolvedId}`;
       this.syncActiveBranchState();
       this.notify('stage_qa_added', { stageId: resolvedId, qaId: qaItem.id });
     } else {
       this.generalQuestions.push(qaItem);
-      this.lastActionHtaPlan = 'Plan 1.1 · Consulta conceptual inicial sobre la arquitectura';
+      this.lastActionHtaPlan = 'Plan 1.1 · Consulta conceptual detallada sobre la arquitectura';
       this.syncActiveBranchState();
       this.notify('general_qa_added', { qaId: qaItem.id });
     }
+  },
+
+  // ============================================================================
+  // RAZONAMIENTO SOCRÁTICO POR HITOS, FEEDBACK Y REESTRUCTURACIÓN
+  // ============================================================================
+  MILESTONE_DILEMMAS: {
+    '01': {
+      dilemmaTitle: '¿Cómo ingerir eventos de múltiples fuentes sin perder orden ni saturar la red?',
+      dilemmaPrompt: 'Tienes sensores IoT y servidores web emitiendo eventos simultáneamente. Debes decidir cómo serializarlos, agruparlos y etiquetarlos antes de entregarlos al sistema de streaming.',
+      knowledgeBase: {
+        title: 'Base de conocimiento: conceptos clave antes de decidir en Ingesta',
+        pillars: [
+          {
+            term: 'Concurrencia + Clave de reparto (partitionKey)',
+            explanation: 'Cuántos hilos emiten en paralelo y si los eventos de un mismo sensor llevan clave (ej. device_id) para caer siempre en la misma partición en orden.'
+          },
+          {
+            term: 'Serialización JSON vs Apache Avro',
+            explanation: 'JSON transmite texto plano con los nombres de campo repetidos; Avro usa formato binario con esquema compacto (~45% menos tráfico de red).'
+          },
+          {
+            term: 'Micro-lotes (linger.ms) + Compresión (LZ4/Snappy)',
+            explanation: 'Esperar unos milisegundos junta decenas de eventos en un lote antes de comprimirlo, multiplicando el rendimiento bajo cargas altas.'
+          }
+        ]
+      },
+      guidingQuestions: [
+        '¿Qué ocurre si un único script secuencial lee y envía todas las fuentes en serie?',
+        '¿Cómo garantiza el siguiente componente que los eventos de un mismo sensor lleguen ordenados?'
+      ],
+      socraticHint: 'Verifica que existan al menos 2 fuentes concurrentes y una clave de partición (ej. device_id). Bajo carga alta, la compresión y micro-lotes reducen el tráfico.',
+      strategies: [
+        {
+          id: '01-seq',
+          title: 'Script secuencial único en JSON sin clave ni compresión',
+          summary: '1 solo proceso lee todas las fuentes en fila y envía JSON plano de forma inmediata.',
+          keyConcept: 'Ingesta serial sin afinidad',
+          mechanism: 'Un único hilo serializa evento por evento a texto JSON y abre envíos individuales de 0 ms por round-robin hacia el broker.',
+          tradeoff: 'Depuración directa y código mínimo, pero sin paralelismo en origen, sin orden por sensor y con payload ~2× más pesado en red.',
+          configBreakdown: ['1 productor secuencial', 'JSON texto plano', 'Sin clave (round-robin)', 'linger.ms = 0'],
+          tutorQuestion: '¿Qué consecuencias tiene usar 1 productor JSON sin clave de partición en la etapa 01?',
+          patch: { producers: '1', format: 'json', compression: 'none', partitionKey: 'none', lingerMs: '0' }
+        },
+        {
+          id: '01-base',
+          title: 'Múltiples productores concurrentes en JSON con clave device_id',
+          summary: '2 fuentes paralelas enviando JSON estructurado con clave por dispositivo (sin compresión).',
+          keyConcept: 'Concurrencia básica con orden por sensor',
+          mechanism: 'Dos productores simultáneos separan fuentes IoT y web aplicando hash sobre device_id para preservar orden por dispositivo.',
+          tradeoff: 'Fácil de inspeccionar y ordenado por dispositivo; al no comprimir ni agrupar lotes (0 ms), exige mayor ancho de banda si sube la carga.',
+          configBreakdown: ['2 fuentes concurrentes', 'JSON texto plano', 'Clave device_id', 'Sin compresión · 0 ms'],
+          tutorQuestion: '¿Cuándo alcanza usar JSON con 2 productores y qué ocurre al subir a 15k ev/s?',
+          patch: { producers: '2', format: 'json', compression: 'none', partitionKey: 'device_id', lingerMs: '0' }
+        },
+        {
+          id: '01-opt',
+          title: 'Productores concurrentes en Apache Avro + LZ4 + micro-lotes',
+          summary: '4 fuentes paralelas con esquema binario Avro, clave device_id, compresión LZ4 y linger 10 ms.',
+          keyConcept: 'Serialización binaria compacta y batching',
+          mechanism: 'Cuatro emisores codifican con esquema Avro binario, esperan hasta 10 ms para empaquetar lotes, los comprimen con LZ4 y enrutan por device_id.',
+          tradeoff: 'Añade ~10 ms de retardo de agrupación y exige registro de esquema Avro; a cambio reduce drásticamente el ancho de banda y escala en picos críticos.',
+          configBreakdown: ['4 fuentes concurrentes', 'Apache Avro binario', 'Compresión LZ4 · 10 ms', 'Clave device_id'],
+          tutorQuestion: '¿Por qué Apache Avro + LZ4 + linger.ms=10 ayuda en cargas críticas de ingesta?',
+          patch: { producers: '4', format: 'avro', compression: 'lz4', partitionKey: 'device_id', lingerMs: '10' }
+        }
+      ]
+    },
+    '02': {
+      dilemmaTitle: '¿Cómo desacoplar el flujo para que Tiempo Real y HDFS consuman sin competir?',
+      dilemmaPrompt: 'Los productores envían miles de eventos por segundo. Necesitas un broker distribuido que paralelice el flujo y entregue el 100% de los mensajes tanto a análisis en vivo como a almacenamiento histórico.',
+      knowledgeBase: {
+        title: 'Base de conocimiento: cómo se decide un tópico en Apache Kafka',
+        pillars: [
+          {
+            term: 'Particiones (Paralelismo físico)',
+            explanation: 'Cada partición es un log ordenado independiente. Un grupo de consumidores solo puede asignar 1 lector activo por partición.'
+          },
+          {
+            term: 'Factor de Replicación (x1 vs x2 vs x3)',
+            explanation: 'Define cuántas copias existen en distintos brokers. Sin réplicas (x1), si cae un nodo se interrumpe la partición y pueden perderse eventos.'
+          },
+          {
+            term: 'Consumer Groups (1 compartido vs 2 independientes)',
+            explanation: 'Dos consumer groups distintos leen cada uno el 100% del tópico; un solo grupo compartido reparte los mensajes entre consumidores (compiten).'
+          }
+        ]
+      },
+      guidingQuestions: [
+        '¿Cuántos carriles (particiones) necesita el tópico para que varios consumidores trabajen en paralelo?',
+        'Si Tiempo Real y HDFS comparten el mismo consumer group, ¿reciben ambos todos los eventos?'
+      ],
+      socraticHint: 'Un tópico requiere ≥ 3 particiones (≥ 6 en carga crítica) para paralelizar y 2 consumer groups independientes para que las dos rutas no se roben mensajes.',
+      strategies: [
+        {
+          id: '02-single',
+          title: 'Tópico de 1 partición, sin réplica (x1) y 1 grupo compartido',
+          summary: 'Concentra todo el flujo en una cola única donde Tiempo Real y HDFS comparten el mismo consumer group.',
+          keyConcept: 'Cola única sin redundancia ni aislamiento',
+          mechanism: 'Todo el tráfico entra a un solo broker líder con un único offset compartido; Spark Streaming y HDFS compiten por leer cada mensaje.',
+          tradeoff: 'Configuración mínima y orden global único, pero cada ruta pierde la mitad de los mensajes, no escala en paralelo y es vulnerable a caídas.',
+          configBreakdown: ['1 partición', 'Réplica x1', '1 consumer group compartido', 'Retención 6 h'],
+          tutorQuestion: '¿Qué sucede si Tiempo Real y HDFS comparten el mismo consumer group en Kafka?',
+          patch: { partitions: '1', replication: '1', consumerGroups: '1_shared', retentionHours: '6' }
+        },
+        {
+          id: '02-base',
+          title: 'Tópico de 3 particiones, replicación x1 y 2 grupos independientes',
+          summary: 'Paralelismo base de 3 carriles con grupos separados para Tiempo Real y HDFS.',
+          keyConcept: 'Fan-out Lambda base en 3 carriles',
+          mechanism: 'Divide el tópico en 3 particiones y asigna un consumer group dedicado a Tiempo Real y otro a HDFS para que ambos reciban todos los eventos.',
+          tradeoff: 'Aísla correctamente las dos rutas de la consigna; al tener réplica x1 y 3 particiones, carece de respaldo ante caídas de broker y se satura bajo picos extremos.',
+          configBreakdown: ['3 particiones', 'Réplica x1', '2 grupos independientes', 'Retención 24 h'],
+          tutorQuestion: '¿Qué riesgo mantiene usar replicación x1 con 3 particiones cuando escala el tráfico?',
+          patch: { partitions: '3', replication: '1', consumerGroups: '2_independent', retentionHours: '24' }
+        },
+        {
+          id: '02-opt',
+          title: 'Tópico de 6 particiones, replicación x3 y 2 grupos independientes',
+          summary: 'Alta concurrencia (6 carriles), tolerancia a fallos x3 y retención de 72 h.',
+          keyConcept: 'Broker distribuido tolerante a fallos',
+          mechanism: 'Reparte el tópico en 6 particiones replicadas en 3 brokers con retención de 72 h y 2 consumer groups autónomos para Lambda completa.',
+          tradeoff: 'Consume triple espacio de disco en brokers y exige al menos 3 nodos; a cambio garantiza alta disponibilidad y paralelismo hasta 15k ev/s.',
+          configBreakdown: ['6 particiones', 'Réplica x3', '2 grupos independientes', 'Retención 72 h'],
+          tutorQuestion: '¿Cómo interactúan las 6 particiones y los 2 grupos independientes de Kafka en esta etapa?',
+          patch: { partitions: '6', replication: '3', consumerGroups: '2_independent', retentionHours: '72' }
+        }
+      ]
+    },
+    '03': {
+      dilemmaTitle: '¿Cómo persistir el histórico distribuido sin perder datos ni frenar consultas Batch?',
+      dilemmaPrompt: 'El consumidor de almacenamiento recibe el flujo continuo desde Kafka. Debes decidir el formato de archivo, la replicación en nodos y cómo organizar los directorios para que Spark Batch lea eficientemente.',
+      knowledgeBase: {
+        title: 'Base de conocimiento: decisiones de almacenamiento en Hadoop HDFS',
+        pillars: [
+          {
+            term: 'Formato Columnar (Parquet / ORC) vs Texto (CSV)',
+            explanation: 'CSV almacena filas completas en texto repetitivo; Parquet/ORC agrupan por columnas con compresión interna, reduciendo ~70% disco y tiempo de lectura.'
+          },
+          {
+            term: 'Replicación HDFS (dfs.replication = 1 vs 3)',
+            explanation: 'Hadoop asume fallos frecuentes de hardware. Con x3 cada bloque de 128 MB vive en 3 DataNodes distintos; con x1 la pérdida de disco destruye el histórico.'
+          },
+          {
+            term: 'Small Files & Particionado (/fecha=.../)',
+            explanation: 'Cerrar archivos cada 10 s satura la memoria RAM del NameNode; compactar en bloques de 128 MB por carpeta de fecha acelera Spark Batch.'
+          }
+        ]
+      },
+      guidingQuestions: [
+        '¿Qué pasa si guardas texto plano CSV con 1 sola copia ante la caída de un DataNode?',
+        '¿Por qué el formato columnar y el particionado por fecha aceleran reportes históricos?'
+      ],
+      socraticHint: 'HDFS requiere formato columnar (Parquet/ORC), replicación x3 para tolerancia a fallos y particionado por fecha (/fecha=YYYY-MM-DD/) para evitar escaneos completos.',
+      strategies: [
+        {
+          id: '03-csv-bad',
+          title: 'Archivos CSV planos con replicación x1 y sin particionar',
+          summary: 'Almacena líneas CSV crudas cada 10 s en una sola carpeta sin réplicas adicionales.',
+          keyConcept: 'Texto plano sin tolerancia ni índice',
+          mechanism: 'Vuelca líneas CSV sin comprimir en bloques de 64 MB con réplica x1 cada 10 s dentro de un directorio único sin particionar.',
+          tradeoff: 'Lectura directa por humanos sin librerías extra, pero multiplica el peso en disco, inunda al NameNode de archivos diminutos y pierde datos si cae un nodo.',
+          configBreakdown: ['CSV sin comprimir', 'Réplica x1 · 64 MB', 'Sin partición', 'Commit cada 10 s'],
+          tutorQuestion: '¿Por qué CSV con replicación x1 y escrituras cada 10 s perjudica a HDFS y al NameNode?',
+          patch: { fileFormat: 'csv', compression: 'none', hdfsReplication: '1', blockSizeMb: '64', partitionBy: 'none', compactionTrigger: '10 seconds' }
+        },
+        {
+          id: '03-parquet-ok',
+          title: 'Parquet + Snappy, bloques 128 MB, replicación x3 y partición por fecha',
+          summary: 'Formato columnar comprimido con tolerancia a fallos estándar x3 y compactación cada 1 min.',
+          keyConcept: 'Data Lake columnar estándar HDFS',
+          mechanism: 'Persiste bloques de 128 MB en formato Parquet con compresión Snappy cada minuto bajo /fecha=YYYY-MM-DD/ replicados 3 veces.',
+          tradeoff: 'Ligera sobrecarga de escritura al compactar cada minuto; entrega durabilidad x3, buen ratio de lectura rápida y directorios listos para podado en Batch.',
+          configBreakdown: ['Parquet + Snappy', 'Réplica x3 · 128 MB', 'Partición /fecha/', 'Compactación 1 min'],
+          tutorQuestion: '¿Qué ventajas da Parquet + Snappy con bloques de 128 MB frente a archivos CSV?',
+          patch: { fileFormat: 'parquet', compression: 'snappy', hdfsReplication: '3', blockSizeMb: '128', partitionBy: 'fecha', compactionTrigger: '1 minute' }
+        },
+        {
+          id: '03-zstd-opt',
+          title: 'Parquet + Zstandard, bloques 128 MB, réplica x3 y compactación 5 min',
+          summary: 'Máxima compresión columnar para reducir huella x3 y evitar archivos pequeños en el NameNode.',
+          keyConcept: 'Compactación óptima de histórico masivo',
+          mechanism: 'Acumula tramas durante 5 minutos para consolidar bloques cercanos a 128 MB en Parquet comprimido con Zstd y replicación x3 por fecha.',
+          tradeoff: 'Los datos tardan hasta 5 min en aparecer en el histórico frío; maximiza densidad en DataNodes y protege al NameNode bajo 15k ev/s.',
+          configBreakdown: ['Parquet + Zstd', 'Réplica x3 · 128 MB', 'Partición /fecha/', 'Compactación 5 min'],
+          tutorQuestion: '¿En qué se diferencia Zstd + compactación cada 5 min frente a Snappy cada 1 min en HDFS?',
+          patch: { fileFormat: 'parquet', compression: 'zstd', hdfsReplication: '3', blockSizeMb: '128', partitionBy: 'fecha', compactionTrigger: '5 minutes' }
+        }
+      ]
+    },
+    '04': {
+      dilemmaTitle: '¿Cómo calcular métricas y alertas en vivo sin desbordar la memoria por datos tardíos?',
+      dilemmaPrompt: 'Los eventos de red no siempre llegan en orden exacto. Debes configurar el motor de streaming en tiempo real para emitir alertas en segundos sin acumular estado infinito en RAM.',
+      knowledgeBase: {
+        title: 'Base de conocimiento: estado, ventanas y tolerancia en Spark Streaming',
+        pillars: [
+          {
+            term: 'Watermark (Marca de agua por tiempo de evento)',
+            explanation: 'Define cuántos segundos esperar un evento retrasado antes de cerrar y liberar de RAM el estado de ventanas viejas.'
+          },
+          {
+            term: 'OutputMode (update vs append vs complete)',
+            explanation: 'update emite solo ventanas modificadas con baja latencia; complete reescribe toda la tabla acumulada en cada tick.'
+          },
+          {
+            term: 'Shuffle Partitions + Checkpoint HDFS',
+            explanation: 'shuffle.partitions controla cuántas tareas procesan en paralelo; el checkpoint guarda offsets y estado para sobrevivir reinicios.'
+          }
+        ]
+      },
+      guidingQuestions: [
+        '¿Qué ocurre con la memoria de Spark si acumulas ventanas infinitamente sin un límite de espera (watermark)?',
+        '¿Cómo recuperas el estado en vivo si el proceso de streaming se reinicia?'
+      ],
+      socraticHint: 'Define ventanas cortas (5–10 s) acompañadas de un watermark explícito para descartar eventos demasiado tardíos y habilita checkpoint distribuido.',
+      strategies: [
+        {
+          id: '04-nowm-bad',
+          title: 'Ventana de 5 s sin watermark, 1 tarea y sin checkpoint',
+          summary: 'Procesamiento en un único hilo reteniendo todas las ventanas abiertas indefinidamente sin respaldo.',
+          keyConcept: 'Estado no acotado sin recuperación',
+          mechanism: 'Ejecuta un solo hilo shuffle sin límite watermark ni checkpoint y reescribe en modo complete toda la historia en cada ciclo.',
+          tradeoff: 'No descarta eventos tardíos nunca, pero la RAM crece hasta colapsar (OOM), satura un único hilo y pierde todo progreso al reiniciar.',
+          configBreakdown: ['Ventana 5 s · sin watermark', '1 tarea (secuencial)', 'Modo complete', 'Sin checkpoint'],
+          tutorQuestion: '¿Por qué omitir el watermark y usar outputMode=complete provoca colapso de memoria?',
+          patch: { windowDuration: '5 seconds', watermark: 'none', outputMode: 'complete', shufflePartitions: '1', checkpoint: 'disabled' }
+        },
+        {
+          id: '04-base',
+          title: 'Spark Streaming con ventana 5 s, watermark 10 s y checkpoint',
+          summary: '3 tareas paralelas con tolerancia de 10 s a eventos tardíos y recuperación ante fallos.',
+          keyConcept: 'Ventana acotada con tolerancia base',
+          mechanism: 'Agrupa en ventanas de 5 s con watermark de 10 s, emite cambios incrementales en modo update sobre 3 tareas con checkpoint en HDFS.',
+          tradeoff: 'Equilibrio sólido para cargas moderadas; al subir a 15k ev/s con tópicos de 6+ particiones, 3 tareas pueden quedarse cortas frente a 6.',
+          configBreakdown: ['Ventana 5 s · watermark 10 s', '3 tareas paralelas', 'Modo update', 'Checkpoint activado'],
+          tutorQuestion: '¿Cómo protege el watermark de 10 s + checkpoint la memoria de Spark Streaming?',
+          patch: { windowDuration: '5 seconds', watermark: '10 seconds', outputMode: 'update', shufflePartitions: '3', checkpoint: 'enabled' }
+        },
+        {
+          id: '04-opt',
+          title: 'Spark Streaming escalado: ventana 10 s, watermark 10 s y 6 tareas',
+          summary: '6 tareas paralelas alineadas con Kafka, modo update y checkpoint distribuido en HDFS.',
+          keyConcept: 'Alineación de paralelismo Kafka ↔ Spark',
+          mechanism: 'Empareja 6 tareas shuffle con las 6 particiones de Kafka, procesa ventanas de 10 s con watermark 10 s y checkpoint atómico en HDFS.',
+          tradeoff: 'Latencia de ventana de 10 s frente a 5 s; a cambio elimina el desfase de cola (consumer lag) y mantiene uso estable de RAM bajo 15k ev/s.',
+          configBreakdown: ['Ventana 10 s · watermark 10 s', '6 tareas paralelas', 'Modo update', 'Checkpoint activado'],
+          tutorQuestion: '¿Por qué conviene alinear shuffle.partitions de Spark con las particiones de Kafka?',
+          patch: { windowDuration: '10 seconds', watermark: '10 seconds', outputMode: 'update', shufflePartitions: '6', checkpoint: 'enabled' }
+        }
+      ]
+    },
+    '05': {
+      dilemmaTitle: '¿Cómo generar reportes históricos masivos desde HDFS sin cuello de botella?',
+      dilemmaPrompt: 'Necesitas consolidar millones de registros históricos almacenados en HDFS. Debes decidir cómo leer los bloques distribuidos, filtrar rangos de fechas y equilibrar los ejecutores de Spark.',
+      knowledgeBase: {
+        title: 'Base de conocimiento: optimización en Spark Batch SQL/DataFrame',
+        pillars: [
+          {
+            term: 'Partition Pruning (Podado por fecha)',
+            explanation: 'Permite a Spark saltar carpetas enteras de /data/raw/fecha=.../ que no están en el filtro, evitando leer terabytes innecesarios.'
+          },
+          {
+            term: 'Adaptive Query Execution (AQE)',
+            explanation: 'Re-planifica particiones durante la ejecución: divide particiones muy pesadas (skew) y coalesce particiones casi vacías automáticamente.'
+          },
+          {
+            term: 'Capa Gold (Parquet + Overwrite)',
+            explanation: 'Persistir los KPIs finales en Parquet con modo overwrite asegura consultas BI rápidas e idempotencia al re-ejecutar reportes.'
+          }
+        ]
+      },
+      guidingQuestions: [
+        '¿Qué sucede si lees todo el histórico sin filtrar particiones por fecha?',
+        '¿Cómo evita Spark que una partición con más datos retrase todo el trabajo Batch?'
+      ],
+      socraticHint: 'Usa lectura directa sobre bloques HDFS con podado por rango de fecha (date_range), formato de salida columnar y AQE (Adaptive Query Execution) para balancear particiones.',
+      strategies: [
+        {
+          id: '05-scan-bad',
+          title: 'Escaneo completo sin podado por fecha, sin AQE y salida CSV',
+          summary: 'Lee todo /data/raw/ en cada corrida sin optimización adaptativa ni filtrado de particiones.',
+          keyConcept: 'Lectura bruta secuencial sin optimizador',
+          mechanism: 'Deshabilita el podado por fecha y AQE, leyendo el lago histórico completo para volcar tablas CSV sin compresión en Gold.',
+          tradeoff: 'No requiere estructura de particiones previa, pero cada reporte tarda linealmente más a medida que crece el histórico y sufre con datos desbalanceados.',
+          configBreakdown: ['Escaneo completo (full_scan)', 'AQE desactivado', 'Salida CSV', 'Modo overwrite'],
+          tutorQuestion: '¿Qué impacto tiene full_scan y no activar AQE cuando el histórico en HDFS crece por meses?',
+          patch: { partitionPruning: 'full_scan', aqeEnabled: 'false', writeMode: 'overwrite', outputFormat: 'csv' }
+        },
+        {
+          id: '05-base',
+          title: 'Lectura HDFS con podado por fecha y salida Parquet (sin AQE)',
+          summary: 'Filtra solo las fechas solicitadas y guarda en /data/gold/ en formato Parquet.',
+          keyConcept: 'Podado estático hacia capa Gold columnar',
+          mechanism: 'Aprovecha /fecha=.../ para leer solo el rango pedido y escribe el reporte Gold consolidado en formato Parquet comprimido.',
+          tradeoff: 'Muy veloz cuando el volumen diario es uniforme; sin AQE activado, un día o dispositivo con pico anómalo (data skew) puede alargar la última tarea.',
+          configBreakdown: ['Podado date_range', 'AQE desactivado', 'Salida Parquet Gold', 'Modo overwrite'],
+          tutorQuestion: '¿Cuándo funciona bien solo partition pruning y cuándo hace falta activar AQE en Spark Batch?',
+          patch: { partitionPruning: 'date_range', aqeEnabled: 'false', writeMode: 'overwrite', outputFormat: 'parquet' }
+        },
+        {
+          id: '05-opt',
+          title: 'Spark Batch con podado por fecha, AQE activado y salida Parquet',
+          summary: 'Combina filtrado de particiones con Adaptive Query Execution para equilibrar cargas desiguales.',
+          keyConcept: 'Analítica adaptativa sobre lago particionado',
+          mechanism: 'Combina partition pruning por fecha con AQE para coalescer particiones pequeñas, mitigar skew y generar tablas Gold en Parquet idempotente.',
+          tradeoff: 'Exige Spark 3+ y estadísticas en tiempo de ejecución; a cambio estabiliza tiempos de reporte ante históricos irregulares y volúmenes de 15k ev/s.',
+          configBreakdown: ['Podado date_range', 'AQE activado (true)', 'Salida Parquet Gold', 'Modo overwrite'],
+          tutorQuestion: '¿Cómo colaboran el podado de particiones y AQE para acelerar reportes en /data/gold/?',
+          patch: { partitionPruning: 'date_range', aqeEnabled: 'true', writeMode: 'overwrite', outputFormat: 'parquet' }
+        }
+      ]
+    }
+  },
+
+  getMilestoneDilemma(stageId) {
+    return this.MILESTONE_DILEMMAS[stageId] || this.MILESTONE_DILEMMAS['01'];
+  },
+
+  setStageCompanionTab(stageId, tab) {
+    const st = this.stages[stageId];
+    if (!st) return;
+    const valid = ['reason', 'doubts', 'code'].includes(tab) ? tab : 'reason';
+    st.companionTab = valid;
+    this.activeStageId = stageId;
+    this.notify('stage_ui_toggled', { stageId, tab: valid });
+  },
+
+  setStageReasoningNote(stageId, note) {
+    const st = this.stages[stageId];
+    if (!st) return;
+    st.reasoningNote = String(note || '');
+  },
+
+  selectMilestoneStrategy(stageId, strategyId) {
+    const st = this.stages[stageId];
+    const dilemma = this.getMilestoneDilemma(stageId);
+    if (!st || !dilemma) return false;
+    const strat = (dilemma.strategies || []).find(s => s.id === strategyId);
+    if (!strat) return false;
+
+    st.selectedStrategyId = strategyId;
+    if (strat.patch && typeof strat.patch === 'object') {
+      Object.entries(strat.patch).forEach(([k, v]) => {
+        if (st.params[k] !== undefined) st.params[k] = String(v);
+      });
+    }
+    st.manualCode = null;
+    st.intentPrompt = strat.title;
+    if (!st.reasoningNote || st.reasoningNote.trim() === '') {
+      st.reasoningNote = strat.summary;
+    }
+    this.activeStageId = stageId;
+    this.notify('stage_ui_toggled', { stageId, strategyId });
+    return true;
+  },
+
+  evaluateMilestoneDecision(stageId, noteOverride = null) {
+    const st = this.stages[stageId];
+    if (!st) return { ok: false };
+
+    const available = this.getNextAvailableStageIds();
+    if (!st.unlocked && !available.includes(stageId)) {
+      const reason = this.getBlockedDependencyMessage(stageId);
+      this.showEphemeralNotice({ message: reason, stageId, type: 'warning', durationMs: 4000 });
+      return { ok: false, blocked: true, reason };
+    }
+
+    const dilemma = this.getMilestoneDilemma(stageId);
+    const chosenStrat = (dilemma.strategies || []).find(s => s.id === st.selectedStrategyId);
+    const cleanNote = (noteOverride !== null ? noteOverride : (st.reasoningNote || '')).trim();
+    if (noteOverride !== null) st.reasoningNote = cleanNote;
+
+    const promptSummary = cleanNote || (chosenStrat ? chosenStrat.title : `Decisión arquitectónica para Hito ${stageId}`);
+
+    // Desbloquear la etapa si aún estaba por razonar (para registrar el hito y su código evaluado)
+    if (!st.unlocked) {
+      this.unlockStageWithPrompt(stageId, promptSummary);
+    } else {
+      st.intentPrompt = promptSummary;
+    }
+
+    const upstream = this.getUpstreamContext();
+    st.loadRate = this.globalLoadRate;
+    const result = PipelineSimulator.evaluateStage(stageId, st.params, this.globalLoadRate, st.customAssumptions, upstream);
+    st.executionResult = result;
+
+    const errorChecks = (result.checks || []).filter(c => c.status === 'error');
+    const warnChecks = (result.checks || []).filter(c => c.status === 'warn');
+    const isFlawed = errorChecks.length > 0 || result.status === 'bottleneck';
+
+    if (isFlawed) {
+      st.verified = false;
+      st.unverifiedChanges = true;
+      st.decisionStatus = 'needs_correction';
+      st.companionTab = 'reason';
+      this.activeStageId = stageId;
+
+      const reasons = [
+        ...errorChecks.map(c => c.text),
+        ...result.issues.filter(msg => !errorChecks.some(c => c.text.includes(msg)))
+      ];
+
+      st.feedbackHistory.push({
+        id: `fb-${Date.now().toString(36)}`,
+        ts: new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        status: 'needs_correction',
+        strategyTitle: chosenStrat ? chosenStrat.title : 'Configuración personalizada',
+        reasons: reasons.length > 0 ? reasons : ['La configuración actual presenta un cuello de botella bajo esta carga.'],
+        warnings: warnChecks.map(c => c.text),
+        hint: dilemma.socraticHint
+      });
+
+      this.lastActionHtaPlan = `Plan 2.2 / 2.3 · Hito ${stageId} con observación — requiere reestructuración`;
+      this.syncActiveBranchState();
+      this.notify('stage_feedback_error', {
+        stageId,
+        result,
+        reasons,
+        hint: dilemma.socraticHint
+      });
+      if (window.showToast) {
+        window.showToast(`Hito ${stageId} requiere corrección: revisa el diagnóstico en el acompañante.`, 'warning');
+      }
+      return { ok: false, needsCorrection: true, result };
+    }
+
+    // Decisión sólida: consolidar hito y habilitar el siguiente en el grafo
+    st.decisionStatus = 'verified';
+    st.feedbackHistory.push({
+      id: `fb-${Date.now().toString(36)}`,
+      ts: new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      status: 'verified',
+      strategyTitle: chosenStrat ? chosenStrat.title : 'Configuración personalizada',
+      reasons: [],
+      warnings: warnChecks.map(c => c.text),
+      hint: ''
+    });
+
+    this.verifyAndExecuteStage(stageId);
+    return { ok: true, needsCorrection: false, result };
+  },
+
+  restructureMilestone(stageId) {
+    const st = this.stages[stageId];
+    if (!st) return false;
+    st.decisionStatus = st.verified ? 'needs_correction' : 'unattempted';
+    if (st.verified) {
+      st.unverifiedChanges = true;
+    }
+    st.companionTab = 'reason';
+    this.activeStageId = stageId;
+    this.dismissEphemeralNotice();
+    this.lastActionHtaPlan = `Plan 2.3 · Reestructurando Hito ${stageId} en el Mapa de Conocimiento`;
+    this.syncActiveBranchState();
+    this.notify('stage_restructured', { stageId });
+    return true;
   },
 
   attemptOpenStage(stageId) {
@@ -686,9 +1245,11 @@ const AppState = {
       if (stageId === '03' || stageId === '04') {
         this.preferredParallelStageId = stageId;
       }
+      this.activeStageId = stageId;
+      st.companionTab = 'reason';
       this.dismissEphemeralNotice();
-      this.notify('composer_updated', { preferredStageId: stageId });
-      return { ok: true, focusComposer: true };
+      this.notify('stage_focused', { stageId, awaitingDecision: true });
+      return { ok: true, awaitingDecision: true };
     }
 
     const reason = this.getBlockedDependencyMessage(stageId);
@@ -698,7 +1259,7 @@ const AppState = {
     this.showEphemeralNotice({
       message: reason,
       stageId,
-      actionLabel: nextSt ? (this.isStageUnlocked(nextId) ? `Ir a Etapa ${nextId}` : `Seguir con Etapa ${nextId}`) : null,
+      actionLabel: nextSt ? `Razonar Hito ${nextId}` : null,
       actionStageId: nextId,
       type: 'warning',
       durationMs: 4000
@@ -1365,8 +1926,16 @@ const AppState = {
         st.executionResult = PipelineSimulator.evaluateStage(id, st.params, parsed, st.customAssumptions, upstream);
         if (st.executionResult.status === 'bottleneck') {
           bottleneckStages.push(id);
+          if (st.verified) {
+            st.decisionStatus = 'needs_correction';
+          }
         } else if (st.executionResult.status === 'degraded') {
           degradedStages.push(id);
+          if (st.verified && st.decisionStatus === 'needs_correction') {
+            st.decisionStatus = 'verified';
+          }
+        } else if (st.verified) {
+          st.decisionStatus = 'verified';
         }
       }
     });
@@ -1413,6 +1982,7 @@ const AppState = {
     const wasVerified = this.isStageVerified(stageId);
     st.verified = true;
     st.unverifiedChanges = false;
+    st.decisionStatus = result.status === 'bottleneck' ? 'needs_correction' : 'verified';
     this.activeStageId = stageId;
 
     const verifiedCount = this.getVerifiedCount();
@@ -1554,6 +2124,9 @@ const AppState = {
     st.staleUpstream = null;
     st.autoSyncNotice = null;
     st.showAdvancedAssumptions = false;
+    st.selectedStrategyId = null;
+    st.decisionStatus = 'unattempted';
+    st.companionTab = 'reason';
     if (st.verified) {
       st.unverifiedChanges = true;
     }
@@ -1646,6 +2219,7 @@ const AppState = {
       }
       st.executionResult = PipelineSimulator.evaluateStage(id, st.params, st.loadRate, st.customAssumptions, this.getUpstreamContext());
       st.verified = true;
+      st.decisionStatus = 'verified';
     });
     if (!this.chatTurns.some(t => t.type === 'complete')) {
       this.chatTurns.push({ id: `complete-${Date.now().toString(36)}`, type: 'complete' });
@@ -2036,6 +2610,178 @@ ${stageSections}
 3. **Integrante 3 (Etapa 03):** Almacenamiento distribuido en HDFS (\`03_hdfs_ingest.py\`, replicación \`x${this.getEffectiveStage('03')?.params?.hdfsReplication || 3}\`) en Parquet por fecha.
 4. **Integrante 4 (Etapa 04):** Procesamiento en vivo Spark Structured Streaming (\`04_spark_streaming.py\`) con ventanas y watermark.
 5. **Integrante 5 (Etapa 05):** Reportes históricos Spark Batch (\`05_spark_batch.py\`) leyendo bloques de HDFS e informe final.
+`;
+  },
+
+  // ============================================================================
+  // PROMPT INDIVIDUAL POR FASE (CONSUMIBLE POR OTRA IA PARA IMPLEMENTAR 1 ETAPA)
+  // ============================================================================
+  getStageAIPrompt(stageId) {
+    const id = CodeTemplates.STAGE_ORDER.includes(stageId) ? stageId : '01';
+    const st = this.getEffectiveStage(id) || this.stages[id];
+    const upstream = this.getEffectiveUpstreamContext ? this.getEffectiveUpstreamContext() : this.getUpstreamContext();
+    const schema = CodeTemplates.ASSUMPTION_SCHEMAS[id] || [];
+    const dsNode = this.getDatasetNode(id) || {};
+    const guide = st.studentGuide || dsNode.studentGuide || {};
+    const langTag = st.language === 'bash' ? 'bash' : 'python';
+
+    const paramsLines = schema.map(item => {
+      const val = st.params[item.key];
+      const opt = item.options.find(o => o.value === val);
+      return `- ${item.label} (\`${item.key}\`): ${opt ? opt.label : val} [valor: \`${val}\`]`;
+    });
+    (st.customAssumptions || []).forEach(c => {
+      paramsLines.push(`- Restricción adicional del usuario: ${c}`);
+    });
+
+    const contractByStage = {
+      '01': {
+        inContract: 'Fuentes simuladas concurrentes (sensores IoT y logs web) generando eventos con marca temporal UTC.',
+        outContract: `Publicar hacia el tópico Apache Kafka \`${upstream.topicName || 'eventos-plataforma'}\` en formato \`${(st.params.format || 'json').toUpperCase()}\` con clave \`${st.params.partitionKey || 'device_id'}\`.`,
+        acceptance: [
+          `Ejecutar ${st.params.producers || 2} productores concurrentes sin bloquearse entre sí.`,
+          `Verificar serialización ${st.params.format || 'json'}, compresión ${st.params.compression || 'none'} y envío por micro-lotes linger.ms=${st.params.lingerMs || 0}.`,
+          `Soportar una carga objetivo de ${PipelineSimulator.formatInt(this.globalLoadRate)} eventos/segundo.`
+        ]
+      },
+      '02': {
+        inContract: `Recibe eventos desde Etapa 01 (formato \`${(upstream.format || 'json').toUpperCase()}\`, clave \`${upstream.partitionKey || 'device_id'}\`).`,
+        outContract: `Expone el tópico \`${st.params.topicName || 'eventos-plataforma'}\` con ${st.params.partitions || 3} particiones hacia dos rutas independientes: \`cg-realtime\` (Etapa 04) y \`cg-hdfs-sink\` (Etapa 03).`,
+        acceptance: [
+          `Crear el tópico con exactamente ${st.params.partitions || 3} particiones y factor de replicación ${st.params.replication || 1}.`,
+          `Garantizar consumo independiente para Tiempo Real y HDFS (${st.params.consumerGroups === '2_independent' ? '2 consumer_groups separados' : '1 grupo'}).`,
+          `Configurar retención de ${st.params.retentionHours || 24} horas en disco y tolerar ${PipelineSimulator.formatInt(this.globalLoadRate)} ev/s.`
+        ]
+      },
+      '03': {
+        inContract: `Consume desde el tópico Kafka \`${upstream.topicName || 'eventos-plataforma'}\` usando el grupo \`cg-hdfs-sink\`.`,
+        outContract: `Escribe archivos en HDFS bajo \`/data/raw/\` en formato \`${(st.params.fileFormat || 'parquet').toUpperCase()}\` con compresión \`${st.params.compression || 'snappy'}\`, replicación \`x${st.params.hdfsReplication || 3}\` y bloques \`${st.params.blockSizeMb || 128} MB\` para que los lea Etapa 05 (Spark Batch).`,
+        acceptance: [
+          `Persistir en HDFS con \`dfs.replication=${st.params.hdfsReplication || 3}\` y \`dfs.blocksize=${st.params.blockSizeMb || 128}M\`.`,
+          `Particionar directorios (${st.params.partitionBy || 'fecha'}) y compactar cada ${st.params.compactionTrigger || '5 minutes'}.`,
+          'Incluir script/comando de verificación en HDFS (`hdfs dfs -ls` y `hdfs fsck`) sin pérdida de eventos.'
+        ]
+      },
+      '04': {
+        inContract: `Consume en vivo desde el tópico Kafka \`${upstream.topicName || 'eventos-plataforma'}\` con el grupo \`cg-realtime\`.`,
+        outContract: `Emite agregaciones y alertas en tiempo real cada \`${st.params.windowDuration || '5 seconds'}\` con watermark \`${st.params.watermark || '10 seconds'}\` en modo \`${st.params.outputMode || 'update'}\`.`,
+        acceptance: [
+          `Configurar Spark Structured Streaming con ${st.params.shufflePartitions || 3} shuffle partitions y checkpoint ${st.params.checkpoint || 'enabled'}.`,
+          `Manejar eventos tardíos mediante \`withWatermark\` sin fuga de memoria.`,
+          `Mantener latencia p99 acorde a la carga de ${PipelineSimulator.formatInt(this.globalLoadRate)} ev/s.`
+        ]
+      },
+      '05': {
+        inContract: `Lee directamente los bloques distribuidos en HDFS \`/data/raw/\` escritos por Etapa 03 en formato \`${(upstream.fileFormat || 'parquet').toUpperCase()}\`.`,
+        outContract: `Genera reportes históricos consolidados en \`/data/gold/\` en formato \`${(st.params.outputFormat || 'parquet').toUpperCase()}\` con modo \`${st.params.writeMode || 'overwrite'}\`.`,
+        acceptance: [
+          `Lectura distribuida directa desde HDFS (prohibido descargar CSV a memoria local con Pandas).`,
+          `Adaptive Query Execution (AQE): \`${st.params.aqeEnabled || 'true'}\` y poda de particiones \`${st.params.partitionPruning || 'date_range'}\`.`,
+          'Incluir manejo de errores, métricas de filas procesadas y comando `spark-submit` listo para ejecutar.'
+        ]
+      }
+    };
+
+    const c = contractByStage[id];
+
+    return `# PROMPT PARA IA — IMPLEMENTACIÓN DE ETAPA ${id}: ${st.label.toUpperCase()}
+
+Actúa como un Ingeniero Senior de Big Data. Necesito que implementes **únicamente la Etapa ${id} (${st.railTitle})** de una plataforma distribuida con arquitectura Lambda (Kafka + HDFS + Spark), lista para ejecutarse en producción/laboratorio.
+
+## 1. Contexto y Objetivo de esta Etapa
+- **Proyecto:** Plataforma de Pipeline de Datos Distribuido (DataForge)
+- **Archivo objetivo:** \`${st.filename}\` (${st.langLabel})
+- **Objetivo técnico:** ${st.subgoal}
+- **Intención del diseñador:** ${this.cleanTextForUser(st.intentPrompt || st.defaultPrompt)}
+- **Carga objetivo del sistema:** ${PipelineSimulator.formatInt(this.globalLoadRate)} eventos/segundo
+
+## 2. Contrato de Entrada y Salida (Integración con el resto del pipeline)
+- **Entrada esperada:** ${c.inContract}
+- **Salida requerida:** ${c.outContract}
+${guide.connRule ? `- **Regla arquitectónica:** ${this.cleanTextForUser(guide.connRule)}` : ''}
+
+## 3. Parámetros y Configuraciones Obligatorias
+${paramsLines.join('\n')}
+
+## 4. Código Base de Referencia (mantener contratos y ampliar con logging, manejo de errores y CLI)
+\`\`\`${langTag}
+${this.getStageCodeText(id, st)}
+\`\`\`
+
+## 5. Entregables que debes devolver para esta Etapa ${id}
+1. El archivo completo \`${st.filename}\` listo para ejecutar (con imports, manejo de excepciones, logging y variables configurables por entorno).
+2. Dependencias exactas (\`requirements.txt\` o versión de herramientas) y comando exacto de ejecución/prueba.
+3. Lista breve de verificación para comprobar los criterios de aceptación:
+${c.acceptance.map((a, idx) => `   ${idx + 1}. ${a}`).join('\n')}
+`;
+  },
+
+  // ============================================================================
+  // PROMPT MAESTRO FINAL DE TODO EL PROYECTO (CONSUMIBLE POR OTRA IA)
+  // ============================================================================
+  getMasterProjectPrompt() {
+    const sc = this.activeScenario || {};
+    const configLabel = this.getActiveConfigSummaryLabel();
+    const reqs = this.getMandatoryRequirementsStatus();
+    const upstream = this.getEffectiveUpstreamContext ? this.getEffectiveUpstreamContext() : this.getUpstreamContext();
+
+    const stagesSpec = CodeTemplates.STAGE_ORDER.map(id => {
+      const st = this.getEffectiveStage(id) || this.stages[id];
+      const schema = CodeTemplates.ASSUMPTION_SCHEMAS[id] || [];
+      const paramsTxt = schema.map(item => {
+        const val = st.params[item.key];
+        const opt = item.options.find(o => o.value === val);
+        return `  - ${item.label} (\`${item.key}\`): ${opt ? opt.label : val} (\`${val}\`)`;
+      }).concat((st.customAssumptions || []).map(c => `  - Adicional: ${c}`)).join('\n');
+      const langTag = st.language === 'bash' ? 'bash' : 'python';
+
+      return `### Módulo ${id} — ${st.label} (\`${st.filename}\`)
+- **Rol:** ${st.subgoal}
+- **Parámetros definidos:**
+${paramsTxt}
+- **Referencia base:**
+\`\`\`${langTag}
+${this.getStageCodeText(id, st)}
+\`\`\``;
+    }).join('\n\n');
+
+    return `# PROMPT MAESTRO FINAL — IMPLEMENTACIÓN COMPLETA DE PLATAFORMA BIG DATA (DATAFORGE)
+
+Actúa como un Arquitecto e Ingeniero Senior de Big Data. Implementa el proyecto completo, funcional y reproducible de una **Plataforma Distribuida de Pipeline de Datos (Arquitectura Lambda)** con Docker/cluster local, scripts reales y pruebas de verificación de extremo a extremo.
+
+## 1. Enunciado y Requisitos Obligatorios del Proyecto
+- **Contexto:** ${sc.problem_statement || 'Configurar e implementar una plataforma distribuida de pipeline de datos con múltiples productores/consumidores, framework de streaming, HDFS y análisis en tiempo real y en batch.'}
+- **Configuración diseñada:** ${configLabel}
+- **Carga objetivo de diseño:** ${PipelineSimulator.formatInt(this.globalLoadRate)} eventos/segundo
+- **Requisitos obligatorios a cumplir al 100%:**
+${reqs.map((r, i) => `  ${i + 1}. **${r.shortLabel}:** ${r.fullText}`).join('\n')}
+
+## 2. Topología de Flujo Obligatoria (Arquitectura Lambda)
+- **Flujo exacto:**
+  1. \`01_producer.py\` (Múltiples productores concurrentes) → publica al tópico Kafka \`${upstream.topicName || 'eventos-plataforma'}\`.
+  2. \`02_kafka_setup.sh\` (Apache Kafka) → desacopla mediante **2 consumer groups independientes**:
+     - **Ruta Tiempo Real (trazo continuo):** \`cg-realtime\` → \`04_spark_streaming.py\` (alertas y ventanas en vivo).
+     - **Ruta Batch / Histórico (trazo segmentado):** \`cg-hdfs-sink\` → \`03_hdfs_ingest.py\` (HDFS \`/data/raw/\`) → \`05_spark_batch.py\` (reportes históricos \`/data/gold/\`).
+- **Restricción crítica:** Nunca conectar productores directamente a HDFS o Batch saltándose Kafka, ni descargar el histórico de HDFS a Pandas en memoria local.
+
+## 3. Especificación Técnica Detallada de las 5 Etapas
+${stagesSpec}
+
+## 4. Estructura del Proyecto y Entregables que debes generar
+Organiza la respuesta entregando el código completo y ejecutable de cada archivo:
+1. \`docker-compose.yml\` (servicios: Kafka, HDFS NameNode + DataNodes con replicación \`x${this.getEffectiveStage('03')?.params?.hdfsReplication || 3}\`, Spark Master/Worker).
+2. \`requirements.txt\` y \`README.md\` con comandos paso a paso para levantar la infraestructura, inicializar HDFS y ejecutar los 5 módulos en orden.
+3. Implementación completa, robusta (con logging, reintentos y manejo de errores) de los 5 archivos:
+   - \`01_producer.py\`
+   - \`02_kafka_setup.sh\`
+   - \`03_hdfs_ingest.py\`
+   - \`04_spark_streaming.py\`
+   - \`05_spark_batch.py\`
+4. Script o comandos de **verificación end-to-end** que demuestren:
+   - Producción concurrente a ${PipelineSimulator.formatInt(this.globalLoadRate)} ev/s (simulada o por lotes).
+   - Existencia de 2 consumer groups activos sin interferencia.
+   - Archivos \`${(this.getEffectiveStage('03')?.params?.fileFormat || 'parquet').toUpperCase()}\` replicados \`x${this.getEffectiveStage('03')?.params?.hdfsReplication || 3}\` en HDFS.
+   - Salida en vivo de Tiempo Real y reporte consolidado en Batch.
 `;
   }
 };
