@@ -736,33 +736,28 @@
   };
 
   /* ------------------------------------------------------------------------
-     Catálogo de Restricciones y Casos Borde (Vista Especificar)
+     Catálogo de Muescas y Fichas Magnéticas de Promesa (Vista Especificar)
      ------------------------------------------------------------------------ */
 
-  const SPEC_CONSTRAINTS = {
-    latency: [
-      { id: "ultra-low", label: "Latencia ultrabaja inmediata" },
-      { id: "batch-tolerated", label: "Latencia tolerada por lotes" },
-      { id: "high-throughput", label: "Orientado a alto throughput" }
-    ],
-    resourcePriority: [
-      { id: "low-budget", label: "Presupuesto bajo (CPU/RAM mínimo)" },
-      { id: "balanced", label: "Equilibrio costo/rendimiento" },
-      { id: "max-capacity", label: "Máxima capacidad sin límite estricto" }
-    ],
-    semantics: [
-      { id: "strict-order", label: "Orden estricto por clave" },
-      { id: "no-global-order", label: "Orden global no requerido" },
-      { id: "retry-idempotent", label: "Tolerancia a reintentos / idempotencia" }
-    ]
-  };
+  const PROMISE_NOTCHES = [
+    { id: "ritmo", label: "Ritmo" },
+    { id: "integridad", label: "Integridad" },
+    { id: "resiliencia", label: "Resiliencia" }
+  ];
 
-  const SPEC_EDGE_CASES = [
-    { id: "duplicates", label: "Mensajes duplicados" },
-    { id: "node-failure", label: "Caída temporal de nodo" },
-    { id: "load-spike", label: "Pico de carga sobre ev/s" },
-    { id: "malformed-data", label: "Datos malformados" },
-    { id: "schema-change", label: "Cambio de esquema" }
+  const PROMISE_CATALOG = [
+    // Ritmo
+    { id: "p-ultra-low", notch: "ritmo", label: "Latencia inmediata", icon: "bolt" },
+    { id: "p-batch-high", notch: "ritmo", label: "Alto throughput por lotes", icon: "layers" },
+    { id: "p-balanced-pace", notch: "ritmo", label: "Ritmo equilibrado", icon: "clock" },
+    // Integridad
+    { id: "p-strict-order", notch: "integridad", label: "Orden estricto por clave", icon: "split" },
+    { id: "p-compact-schema", notch: "integridad", label: "Esquema compacto / eficiente", icon: "binary" },
+    { id: "p-flex-order", notch: "integridad", label: "Orden flexible", icon: "box" },
+    // Resiliencia
+    { id: "p-zero-loss", notch: "resiliencia", label: "Cero pérdida ante caídas", icon: "shield" },
+    { id: "p-low-cost", notch: "resiliencia", label: "Presupuesto CPU/RAM bajo", icon: "code" },
+    { id: "p-load-ready", notch: "resiliencia", label: "Soporta carga actual ev/s", icon: "bolt" }
   ];
 
   function createAllPhaseStates() {
@@ -790,8 +785,10 @@
     lastNonChatView: "discover",
     decideDraftByNode: {}, // { [nodeUid]: { phaseType, slots: [id|null, id|null, id|null], selectedDiagnostic: string|null, diagnosticPassed: boolean } }
     appliedDecideByNode: {}, // { [nodeUid]: { phaseType, chipIds: string[], capacity: number, resourceCost: number } }
-    specDraftByNode: {}, // { [nodeUid]: { phaseType, objective, latency, resourcePriority, semantics, edgeCases: string[], edgeNote, status: "draft"|"passed"|"failed"|"stale", audit: null|{passed, issues} } }
+    specDraftByNode: {}, // { [nodeUid]: { phaseType, notches: { ritmo, integridad, resiliencia }, flipped: boolean, isBalanced: boolean, hasTensions: boolean } }
     decideDragSession: null, // Active interact.js drag session for Decidir chips
+    specDragSession: null, // Active interact.js drag session for Especificar promise chips
+    lastSpecEval: null,
     decideConsultTargetCardId: null,
     returnToDecide: null, // null | { nodeUid: string, phaseType: string }
     returnToSpecify: null, // null | { nodeUid: string, phaseType: string }
@@ -899,26 +896,23 @@
     specWorkspace: document.getElementById("spec-workspace"),
     specPhaseBadge: document.getElementById("spec-phase-badge"),
     specComponentName: document.getElementById("spec-component-name"),
-    specStaleBadge: document.getElementById("spec-stale-badge"),
     specCurrentCap: document.getElementById("spec-current-cap"),
     specCurrentRes: document.getElementById("spec-current-res"),
+    specBoardCounter: document.getElementById("spec-board-counter"),
+    specFlipBtn: document.getElementById("spec-flip-btn"),
+    specFlipCard: document.getElementById("spec-flip-card"),
+    specNucleus: document.getElementById("spec-nucleus"),
+    specCablesSvg: document.getElementById("spec-cables-svg"),
     specArchChips: document.getElementById("spec-arch-chips"),
-    specSectionObjective: document.getElementById("spec-section-objective"),
-    specObjective: document.getElementById("spec-objective"),
-    specSectionConstraints: document.getElementById("spec-section-constraints"),
-    specLatencyPills: document.getElementById("spec-latency-pills"),
-    specResourcePills: document.getElementById("spec-resource-pills"),
-    specSemanticsPills: document.getElementById("spec-semantics-pills"),
-    specSectionEdges: document.getElementById("spec-section-edges"),
-    specEdgesPills: document.getElementById("spec-edges-pills"),
-    specEdgeNote: document.getElementById("spec-edge-note"),
-    auditSpecBtn: document.getElementById("audit-spec-btn"),
-    specAuditStatus: document.getElementById("spec-audit-status"),
-    specAuditResults: document.getElementById("spec-audit-results"),
+    specLoadAnchor: document.getElementById("spec-load-anchor"),
+    specLoadAnchorText: document.getElementById("spec-load-anchor-text"),
+    specTensionCallouts: document.getElementById("spec-tension-callouts"),
+    specNotchesRow: document.getElementById("spec-notches-row"),
+    specPromiseTray: document.getElementById("spec-promise-tray"),
+    specUnflipBtn: document.getElementById("spec-unflip-btn"),
     specCopyFeedback: document.getElementById("spec-copy-feedback"),
     copySpecBtn: document.getElementById("copy-spec-btn"),
     downloadSpecBtn: document.getElementById("download-spec-btn"),
-    specExportLocked: document.getElementById("spec-export-locked"),
     specPromptPreview: document.getElementById("spec-prompt-preview"),
 
     chatOverlay: document.getElementById("chat-overlay"),
@@ -1230,6 +1224,8 @@
     setTimeout(() => {
       if (state.rightView === "discover" && getActivePhaseType()) {
         renderDiscoverView();
+      } else if (state.rightView === "specify" && state.lastSpecEval) {
+        drawSpecifyCables(state.lastSpecEval);
       }
     }, 260);
   }
@@ -1331,10 +1327,10 @@
         const activeIndicatorHtml = isActive ? `<span class="active-pill">● Activa</span>` : "";
         const nodeSpec = state.specDraftByNode[node.uid];
         let specSealHtml = "";
-        if (nodeSpec && nodeSpec.status === "passed") {
+        if (nodeSpec && nodeSpec.isBalanced) {
           specSealHtml = `<span class="spec-seal-badge">Especificado ✓</span>`;
-        } else if (nodeSpec && nodeSpec.status === "stale") {
-          specSealHtml = `<span class="spec-stale-pill">Re-auditar</span>`;
+        } else if (nodeSpec && nodeSpec.hasTensions) {
+          specSealHtml = `<span class="spec-stale-pill">Tensión</span>`;
         }
 
         card.innerHTML = `
@@ -1623,10 +1619,10 @@
     } else if (isSpecify) {
       if (activeNode) {
         els.workspaceTitle.textContent = `Especificar · ${activePhaseType}`;
-        els.workspaceSubtitle.textContent = `Redacta y audita el contrato técnico para "${activeNode.name}"`;
+        els.workspaceSubtitle.textContent = `Conecta promesas y resuelve tensiones para "${activeNode.name}"`;
       } else {
         els.workspaceTitle.textContent = "Especificar";
-        els.workspaceSubtitle.textContent = "Selecciona un componente del flujo izquierdo para definir su contrato";
+        els.workspaceSubtitle.textContent = "Selecciona un componente del flujo izquierdo para construir su tablero";
       }
       renderSpecifyView();
     } else {
@@ -2144,11 +2140,9 @@
       resourceCost: sim.resourceCost
     };
 
-    // Invalidar automáticamente el sello y auditoría de Especificar si cambió la arquitectura
-    const existingSpec = state.specDraftByNode[activeNode.uid];
-    if (existingSpec && archChanged && (existingSpec.status === "passed" || existingSpec.audit)) {
-      existingSpec.status = "stale";
-      existingSpec.audit = null;
+    // Re-evaluar automáticamente las promesas ya colocadas en Especificar (y retirar sello si surge tensión)
+    if (state.specDraftByNode[activeNode.uid]) {
+      evaluateSpecifyBoard(activeNode);
     }
 
     resetStressResults();
@@ -2183,7 +2177,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Vista Especificar: Co-Construcción, Auditoría de Contradicciones y Export
+     Vista Especificar: Tablero de Promesas y Tensiones (interact.js + SVG)
      ------------------------------------------------------------------------ */
 
   function getOrCreateSpecDraft(node) {
@@ -2194,24 +2188,22 @@
 
     const draft = {
       phaseType: node.phaseType,
-      objective: "",
-      latency: null,
-      resourcePriority: null,
-      semantics: null,
-      edgeCases: [],
-      edgeNote: "",
-      status: "draft", // "draft" | "passed" | "failed" | "stale"
-      audit: null
+      notches: {
+        ritmo: null,
+        integridad: null,
+        resiliencia: null
+      },
+      flipped: false,
+      isBalanced: false,
+      hasTensions: false
     };
     state.specDraftByNode[node.uid] = draft;
     return draft;
   }
 
-  function markSpecDraftEdited(spec) {
-    if (spec.status === "passed" || spec.status === "failed") {
-      spec.status = "draft";
-    }
-    spec.audit = null;
+  function findPromiseDef(promiseId) {
+    if (!promiseId) return null;
+    return PROMISE_CATALOG.find((p) => p.id === promiseId) || null;
   }
 
   function jumpFromSpecifyToDiscover(targetCardId) {
@@ -2229,192 +2221,352 @@
     openKeywordConceptCard(targetCardId, null, { jumpHighlight: true });
   }
 
-  function auditActiveSpecification() {
-    const activeNode = getActiveNode();
-    if (!activeNode) return;
-    const applied = state.appliedDecideByNode[activeNode.uid];
-    if (!applied || applied.phaseType !== activeNode.phaseType) return;
-
-    const spec = getOrCreateSpecDraft(activeNode);
-    const phaseType = activeNode.phaseType;
+  function evaluateSinglePromise(notchId, promise, phaseType, applied) {
     const chips = applied.chipIds.map((id) => findDecideChip(phaseType, id)).filter(Boolean);
     const chipSet = new Set(applied.chipIds);
-    const issues = [];
+    const weakest = [...chips].sort((a, b) => a.capacity - b.capacity)[0] || chips[0];
+    const costliest = [...chips].sort((a, b) => b.resourceCost - a.resourceCost)[0] || chips[0];
+    const lightest = [...chips].sort((a, b) => a.resourceCost - b.resourceCost)[0] || chips[0];
 
-    // 1. Vacíos / ambigüedades
-    const cleanObjective = spec.objective.trim();
-    const objectiveWords = cleanObjective.split(/\s+/).filter(Boolean);
-    if (!cleanObjective || cleanObjective.length < 15 || objectiveWords.length < 3) {
-      issues.push({
-        type: "gap",
-        section: "objective",
-        text: "Objetivo operativo ambiguo o incompleto: describe en al menos una frase concreta qué debe lograr este componente."
-      });
-    }
-
-    const missingConstraints = [];
-    if (!spec.latency) missingConstraints.push("Latencia / ritmo");
-    if (!spec.resourcePriority) missingConstraints.push("Prioridad de recursos");
-    if (!spec.semantics) missingConstraints.push("Semántica / orden");
-    if (missingConstraints.length > 0) {
-      issues.push({
-        type: "gap",
-        section: "constraints",
-        text: `Faltan garantías obligatorias por definir: ${missingConstraints.join(", ")}.`
-      });
-    }
-
-    if (spec.edgeCases.length === 0 && !spec.edgeNote.trim()) {
-      issues.push({
-        type: "gap",
-        section: "edges",
-        text: "No definiste ningún caso borde crítico: selecciona al menos un escenario que la implementación no debe romper."
-      });
-    }
-
-    // 2. Contradicciones técnicas reales contra las fichas de Decidir y el slider ev/s
-    // 2a. Latencia ultrabaja inmediata vs micro-lotes / ventanas rígidas
-    if (spec.latency === "ultra-low") {
-      if (chipSet.has("ing-batch")) {
-        issues.push({
-          type: "contradiction",
-          section: "constraints",
-          text: "Contradicción: exiges latencia ultrabaja inmediata, pero en Decidir configuraste «Micro-lotes + Compresión» (introduce espera de agrupación).",
-          adjustInDecide: true,
-          conceptTarget: "ing-lotes"
-        });
-      } else if (chipSet.has("alm-micro")) {
-        issues.push({
-          type: "contradiction",
-          section: "constraints",
-          text: "Contradicción: exiges latencia ultrabaja inmediata, pero en Decidir elegiste «Micro-lotes replicados» que agrupan antes de escribir.",
-          adjustInDecide: true,
-          conceptTarget: "alm-microlotes"
-        });
-      } else if (chipSet.has("prc-rigid")) {
-        issues.push({
-          type: "contradiction",
-          section: "constraints",
-          text: "Contradicción: exiges latencia ultrabaja inmediata, pero en Decidir elegiste «Ventana rígida simple» que retiene eventos hasta el cierre.",
-          adjustInDecide: true,
-          conceptTarget: "prc-ventanas"
-        });
+    // 1. Muesca RITMO
+    if (notchId === "ritmo") {
+      if (promise.id === "p-ultra-low") {
+        if (chipSet.has("ing-batch")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "ing-batch",
+            clashText: "Choque: «Micro-lotes + Compresión» agrupa antes de enviar y añade latencia.",
+            conceptTarget: "ing-lotes"
+          };
+        }
+        if (chipSet.has("alm-micro")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "alm-micro",
+            clashText: "Choque: «Micro-lotes replicados» espera a agrupar antes de escribir en disco.",
+            conceptTarget: "alm-microlotes"
+          };
+        }
+        if (chipSet.has("prc-rigid")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "prc-rigid",
+            clashText: "Choque: «Ventana rígida simple» retiene eventos hasta cerrar el intervalo.",
+            conceptTarget: "prc-ventanas"
+          };
+        }
+        return { notchId, promise, ok: true, anchorType: "chip", anchorId: applied.chipIds[1] || applied.chipIds[0] };
       }
-    }
 
-    // 2b. Presupuesto bajo de CPU/RAM vs consumo alto en Decidir
-    if (spec.resourcePriority === "low-budget" && applied.resourceCost > 50) {
-      const costliest = [...chips].sort((a, b) => b.resourceCost - a.resourceCost)[0];
-      issues.push({
-        type: "contradiction",
-        section: "constraints",
-        text: `Contradicción: declaras presupuesto bajo de CPU/RAM, pero tu arquitectura de Decidir consume ${applied.resourceCost} CPU/RAM.`,
-        adjustInDecide: true,
-        conceptTarget: costliest ? costliest.keywordTarget : null
-      });
-    }
-
-    // 2c. Orden estricto por clave sin particionamiento/clave ordenada en Decidir
-    if (spec.semantics === "strict-order") {
-      if (phaseType === "Ingesta" && !chipSet.has("ing-keypart")) {
-        issues.push({
-          type: "contradiction",
-          section: "constraints",
-          text: "Contradicción: exiges orden estricto por clave, pero en Decidir no configuraste «Clave de reparto» en la ranura de particiones.",
-          adjustInDecide: true,
-          conceptTarget: "ing-contrapresion"
-        });
-      } else if (phaseType === "Streaming" && chipSet.has("str-raw-read")) {
-        issues.push({
-          type: "contradiction",
-          section: "constraints",
-          text: "Contradicción: exiges orden estricto por clave, pero en Decidir dejaste «Lectura sin control» sin offsets ordenados.",
-          adjustInDecide: true,
-          conceptTarget: "str-offsets"
-        });
-      } else if (phaseType === "Procesamiento" && chipSet.has("prc-rigid")) {
-        issues.push({
-          type: "contradiction",
-          section: "constraints",
-          text: "Contradicción: exiges orden estricto por clave, pero «Ventana rígida simple» no gestiona eventos desordenados con watermarks.",
-          adjustInDecide: true,
-          conceptTarget: "prc-watermarks"
-        });
-      } else if (phaseType === "Almacenamiento" && chipSet.has("alm-flat")) {
-        issues.push({
-          type: "contradiction",
-          section: "constraints",
-          text: "Contradicción: exiges orden estricto por clave, pero «Directorio único plano» no separa ni ordena físicamente por particiones.",
-          adjustInDecide: true,
-          conceptTarget: "alm-particionado"
-        });
+      if (promise.id === "p-batch-high") {
+        if (applied.capacity < state.loadEvs) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "load",
+            anchorId: "load",
+            clashText: `Choque ev/s: capacidad (${formatEvs(applied.capacity)}) menor al slider (${formatEvs(state.loadEvs)}).`,
+            conceptTarget: weakest ? weakest.keywordTarget : null
+          };
+        }
+        if (chipSet.has("ing-single")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "ing-single",
+            clashText: "Choque: «Envío individual» despacha evento a evento sin agrupar lotes.",
+            conceptTarget: "ing-buffer"
+          };
+        }
+        if (chipSet.has("alm-single")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "alm-single",
+            clashText: "Choque: «Escritura 1 a 1» no agrupa por lotes de alto rendimiento.",
+            conceptTarget: "alm-escritura"
+          };
+        }
+        return { notchId, promise, ok: true, anchorType: "chip", anchorId: applied.chipIds[1] || applied.chipIds[0] };
       }
+
+      // p-balanced-pace
+      if (applied.capacity < state.loadEvs) {
+        return {
+          notchId,
+          promise,
+          ok: false,
+          anchorType: "load",
+          anchorId: "load",
+          clashText: `Choque ev/s: cuello de botella activo (${formatEvs(applied.capacity)} < ${formatEvs(state.loadEvs)}).`,
+          conceptTarget: weakest ? weakest.keywordTarget : null
+        };
+      }
+      return { notchId, promise, ok: true, anchorType: "chip", anchorId: applied.chipIds[0] };
     }
 
-    // 2d. Capacidad efectiva inferior al slider actual de ev/s (cuello de botella activo)
-    if (applied.capacity < state.loadEvs) {
-      const weakest = [...chips].sort((a, b) => a.capacity - b.capacity)[0];
-      issues.push({
-        type: "contradiction",
-        section: "constraints",
-        text: `Contradicción de capacidad: especificas el componente para ${formatEvs(state.loadEvs)} del slider, pero su configuración actual solo soporta ${formatEvs(applied.capacity)}.`,
-        adjustInDecide: true,
-        conceptTarget: weakest ? weakest.keywordTarget : null
-      });
+    // 2. Muesca INTEGRIDAD
+    if (notchId === "integridad") {
+      if (promise.id === "p-strict-order") {
+        if (phaseType === "Ingesta" && !chipSet.has("ing-keypart")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: applied.chipIds[2],
+            clashText: "Choque: «1 Partición fija» no ofrece reparto ordenado por clave.",
+            conceptTarget: "ing-conectores"
+          };
+        }
+        if (phaseType === "Streaming" && chipSet.has("str-raw-read")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "str-raw-read",
+            clashText: "Choque: «Lectura sin control» no garantiza el orden secuencial de offsets.",
+            conceptTarget: "str-offsets"
+          };
+        }
+        if (phaseType === "Procesamiento" && chipSet.has("prc-rigid")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "prc-rigid",
+            clashText: "Choque: «Ventana rígida simple» no controla el orden de eventos tardíos.",
+            conceptTarget: "prc-watermarks"
+          };
+        }
+        if (phaseType === "Almacenamiento" && chipSet.has("alm-flat")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "alm-flat",
+            clashText: "Choque: «Directorio único plano» no particiona ni ordena por clave.",
+            conceptTarget: "alm-particionado"
+          };
+        }
+        return { notchId, promise, ok: true, anchorType: "chip", anchorId: applied.chipIds[2] || applied.chipIds[0] };
+      }
+
+      if (promise.id === "p-compact-schema") {
+        if (phaseType === "Ingesta" && chipSet.has("ing-json")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "ing-json",
+            clashText: "Choque: «JSON Plano» envía texto extenso sin esquema binario compacto.",
+            conceptTarget: "ing-serializacion"
+          };
+        }
+        if (phaseType === "Almacenamiento" && chipSet.has("alm-rows")) {
+          return {
+            notchId,
+            promise,
+            ok: false,
+            anchorType: "chip",
+            anchorId: "alm-rows",
+            clashText: "Choque: «Filas sin compactar» carece de almacenamiento columnar eficiente.",
+            conceptTarget: "alm-formatos"
+          };
+        }
+        return { notchId, promise, ok: true, anchorType: "chip", anchorId: applied.chipIds[0] };
+      }
+
+      // p-flex-order
+      return { notchId, promise, ok: true, anchorType: "chip", anchorId: applied.chipIds[2] || applied.chipIds[0] };
     }
 
-    // 2e. Caída temporal de nodo sin replicación ni checkpointing
-    if (spec.edgeCases.includes("node-failure")) {
+    // 3. Muesca RESILIENCIA
+    if (promise.id === "p-zero-loss") {
       if (phaseType === "Streaming" && chipSet.has("str-rf1")) {
-        issues.push({
-          type: "contradiction",
-          section: "edges",
-          text: "Contradicción: marcas «Caída temporal de nodo» como caso borde, pero en Decidir elegiste «Réplica única (RF=1)» sin tolerancia a fallos.",
-          adjustInDecide: true,
+        return {
+          notchId,
+          promise,
+          ok: false,
+          anchorType: "chip",
+          anchorId: "str-rf1",
+          clashText: "Choque: «Réplica única (RF=1)» pierde datos si falla el broker.",
           conceptTarget: "str-replicacion"
-        });
-      } else if (phaseType === "Procesamiento" && chipSet.has("prc-stateless") && chipSet.has("prc-seq")) {
-        issues.push({
-          type: "contradiction",
-          section: "edges",
-          text: "Contradicción: exiges resistir caída temporal de nodo sin estado incremental ni ejecución con checkpoints/Exactly-Once.",
-          adjustInDecide: true,
-          conceptTarget: "prc-checkpoints"
-        });
-      } else if (phaseType === "Almacenamiento" && chipSet.has("alm-single")) {
-        issues.push({
-          type: "contradiction",
-          section: "edges",
-          text: "Contradicción: exiges tolerar caída temporal de nodo con «Escritura 1 a 1» sin micro-lotes replicados.",
-          adjustInDecide: true,
-          conceptTarget: "alm-microlotes"
-        });
+        };
       }
+      if (phaseType === "Procesamiento" && chipSet.has("prc-stateless") && chipSet.has("prc-seq")) {
+        return {
+          notchId,
+          promise,
+          ok: false,
+          anchorType: "chip",
+          anchorId: "prc-seq",
+          clashText: "Choque: sin estado incremental ni checkpoints no hay recuperación ante caídas.",
+          conceptTarget: "prc-checkpoints"
+        };
+      }
+      if (phaseType === "Almacenamiento" && chipSet.has("alm-single")) {
+        return {
+          notchId,
+          promise,
+          ok: false,
+          anchorType: "chip",
+          anchorId: "alm-single",
+          clashText: "Choque: «Escritura 1 a 1» no incluye micro-lotes replicados ante fallos.",
+          conceptTarget: "alm-microlotes"
+        };
+      }
+      if (phaseType === "Ingesta" && chipSet.has("ing-single") && chipSet.has("ing-json")) {
+        return {
+          notchId,
+          promise,
+          ok: false,
+          anchorType: "chip",
+          anchorId: "ing-single",
+          clashText: "Choque: «Envío individual» sin agrupación ni respaldo satura ante picos.",
+          conceptTarget: "ing-buffer"
+        };
+      }
+      return { notchId, promise, ok: true, anchorType: "chip", anchorId: applied.chipIds[1] || applied.chipIds[0] };
     }
 
-    // 2f. Cambio de esquema con JSON plano en Ingesta
-    if (spec.edgeCases.includes("schema-change") && phaseType === "Ingesta" && chipSet.has("ing-json")) {
-      issues.push({
-        type: "contradiction",
-        section: "edges",
-        text: "Contradicción: declaras control ante «Cambio de esquema», pero en Decidir configuraste «JSON Plano» sin validación de esquema binario.",
-        adjustInDecide: true,
-        conceptTarget: "ing-esquemas"
-      });
+    if (promise.id === "p-low-cost") {
+      if (applied.resourceCost > 50) {
+        return {
+          notchId,
+          promise,
+          ok: false,
+          anchorType: "chip",
+          anchorId: costliest ? costliest.id : applied.chipIds[2],
+          clashText: `Choque de consumo: tu combinación actual usa ${applied.resourceCost} CPU/RAM.`,
+          conceptTarget: costliest ? costliest.keywordTarget : null
+        };
+      }
+      return { notchId, promise, ok: true, anchorType: "chip", anchorId: lightest ? lightest.id : applied.chipIds[0] };
     }
 
-    const passed = issues.length === 0;
-    spec.audit = { passed, issues };
-    spec.status = passed ? "passed" : "failed";
-
-    renderPipeline();
-    renderSpecifyView();
+    // p-load-ready
+    if (applied.capacity < state.loadEvs) {
+      return {
+        notchId,
+        promise,
+        ok: false,
+        anchorType: "load",
+        anchorId: "load",
+        clashText: `Choque ev/s: capacidad (${formatEvs(applied.capacity)}) menor al objetivo (${formatEvs(state.loadEvs)}).`,
+        conceptTarget: weakest ? weakest.keywordTarget : null
+      };
+    }
+    return { notchId, promise, ok: true, anchorType: "load", anchorId: "load" };
   }
 
-  function findConstraintLabel(groupKey, id) {
-    const list = SPEC_CONSTRAINTS[groupKey] || [];
-    const found = list.find((item) => item.id === id);
-    return found ? found.label : "No especificado";
+  function evaluateSpecifyBoard(node) {
+    if (!node) return null;
+    const applied = state.appliedDecideByNode[node.uid];
+    if (!applied || applied.phaseType !== node.phaseType) return null;
+
+    const spec = getOrCreateSpecDraft(node);
+    const links = [];
+
+    PROMISE_NOTCHES.forEach((notch) => {
+      const promiseId = spec.notches[notch.id];
+      const promise = findPromiseDef(promiseId);
+      if (!promise) return;
+      links.push(evaluateSinglePromise(notch.id, promise, node.phaseType, applied));
+    });
+
+    const filledCount = links.length;
+    const tensionLinks = links.filter((l) => !l.ok);
+    const tensionCount = tensionLinks.length;
+    const isBalanced = filledCount === 3 && tensionCount === 0;
+
+    spec.isBalanced = isBalanced;
+    spec.hasTensions = tensionCount > 0;
+    if (!isBalanced && spec.flipped) {
+      spec.flipped = false;
+    }
+
+    return {
+      applied,
+      spec,
+      links,
+      tensionLinks,
+      filledCount,
+      tensionCount,
+      isBalanced
+    };
+  }
+
+  function drawSpecifyCables(evalResult) {
+    if (!els.specCablesSvg || !els.specNucleus || !evalResult) return;
+
+    const svg = els.specCablesSvg;
+    svg.innerHTML = "";
+
+    const nucleusRect = els.specNucleus.getBoundingClientRect();
+    if (nucleusRect.width === 0 || nucleusRect.height === 0) return;
+
+    svg.setAttribute("viewBox", `0 0 ${nucleusRect.width} ${nucleusRect.height}`);
+
+    const svgNS = "http://www.w3.org/2000/svg";
+
+    evalResult.links.forEach((link) => {
+      const sourceEl =
+        link.anchorType === "load"
+          ? els.specLoadAnchor
+          : els.specArchChips.querySelector(`.spec-arch-chip[data-chip-id="${link.anchorId}"]`) ||
+            els.specArchChips.querySelector(".spec-arch-chip");
+      const targetEl = els.specNotchesRow.querySelector(`.promise-notch[data-notch="${link.notchId}"]`);
+      if (!sourceEl || !targetEl) return;
+
+      const sRect = sourceEl.getBoundingClientRect();
+      const tRect = targetEl.getBoundingClientRect();
+
+      const x1 = sRect.left + sRect.width / 2 - nucleusRect.left;
+      const y1 = sRect.bottom - nucleusRect.top;
+      const x2 = tRect.left + tRect.width / 2 - nucleusRect.left;
+      const y2 = tRect.top - nucleusRect.top;
+      const midY = (y1 + y2) / 2;
+
+      const pathEl = document.createElementNS(svgNS, "path");
+      pathEl.setAttribute("d", `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`);
+      pathEl.setAttribute("class", `spec-cable-path ${link.ok ? "cable-ok" : "cable-tension"}`);
+      pathEl.dataset.notch = link.notchId;
+      pathEl.dataset.state = link.ok ? "ok" : "tension";
+      svg.appendChild(pathEl);
+
+      const dotStart = document.createElementNS(svgNS, "circle");
+      dotStart.setAttribute("cx", String(x1));
+      dotStart.setAttribute("cy", String(y1));
+      dotStart.setAttribute("r", "4");
+      dotStart.setAttribute("class", `spec-cable-dot ${link.ok ? "dot-ok" : "dot-tension"}`);
+      svg.appendChild(dotStart);
+
+      const dotEnd = document.createElementNS(svgNS, "circle");
+      dotEnd.setAttribute("cx", String(x2));
+      dotEnd.setAttribute("cy", String(y2));
+      dotEnd.setAttribute("r", "4");
+      dotEnd.setAttribute("class", `spec-cable-dot ${link.ok ? "dot-ok" : "dot-tension"}`);
+      svg.appendChild(dotEnd);
+    });
   }
 
   function buildFinalSpecPrompt(activeNode, applied, spec) {
@@ -2422,77 +2574,95 @@
     const archLines = applied.chipIds.map((chipId, idx) => {
       const chip = findDecideChip(activeNode.phaseType, chipId);
       const slotName = wb && wb.slots[idx] ? wb.slots[idx] : `Ranura ${idx + 1}`;
-      return `- ${slotName}: ${chip ? chip.name : chipId}`;
+      return `- **${slotName}:** ${chip ? chip.name : chipId}`;
     });
 
-    const edgeLabels = spec.edgeCases
-      .map((edgeId) => {
-        const found = SPEC_EDGE_CASES.find((e) => e.id === edgeId);
-        return found ? `- ${found.label}` : null;
-      })
-      .filter(Boolean);
-
-    if (spec.edgeNote.trim()) {
-      edgeLabels.push(`- Regla adicional: ${spec.edgeNote.trim()}`);
-    }
+    const promiseLines = PROMISE_NOTCHES.map((notch) => {
+      const p = findPromiseDef(spec.notches[notch.id]);
+      return `- **${notch.label}:** ${p ? p.label : "Sin definir"}`;
+    });
 
     return [
-      `# Contrato Técnico de Componente — ${activeNode.name}`,
+      `# Contrato Técnico / Prompt Maestro — ${activeNode.name}`,
       ``,
-      `## Contexto del Pipeline`,
-      `- **Fase:** ${activeNode.phaseType}`,
-      `- **Capacidad validada:** ${formatEvs(applied.capacity)} (objetivo actual: ${formatEvs(state.loadEvs)})`,
+      `## Contexto y Capacidad Validada`,
+      `- **Componente:** ${activeNode.name}`,
+      `- **Fase del pipeline:** ${activeNode.phaseType}`,
+      `- **Capacidad efectiva validada:** ${formatEvs(applied.capacity)} (carga objetivo del flujo: ${formatEvs(state.loadEvs)})`,
       `- **Presupuesto de recursos:** ${applied.resourceCost} CPU/RAM`,
-      ``,
-      `## Objetivo Operativo`,
-      spec.objective.trim(),
       ``,
       `## Arquitectura Interna Validada (Decidir)`,
       ...archLines,
       ``,
-      `## Garantías y Restricciones de Ejecución`,
-      `- **Latencia / ritmo:** ${findConstraintLabel("latency", spec.latency)}`,
-      `- **Prioridad de recursos:** ${findConstraintLabel("resourcePriority", spec.resourcePriority)}`,
-      `- **Semántica / orden:** ${findConstraintLabel("semantics", spec.semantics)}`,
-      ``,
-      `## Casos Borde Obligatorios (No romper)`,
-      ...(edgeLabels.length > 0 ? edgeLabels : ["- Ninguno adicional"])
+      `## Promesas Validadas sin Tensiones (Especificar)`,
+      ...promiseLines,
+      `- **Restricción de carga operativa:** Garantizar estabilidad frente al flujo objetivo de ${formatEvs(state.loadEvs)} sin degradar el presupuesto de ${applied.resourceCost} CPU/RAM.`
     ].join("\n");
   }
 
   function renderSpecifyView() {
     const activeNode = getActiveNode();
     if (!activeNode) {
+      state.lastSpecEval = null;
       els.specEmptyState.hidden = false;
       els.specNeedsDecideState.hidden = true;
       els.specWorkspace.hidden = true;
       return;
     }
 
-    const applied = state.appliedDecideByNode[activeNode.uid];
-    if (!applied || applied.phaseType !== activeNode.phaseType) {
+    const evalResult = evaluateSpecifyBoard(activeNode);
+    if (!evalResult) {
+      state.lastSpecEval = null;
       els.specEmptyState.hidden = true;
       els.specNeedsDecideState.hidden = false;
       els.specWorkspace.hidden = true;
-      els.specGateCopy.innerHTML = `El componente <strong>${escapeHtml(activeNode.name)}</strong> (${escapeHtml(activeNode.phaseType)}) aún no tiene una configuración aplicada desde <strong>Decidir</strong>. Ensambla sus 3 ranuras internas y valida su diagnóstico antes de redactar su contrato técnico.`;
+      els.specGateCopy.innerHTML = `El componente <strong>${escapeHtml(activeNode.name)}</strong> (${escapeHtml(activeNode.phaseType)}) aún no tiene una configuración aplicada desde <strong>Decidir</strong>. Ensambla sus 3 ranuras internas y valida su diagnóstico antes de conectar promesas.`;
       return;
     }
+
+    state.lastSpecEval = evalResult;
+    const { applied, spec, links, tensionLinks, filledCount, tensionCount, isBalanced } = evalResult;
+    const phaseType = activeNode.phaseType;
+    const wb = DECIDE_WORKBENCH[phaseType];
 
     els.specEmptyState.hidden = true;
     els.specNeedsDecideState.hidden = true;
     els.specWorkspace.hidden = false;
 
-    const phaseType = activeNode.phaseType;
-    const wb = DECIDE_WORKBENCH[phaseType];
-    const spec = getOrCreateSpecDraft(activeNode);
-
-    // 1. Cabecera contextual + 3 fichas aplicadas clicables hacia Descubrir
+    // 1. Barra compacta superior + contador minimalista
     els.specPhaseBadge.textContent = phaseType;
     els.specPhaseBadge.className = `phase-type-badge ${PHASE_CLASS_MAP[phaseType] || ""}`;
     els.specComponentName.textContent = activeNode.name;
     els.specCurrentCap.textContent = formatEvs(applied.capacity);
     els.specCurrentRes.textContent = `${applied.resourceCost} CPU/RAM`;
-    els.specStaleBadge.hidden = spec.status !== "stale";
+    els.specLoadAnchorText.textContent = `Objetivo: ${formatEvs(state.loadEvs)}`;
+
+    if (isBalanced) {
+      els.specBoardCounter.textContent = "✓ Contrato en equilibrio (3/3)";
+      els.specBoardCounter.className = "board-status-pill is-balanced";
+    } else if (tensionCount > 0) {
+      els.specBoardCounter.textContent = `${filledCount}/3 promesas · ${tensionCount} ${tensionCount === 1 ? "tensión activa" : "tensiones activas"}`;
+      els.specBoardCounter.className = "board-status-pill is-tense";
+    } else {
+      els.specBoardCounter.textContent = `${filledCount}/3 promesas`;
+      els.specBoardCounter.className = "board-status-pill";
+    }
+
+    els.specFlipBtn.disabled = !isBalanced;
+    els.specFlipBtn.textContent = spec.flipped ? "← Volver al tablero" : "Ver contrato / Prompt";
+    els.specFlipCard.classList.toggle("is-flipped", Boolean(spec.flipped && isBalanced));
+
+    els.specNucleus.classList.toggle("is-balanced", isBalanced);
+    els.specNucleus.classList.toggle("is-tense", tensionCount > 0);
+
+    // 2. Anclas superiores: 3 fichas de Decidir clicables hacia Descubrir + ancla de carga ev/s
+    const culpritChipIds = new Set(links.filter((l) => !l.ok && l.anchorType === "chip").map((l) => l.anchorId));
+    const supportingChipIds = new Set(links.filter((l) => l.ok && l.anchorType === "chip").map((l) => l.anchorId));
+    const loadIsCulprit = links.some((l) => !l.ok && l.anchorType === "load");
+    const loadIsSupporting = links.some((l) => l.ok && l.anchorType === "load");
+
+    els.specLoadAnchor.classList.toggle("is-culprit", loadIsCulprit);
+    els.specLoadAnchor.classList.toggle("is-supporting", !loadIsCulprit && loadIsSupporting);
 
     els.specArchChips.innerHTML = "";
     applied.chipIds.forEach((chipId, idx) => {
@@ -2501,6 +2671,9 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "spec-arch-chip";
+      if (culpritChipIds.has(chipId)) btn.classList.add("is-culprit");
+      else if (supportingChipIds.has(chipId)) btn.classList.add("is-supporting");
+      btn.dataset.chipId = chipId;
       btn.dataset.keywordTarget = chip.keywordTarget;
       btn.title = `Ver concepto de "${chip.name}" en Descubrir`;
       btn.innerHTML = `
@@ -2513,166 +2686,306 @@
       els.specArchChips.appendChild(btn);
     });
 
-    // 2. Sincronizar campos de texto sin perder foco si ya coinciden
-    if (els.specObjective.value !== spec.objective) {
-      els.specObjective.value = spec.objective;
-    }
-    if (els.specEdgeNote.value !== spec.edgeNote) {
-      els.specEdgeNote.value = spec.edgeNote;
-    }
+    // 3. Etiquetas compactas de tensión en la zona intermedia de cables
+    els.specTensionCallouts.innerHTML = "";
+    tensionLinks.forEach((tLink) => {
+      const callout = document.createElement("div");
+      callout.className = "tension-callout";
+      callout.dataset.notch = tLink.notchId;
 
-    // 3. Renderizar píldoras de restricciones
-    const renderRadioPills = (container, list, selectedId, onPick) => {
-      container.innerHTML = "";
-      list.forEach((item) => {
-        const isSel = selectedId === item.id;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "spec-pill-btn";
-        if (isSel) btn.classList.add("is-selected");
-        btn.dataset.pillId = item.id;
-        btn.setAttribute("role", "radio");
-        btn.setAttribute("aria-checked", String(isSel));
-        btn.textContent = item.label;
-        btn.addEventListener("click", () => {
-          onPick(item.id);
-          markSpecDraftEdited(spec);
+      const textSpan = document.createElement("span");
+      textSpan.className = "tension-callout-text";
+      textSpan.textContent = tLink.clashText;
+      callout.appendChild(textSpan);
+
+      const linksWrap = document.createElement("div");
+      linksWrap.className = "tension-callout-links";
+
+      const decideBtn = document.createElement("button");
+      decideBtn.type = "button";
+      decideBtn.className = "tension-mini-link";
+      decideBtn.textContent = "Ajustar en Decidir";
+      decideBtn.addEventListener("click", () => {
+        state.rightView = "decide";
+        renderRightWorkspace();
+      });
+      linksWrap.appendChild(decideBtn);
+
+      if (tLink.conceptTarget) {
+        const discoverBtn = document.createElement("button");
+        discoverBtn.type = "button";
+        discoverBtn.className = "tension-mini-link is-discover";
+        discoverBtn.textContent = "Ver en Descubrir";
+        discoverBtn.addEventListener("click", () => {
+          jumpFromSpecifyToDiscover(tLink.conceptTarget);
+        });
+        linksWrap.appendChild(discoverBtn);
+      }
+
+      callout.appendChild(linksWrap);
+      els.specTensionCallouts.appendChild(callout);
+    });
+
+    // 4. 3 muescas magnéticas inferiores (Ritmo, Integridad, Resiliencia)
+    els.specNotchesRow.innerHTML = "";
+    PROMISE_NOTCHES.forEach((notch) => {
+      const placedId = spec.notches[notch.id];
+      const promise = findPromiseDef(placedId);
+      const link = links.find((l) => l.notchId === notch.id);
+
+      const notchEl = document.createElement("div");
+      notchEl.className = "promise-notch";
+      notchEl.dataset.notch = notch.id;
+      if (link) {
+        notchEl.classList.add(link.ok ? "is-coherent" : "is-tense");
+      }
+
+      const head = document.createElement("div");
+      head.className = "notch-head";
+      head.innerHTML = `<span class="notch-title">${escapeHtml(notch.label)}</span>`;
+
+      if (promise) {
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "slot-remove-btn";
+        removeBtn.title = `Retirar promesa de ${notch.label}`;
+        removeBtn.setAttribute("aria-label", `Retirar ${promise.label}`);
+        removeBtn.textContent = "✕";
+        removeBtn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          spec.notches[notch.id] = null;
+          evaluateSpecifyBoard(activeNode);
           renderPipeline();
           renderSpecifyView();
         });
-        container.appendChild(btn);
-      });
-    };
+        head.appendChild(removeBtn);
+      }
+      notchEl.appendChild(head);
 
-    renderRadioPills(els.specLatencyPills, SPEC_CONSTRAINTS.latency, spec.latency, (id) => {
-      spec.latency = id;
-    });
-    renderRadioPills(els.specResourcePills, SPEC_CONSTRAINTS.resourcePriority, spec.resourcePriority, (id) => {
-      spec.resourcePriority = id;
-    });
-    renderRadioPills(els.specSemanticsPills, SPEC_CONSTRAINTS.semantics, spec.semantics, (id) => {
-      spec.semantics = id;
-    });
-
-    // 4. Renderizar píldoras multi-selección de casos borde
-    els.specEdgesPills.innerHTML = "";
-    SPEC_EDGE_CASES.forEach((edge) => {
-      const isSel = spec.edgeCases.includes(edge.id);
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "spec-pill-btn";
-      if (isSel) btn.classList.add("is-selected");
-      btn.dataset.edgeId = edge.id;
-      btn.setAttribute("aria-pressed", String(isSel));
-      btn.textContent = edge.label;
-      btn.addEventListener("click", () => {
-        const idx = spec.edgeCases.indexOf(edge.id);
-        if (idx === -1) spec.edgeCases.push(edge.id);
-        else spec.edgeCases.splice(idx, 1);
-        markSpecDraftEdited(spec);
-        renderPipeline();
-        renderSpecifyView();
-      });
-      els.specEdgesPills.appendChild(btn);
-    });
-
-    // 5. Resaltar secciones con hallazgos y renderizar diagnóstico de auditoría
-    const sectionMap = {
-      objective: els.specSectionObjective,
-      constraints: els.specSectionConstraints,
-      edges: els.specSectionEdges
-    };
-    Object.values(sectionMap).forEach((el) => {
-      el.classList.remove("has-audit-gap", "has-audit-contradiction");
-    });
-
-    els.specAuditResults.innerHTML = "";
-    if (!spec.audit) {
-      els.specAuditResults.hidden = true;
-      els.specAuditStatus.className = "spec-audit-status";
-      els.specAuditStatus.textContent =
-        spec.status === "stale"
-          ? "La arquitectura cambió en Decidir: vuelve a auditar esta especificación."
-          : "Completa el contrato y pulsa «Auditar especificación».";
-    } else if (spec.audit.passed) {
-      els.specAuditResults.hidden = true;
-      els.specAuditStatus.className = "spec-audit-status is-pass";
-      els.specAuditStatus.textContent = "✓ Auditoría aprobada: 0 ambigüedades · 0 contradicciones";
-    } else {
-      const gapsCount = spec.audit.issues.filter((i) => i.type === "gap").length;
-      const contraCount = spec.audit.issues.filter((i) => i.type === "contradiction").length;
-      els.specAuditStatus.className = "spec-audit-status is-fail";
-      els.specAuditStatus.textContent = `✕ ${contraCount} contradicción(es) · ${gapsCount} vacío(s) detectado(s)`;
-      els.specAuditResults.hidden = false;
-
-      spec.audit.issues.forEach((issue) => {
-        const secEl = sectionMap[issue.section];
-        if (secEl) {
-          if (issue.type === "contradiction") {
-            secEl.classList.remove("has-audit-gap");
-            secEl.classList.add("has-audit-contradiction");
-          } else if (!secEl.classList.contains("has-audit-contradiction")) {
-            secEl.classList.add("has-audit-gap");
-          }
-        }
-
-        const itemEl = document.createElement("div");
-        itemEl.className = `spec-issue-item ${issue.type === "contradiction" ? "is-contradiction" : "is-gap"}`;
-
-        const copy = document.createElement("div");
-        copy.className = "spec-issue-copy";
-        copy.innerHTML = `
-          <span class="spec-issue-badge">${issue.type === "contradiction" ? "Contradicción técnica" : "Vacío / ambigüedad"}</span>
-          <p class="spec-issue-text">${escapeHtml(issue.text)}</p>
+      if (!promise) {
+        const empty = document.createElement("div");
+        empty.className = "notch-empty";
+        empty.textContent = `Arrastra una promesa de ${notch.label}`;
+        notchEl.appendChild(empty);
+      } else {
+        const placed = document.createElement("div");
+        placed.className = "notch-placed-chip";
+        placed.dataset.notch = notch.id;
+        placed.dataset.promiseId = promise.id;
+        placed.innerHTML = `
+          <div class="notch-placed-identity">
+            <span class="chip-icon-wrap">${CHIP_ICON_SVGS[promise.icon] || CHIP_ICON_SVGS.box}</span>
+            <span class="notch-placed-name">${escapeHtml(promise.label)}</span>
+          </div>
+          <span class="drag-grip" aria-hidden="true">⋮⋮</span>
         `;
-        itemEl.appendChild(copy);
+        notchEl.appendChild(placed);
+      }
 
-        if (issue.adjustInDecide || issue.conceptTarget) {
-          const actions = document.createElement("div");
-          actions.className = "spec-issue-actions";
+      els.specNotchesRow.appendChild(notchEl);
+    });
 
-          if (issue.adjustInDecide) {
-            const adjustBtn = document.createElement("button");
-            adjustBtn.type = "button";
-            adjustBtn.className = "btn btn-secondary btn-sm";
-            adjustBtn.textContent = "← Ajustar en Decidir";
-            adjustBtn.addEventListener("click", () => {
-              state.rightView = "decide";
-              renderRightWorkspace();
-            });
-            actions.appendChild(adjustBtn);
-          }
+    // 5. Bandeja de fichas magnéticas arrastrables
+    els.specPromiseTray.innerHTML = "";
+    PROMISE_CATALOG.forEach((promise) => {
+      const isPlaced = spec.notches[promise.notch] === promise.id;
+      const notchDef = PROMISE_NOTCHES.find((n) => n.id === promise.notch);
 
-          if (issue.conceptTarget) {
-            const conceptBtn = document.createElement("button");
-            conceptBtn.type = "button";
-            conceptBtn.className = "concept-link-btn";
-            conceptBtn.textContent = "Ver concepto en Descubrir";
-            conceptBtn.addEventListener("click", () => {
-              jumpFromSpecifyToDiscover(issue.conceptTarget);
-            });
-            actions.appendChild(conceptBtn);
-          }
+      const chipEl = document.createElement("div");
+      chipEl.className = "promise-chip";
+      if (isPlaced) chipEl.classList.add("is-placed");
+      chipEl.dataset.promiseId = promise.id;
+      chipEl.dataset.notch = promise.notch;
+      chipEl.setAttribute("role", "button");
+      chipEl.setAttribute("tabindex", "0");
+      chipEl.setAttribute(
+        "aria-label",
+        `${promise.label} para muesca ${notchDef ? notchDef.label : promise.notch}. Arrastra hacia la muesca.`
+      );
 
-          itemEl.appendChild(actions);
-        }
+      chipEl.innerHTML = `
+        <span class="chip-icon-wrap">${CHIP_ICON_SVGS[promise.icon] || CHIP_ICON_SVGS.box}</span>
+        <div class="promise-chip-copy">
+          <span class="promise-chip-notch">${escapeHtml(notchDef ? notchDef.label : promise.notch)}</span>
+          <span class="promise-chip-label">${escapeHtml(promise.label)}</span>
+        </div>
+      `;
 
-        els.specAuditResults.appendChild(itemEl);
-      });
-    }
+      els.specPromiseTray.appendChild(chipEl);
+    });
 
-    // 6. Vista previa y botones de exportación (desbloqueados solo al aprobar auditoría)
-    const canExport = spec.status === "passed" && Boolean(spec.audit && spec.audit.passed);
-    els.copySpecBtn.disabled = !canExport;
-    els.downloadSpecBtn.disabled = !canExport;
-    els.specExportLocked.hidden = canExport;
-    els.specPromptPreview.hidden = !canExport;
-
-    if (canExport) {
+    // 6. Reverso del tablero (Prompt Maestro / Contrato Técnico)
+    els.copySpecBtn.disabled = !isBalanced;
+    els.downloadSpecBtn.disabled = !isBalanced;
+    if (isBalanced) {
       els.specPromptPreview.textContent = buildFinalSpecPrompt(activeNode, applied, spec);
     } else {
       els.specPromptPreview.textContent = "";
     }
+
+    // 7. Trazar cables SVG sobre las coordenadas actuales tras el pintado
+    requestAnimationFrame(() => {
+      if (state.rightView === "specify" && !spec.flipped) {
+        drawSpecifyCables(evalResult);
+      }
+    });
+  }
+
+  function setupSpecifyBoardInteractions() {
+    if (typeof window.interact !== "function") return;
+
+    // 1. Arrastrar ficha magnética desde la bandeja hacia su muesca
+    window.interact(".promise-chip").draggable({
+      inertia: false,
+      listeners: {
+        start(event) {
+          const originEl = event.target;
+          const promiseId = originEl.dataset.promiseId;
+          const notchId = originEl.dataset.notch;
+          const rect = originEl.getBoundingClientRect();
+
+          const proxyEl = originEl.cloneNode(true);
+          proxyEl.removeAttribute("id");
+          proxyEl.classList.remove("is-dragging");
+          proxyEl.classList.add("promise-drag-proxy");
+          proxyEl.style.width = `${rect.width}px`;
+          proxyEl.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
+          document.body.appendChild(proxyEl);
+
+          originEl.classList.add("is-dragging");
+
+          const targetNotch = els.specNotchesRow.querySelector(`.promise-notch[data-notch="${notchId}"]`);
+          if (targetNotch) targetNotch.classList.add("is-compatible-hint");
+
+          state.specDragSession = {
+            mode: "tray",
+            promiseId,
+            notchId,
+            originEl,
+            proxyEl,
+            baseX: rect.left,
+            baseY: rect.top,
+            dx: 0,
+            dy: 0
+          };
+        },
+
+        move(event) {
+          const session = state.specDragSession;
+          if (!session || session.mode !== "tray") return;
+
+          session.dx += event.dx;
+          session.dy += event.dy;
+          session.proxyEl.style.transform = `translate(${session.baseX + session.dx}px, ${session.baseY + session.dy}px)`;
+
+          const targetNotch = els.specNotchesRow.querySelector(`.promise-notch[data-notch="${session.notchId}"]`);
+          if (targetNotch) {
+            const proxyRect = session.proxyEl.getBoundingClientRect();
+            const overNotch = isPointerOrRectInZone(targetNotch, event.clientX, event.clientY, proxyRect, 14);
+            targetNotch.classList.toggle("is-drop-hover", overNotch);
+          }
+        },
+
+        end(event) {
+          const session = state.specDragSession;
+          if (!session || session.mode !== "tray") return;
+
+          const targetNotch = els.specNotchesRow.querySelector(`.promise-notch[data-notch="${session.notchId}"]`);
+          const proxyRect = session.proxyEl.getBoundingClientRect();
+          const droppedOnNotch =
+            targetNotch && isPointerOrRectInZone(targetNotch, event.clientX, event.clientY, proxyRect, 14);
+
+          if (session.proxyEl && session.proxyEl.parentNode) {
+            session.proxyEl.parentNode.removeChild(session.proxyEl);
+          }
+          session.originEl.classList.remove("is-dragging");
+          if (targetNotch) targetNotch.classList.remove("is-compatible-hint", "is-drop-hover");
+
+          const { promiseId, notchId } = session;
+          state.specDragSession = null;
+
+          if (droppedOnNotch) {
+            const activeNode = getActiveNode();
+            if (!activeNode) return;
+            const spec = getOrCreateSpecDraft(activeNode);
+            spec.notches[notchId] = promiseId;
+            evaluateSpecifyBoard(activeNode);
+            renderPipeline();
+            renderSpecifyView();
+          }
+        }
+      }
+    });
+
+    // 2. Arrastrar una ficha ya colocada fuera de su muesca para retirarla
+    window.interact(".notch-placed-chip").draggable({
+      inertia: false,
+      listeners: {
+        start(event) {
+          const originEl = event.target;
+          const notchId = originEl.dataset.notch;
+          const rect = originEl.getBoundingClientRect();
+
+          const proxyEl = originEl.cloneNode(true);
+          proxyEl.removeAttribute("id");
+          proxyEl.classList.remove("is-dragging");
+          proxyEl.classList.add("promise-drag-proxy");
+          proxyEl.style.width = `${rect.width}px`;
+          proxyEl.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
+          document.body.appendChild(proxyEl);
+
+          originEl.classList.add("is-dragging");
+
+          state.specDragSession = {
+            mode: "notch",
+            notchId,
+            originEl,
+            proxyEl,
+            baseX: rect.left,
+            baseY: rect.top,
+            dx: 0,
+            dy: 0
+          };
+        },
+
+        move(event) {
+          const session = state.specDragSession;
+          if (!session || session.mode !== "notch") return;
+
+          session.dx += event.dx;
+          session.dy += event.dy;
+          session.proxyEl.style.transform = `translate(${session.baseX + session.dx}px, ${session.baseY + session.dy}px)`;
+        },
+
+        end(event) {
+          const session = state.specDragSession;
+          if (!session || session.mode !== "notch") return;
+
+          const homeNotch = els.specNotchesRow.querySelector(`.promise-notch[data-notch="${session.notchId}"]`);
+          const proxyRect = session.proxyEl.getBoundingClientRect();
+          const stillInsideHome =
+            homeNotch && isPointerOrRectInZone(homeNotch, event.clientX, event.clientY, proxyRect, 8);
+
+          if (session.proxyEl && session.proxyEl.parentNode) {
+            session.proxyEl.parentNode.removeChild(session.proxyEl);
+          }
+          session.originEl.classList.remove("is-dragging");
+
+          const { notchId } = session;
+          state.specDragSession = null;
+
+          if (!stillInsideHome) {
+            const activeNode = getActiveNode();
+            if (!activeNode) return;
+            const spec = getOrCreateSpecDraft(activeNode);
+            spec.notches[notchId] = null;
+            evaluateSpecifyBoard(activeNode);
+            renderPipeline();
+            renderSpecifyView();
+          }
+        }
+      }
+    });
   }
 
   function copySpecPrompt() {
@@ -4318,8 +4631,27 @@
       state.loadEvs = parseInt(els.loadSlider.value, 10);
       renderLoadControl();
 
+      // Re-evaluar tableros de Especificar activos frente al nuevo ev/s
+      let anySpecChanged = false;
+      state.pipeline.forEach((node) => {
+        const existingSpec = state.specDraftByNode[node.uid];
+        if (existingSpec && state.appliedDecideByNode[node.uid]) {
+          const prevBalanced = existingSpec.isBalanced;
+          const prevTense = existingSpec.hasTensions;
+          evaluateSpecifyBoard(node);
+          if (existingSpec.isBalanced !== prevBalanced || existingSpec.hasTensions !== prevTense) {
+            anySpecChanged = true;
+          }
+        }
+      });
+      if (anySpecChanged) {
+        renderPipeline();
+      }
+
       if (state.rightView === "decide") {
         renderDecideView();
+      } else if (state.rightView === "specify") {
+        renderSpecifyView();
       }
 
       if (state.lastTestedLoad !== null && state.lastTestedLoad !== state.loadEvs && !state.stressRunning) {
@@ -4399,41 +4731,23 @@
       renderRightWorkspace();
     });
 
-    els.specObjective.addEventListener("input", () => {
+    els.specFlipBtn.addEventListener("click", () => {
       const activeNode = getActiveNode();
       if (!activeNode) return;
       const spec = getOrCreateSpecDraft(activeNode);
-      spec.objective = els.specObjective.value;
-      const wasPassed = spec.status === "passed";
-      markSpecDraftEdited(spec);
-      if (wasPassed) renderPipeline();
-      els.copySpecBtn.disabled = true;
-      els.downloadSpecBtn.disabled = true;
-      els.specExportLocked.hidden = false;
-      els.specPromptPreview.hidden = true;
-      els.specAuditResults.hidden = true;
-      els.specAuditStatus.className = "spec-audit-status";
-      els.specAuditStatus.textContent = "Cambios pendientes: pulsa «Auditar especificación».";
+      if (!spec.isBalanced) return;
+      spec.flipped = !spec.flipped;
+      renderSpecifyView();
     });
 
-    els.specEdgeNote.addEventListener("input", () => {
+    els.specUnflipBtn.addEventListener("click", () => {
       const activeNode = getActiveNode();
       if (!activeNode) return;
       const spec = getOrCreateSpecDraft(activeNode);
-      spec.edgeNote = els.specEdgeNote.value;
-      const wasPassed = spec.status === "passed";
-      markSpecDraftEdited(spec);
-      if (wasPassed) renderPipeline();
-      els.copySpecBtn.disabled = true;
-      els.downloadSpecBtn.disabled = true;
-      els.specExportLocked.hidden = false;
-      els.specPromptPreview.hidden = true;
-      els.specAuditResults.hidden = true;
-      els.specAuditStatus.className = "spec-audit-status";
-      els.specAuditStatus.textContent = "Cambios pendientes: pulsa «Auditar especificación».";
+      spec.flipped = false;
+      renderSpecifyView();
     });
 
-    els.auditSpecBtn.addEventListener("click", auditActiveSpecification);
     els.copySpecBtn.addEventListener("click", copySpecPrompt);
     els.downloadSpecBtn.addEventListener("click", downloadSpecMarkdown);
 
@@ -4466,6 +4780,8 @@
     window.addEventListener("resize", () => {
       if (state.rightView === "discover" && getActivePhaseType()) {
         renderDiscoverView();
+      } else if (state.rightView === "specify" && state.lastSpecEval) {
+        drawSpecifyCables(state.lastSpecEval);
       }
     });
 
@@ -4493,6 +4809,7 @@
     setupLeftPanelInteractions();
     setupDiscoverInteractions();
     setupDecideWorkbenchInteractions();
+    setupSpecifyBoardInteractions();
     bindEvents();
   }
 

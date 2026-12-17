@@ -390,12 +390,12 @@
           </div>
         </section>
 
-        <!-- VISTA 3: ESPECIFICAR (Contrato técnico auditable, sin código autogenerado) -->
-        <section id="specify-view" class="specify-view" aria-label="Vista Especificar" hidden>
+        <!-- VISTA 3: ESPECIFICAR (Tablero de Promesas y Tensiones con interact.js y cables SVG en vivo — cero formularios) -->
+        <section id="specify-view" class="specify-view" aria-label="Vista Especificar: Tablero de Promesas y Tensiones" hidden>
           <!-- Estado A: sin componente seleccionado -->
           <div id="spec-empty-state" class="discover-empty-state" hidden>
             <p class="discover-empty-copy">
-              No hay ningún componente seleccionado en el flujo izquierdo. Haz clic en una etapa del panel izquierdo para redactar y auditar su especificación en <strong>Especificar</strong>.
+              No hay ningún componente seleccionado en el flujo izquierdo. Haz clic en una etapa del panel izquierdo para construir su tablero de promesas en <strong>Especificar</strong>.
             </p>
           </div>
 
@@ -404,7 +404,7 @@
             <div class="spec-gate-content">
               <strong class="spec-gate-title">Primero valida la arquitectura interna en Decidir</strong>
               <p id="spec-gate-copy" class="discover-empty-copy">
-                Este componente aún no tiene una configuración aplicada desde <strong>Decidir</strong>. Ensambla sus 3 ranuras internas y valida su diagnóstico antes de redactar su contrato técnico.
+                Este componente aún no tiene una configuración aplicada desde <strong>Decidir</strong>. Ensambla sus 3 ranuras internas y valida su diagnóstico antes de conectar promesas.
               </p>
               <button type="button" id="spec-go-decide-btn" class="btn btn-primary">
                 ← Ir a Decidir
@@ -412,120 +412,92 @@
             </div>
           </div>
 
-          <!-- Estado C: espacio de especificación activo -->
+          <!-- Estado C: Tablero espacial de Promesas y Tensiones -->
           <div id="spec-workspace" class="spec-workspace" hidden>
-            <!-- Cabecera contextual + 3 fichas aplicadas en Decidir (clicables hacia Descubrir) -->
-            <div class="spec-header-card">
-              <div class="spec-header-top">
-                <div class="decide-title-row">
-                  <span id="spec-phase-badge" class="phase-type-badge phase-ingesta">Ingesta</span>
-                  <h3 id="spec-component-name" class="decide-component-name">Ingesta Básica</h3>
-                  <span id="spec-stale-badge" class="spec-stale-badge" hidden>Pendiente de re-auditar</span>
-                </div>
-                <div class="decide-metric-values">
-                  <span id="spec-current-cap" class="decide-pill-cap">12,500 ev/s</span>
-                  <span id="spec-current-res" class="decide-pill-res">44 CPU/RAM</span>
-                </div>
+            <!-- Barra compacta de estado del tablero -->
+            <div class="promise-board-topbar">
+              <div class="promise-board-identity">
+                <span id="spec-phase-badge" class="phase-type-badge phase-ingesta">Ingesta</span>
+                <h3 id="spec-component-name" class="decide-component-name">Ingesta Básica</h3>
+                <span id="spec-current-cap" class="decide-pill-cap">12,500 ev/s</span>
+                <span id="spec-current-res" class="decide-pill-res">44 CPU/RAM</span>
               </div>
 
-              <div class="spec-arch-bar">
-                <span class="spec-arch-label">Arquitectura aplicada en Decidir:</span>
-                <div id="spec-arch-chips" class="spec-arch-chips"></div>
+              <div class="promise-board-status-group">
+                <span id="spec-board-counter" class="board-status-pill" role="status" aria-live="polite">0/3 promesas</span>
+                <button type="button" id="spec-flip-btn" class="btn btn-primary btn-sm" disabled>
+                  Ver contrato / Prompt
+                </button>
               </div>
             </div>
 
-            <!-- Co-construcción del contrato técnico (3 bloques breves y escaneables) -->
-            <div class="spec-form-stack">
-              <!-- 1. Objetivo operativo -->
-              <section id="spec-section-objective" class="spec-section-card" aria-labelledby="spec-obj-title">
-                <div class="spec-section-head">
-                  <label id="spec-obj-title" for="spec-objective" class="spec-section-title">1. Objetivo operativo del componente</label>
-                  <span class="spec-section-hint">1–2 líneas concretas sobre qué debe garantizar este componente</span>
-                </div>
-                <textarea
-                  id="spec-objective"
-                  class="spec-textarea"
-                  rows="2"
-                  maxlength="240"
-                  placeholder="Ej. Recibir eventos de sensores IoT validando su esquema y agruparlos en micro-lotes sin superar 10,000 ev/s..."
-                ></textarea>
-              </section>
+            <!-- Escenario volteable: Frente (Tablero de Promesas y Cables SVG) / Reverso (Contrato Técnico) -->
+            <div class="promise-flip-stage">
+              <div id="spec-flip-card" class="promise-flip-card">
+                <!-- CARA FRONTAL: Núcleo del contrato + Cables SVG + 3 Muescas + Bandeja de Fichas Magnéticas -->
+                <div class="promise-face promise-face-front">
+                  <div id="spec-nucleus" class="contract-nucleus">
+                    <svg id="spec-cables-svg" class="spec-cables-svg" aria-hidden="true"></svg>
 
-              <!-- 2. Garantías y restricciones de ejecución -->
-              <section id="spec-section-constraints" class="spec-section-card" aria-labelledby="spec-constraints-title">
-                <div class="spec-section-head">
-                  <h4 id="spec-constraints-title" class="spec-section-title">2. Garantías y restricciones de ejecución</h4>
-                  <span class="spec-section-hint">Elige una restricción por cada dimensión</span>
+                    <!-- Anclas superiores: 3 fichas aplicadas en Decidir (clicables hacia Descubrir) + indicador ev/s -->
+                    <div class="nucleus-top-bar">
+                      <span class="nucleus-band-label">Arquitectura aplicada en Decidir</span>
+                      <div class="nucleus-decide-row">
+                        <div id="spec-arch-chips" class="spec-arch-chips"></div>
+                        <div id="spec-load-anchor" class="nucleus-load-anchor" data-anchor="load" title="Carga actual del slider ev/s">
+                          <span class="load-anchor-dot" aria-hidden="true"></span>
+                          <span id="spec-load-anchor-text">Objetivo: 10,000 ev/s</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Zona central de cables SVG y etiquetas de tensión en el punto medio -->
+                    <div id="spec-cable-zone" class="nucleus-cable-zone">
+                      <div id="spec-tension-callouts" class="tension-callouts-layer" role="status" aria-live="polite"></div>
+                    </div>
+
+                    <!-- Anclas inferiores: 3 muescas magnéticas (Ritmo, Integridad, Resiliencia) -->
+                    <div class="nucleus-bottom-bar">
+                      <span class="nucleus-band-label">Muescas de promesa del contrato (arrastra fichas magnéticas aquí)</span>
+                      <div id="spec-notches-row" class="nucleus-notches-row"></div>
+                    </div>
+                  </div>
+
+                  <!-- Bandeja de Fichas Magnéticas de Promesa -->
+                  <section class="promise-tray-card" aria-label="Bandeja de fichas magnéticas de promesa">
+                    <div class="workbench-card-top">
+                      <span class="workbench-card-title">Fichas magnéticas de promesa</span>
+                      <span class="workbench-tray-hint">Arrastra una promesa a cada muesca (Ritmo, Integridad, Resiliencia) · Arrastra fuera o pulsa ✕ para retirar</span>
+                    </div>
+                    <div id="spec-promise-tray" class="promise-tray-grid"></div>
+                  </section>
                 </div>
 
-                <div class="spec-constraints-grid">
-                  <div class="spec-constraint-group">
-                    <span class="spec-group-label">Latencia / ritmo</span>
-                    <div id="spec-latency-pills" class="spec-pills-row" role="radiogroup" aria-label="Latencia o ritmo"></div>
-                  </div>
-                  <div class="spec-constraint-group">
-                    <span class="spec-group-label">Prioridad de recursos</span>
-                    <div id="spec-resource-pills" class="spec-pills-row" role="radiogroup" aria-label="Prioridad de recursos"></div>
-                  </div>
-                  <div class="spec-constraint-group">
-                    <span class="spec-group-label">Semántica / orden</span>
-                    <div id="spec-semantics-pills" class="spec-pills-row" role="radiogroup" aria-label="Semántica y orden"></div>
-                  </div>
-                </div>
-              </section>
+                <!-- CARA TRASERA (REVERSO): Prompt Maestro / Contrato Técnico ensamblado -->
+                <div class="promise-face promise-face-back" aria-label="Reverso: Contrato técnico y Prompt maestro">
+                  <div class="spec-back-head">
+                    <div class="spec-back-title-group">
+                      <button type="button" id="spec-unflip-btn" class="btn btn-secondary btn-sm">
+                        ← Volver al tablero
+                      </button>
+                      <strong class="spec-back-title">Contrato Técnico / Prompt Maestro</strong>
+                    </div>
 
-              <!-- 3. Casos borde obligatorios -->
-              <section id="spec-section-edges" class="spec-section-card" aria-labelledby="spec-edges-title">
-                <div class="spec-section-head">
-                  <h4 id="spec-edges-title" class="spec-section-title">3. Casos borde obligatorios (qué NO debe romper la implementación)</h4>
-                  <span class="spec-section-hint">Marca al menos un escenario crítico y agrega una regla específica si lo requieres</span>
+                    <div class="spec-export-actions">
+                      <span id="spec-copy-feedback" class="decide-apply-feedback" role="status" aria-live="polite" hidden>✓ Copiado</span>
+                      <button type="button" id="copy-spec-btn" class="btn btn-secondary btn-sm" disabled>
+                        Copiar Prompt
+                      </button>
+                      <button type="button" id="download-spec-btn" class="btn btn-primary btn-sm" disabled>
+                        Descargar (.md)
+                      </button>
+                    </div>
+                  </div>
+
+                  <pre id="spec-prompt-preview" class="spec-prompt-preview"></pre>
                 </div>
-                <div id="spec-edges-pills" class="spec-pills-row" role="group" aria-label="Casos borde obligatorios"></div>
-                <input
-                  type="text"
-                  id="spec-edge-note"
-                  class="form-input spec-edge-input"
-                  maxlength="160"
-                  placeholder="Regla adicional ante fallos o picos críticos (opcional)..."
-                >
-              </section>
+              </div>
             </div>
-
-            <!-- Auditoría de ambigüedades y contradicciones -->
-            <section class="spec-audit-card" aria-label="Auditoría de la especificación">
-              <div class="spec-audit-bar">
-                <div class="spec-audit-left">
-                  <button type="button" id="audit-spec-btn" class="btn btn-primary">
-                    Auditar especificación
-                  </button>
-                  <span id="spec-audit-status" class="spec-audit-status">Sin auditar todavía</span>
-                </div>
-              </div>
-
-              <div id="spec-audit-results" class="spec-audit-results" role="status" aria-live="polite" hidden></div>
-            </section>
-
-            <!-- Vista previa y exportación (bloqueadas hasta aprobar la auditoría) -->
-            <section class="spec-export-card" aria-label="Prompt maestro y exportación">
-              <div class="spec-export-head">
-                <strong class="spec-section-title">Contrato técnico / Prompt final</strong>
-                <div class="spec-export-actions">
-                  <span id="spec-copy-feedback" class="decide-apply-feedback" role="status" aria-live="polite" hidden>✓ Copiado</span>
-                  <button type="button" id="copy-spec-btn" class="btn btn-secondary btn-sm" disabled>
-                    Copiar Prompt
-                  </button>
-                  <button type="button" id="download-spec-btn" class="btn btn-primary btn-sm" disabled>
-                    Descargar (.md)
-                  </button>
-                </div>
-              </div>
-
-              <div id="spec-export-locked" class="spec-export-locked">
-                Aprueba la auditoría con 0 ambigüedades y 0 contradicciones para desbloquear la vista previa y exportación del contrato técnico.
-              </div>
-
-              <pre id="spec-prompt-preview" class="spec-prompt-preview" hidden></pre>
-            </section>
           </div>
         </section>
 
