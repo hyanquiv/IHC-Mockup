@@ -804,6 +804,7 @@
     dropIndex: null,
     stressTimers: [],
     stressRunning: false,
+    stressActive: false,
     discoverByPhase: createAllPhaseStates(),
     activeCanvasDragDropHit: false
   };
@@ -1051,12 +1052,31 @@
   function resetStressResults() {
     clearStressTimers();
     state.lastTestedLoad = null;
+    state.stressActive = false;
     state.pipeline.forEach((node) => {
       node.status = null;
     });
     els.stressSummary.hidden = true;
     els.stressSummary.textContent = "";
     els.stressSummary.className = "stress-summary";
+  }
+
+  /* Helper compartido de partículas de flujo (usado en Decidir y en la línea de pipeline) */
+  function buildFlowPacketsHtml() {
+    return `
+      <span class="wb-packet p1" aria-hidden="true"></span>
+      <span class="wb-packet p2" aria-hidden="true"></span>
+      <span class="wb-packet p3" aria-hidden="true"></span>
+    `;
+  }
+
+  function buildCongestionBarHtml() {
+    return `
+      <div class="slot-congestion-wrap">
+        <span class="slot-congestion-label">Cola saturada</span>
+        <div class="slot-congestion-track"><div class="slot-congestion-fill"></div></div>
+      </div>
+    `;
   }
 
   /* ------------------------------------------------------------------------
@@ -1291,6 +1311,34 @@
         levelEl.appendChild(labelEl);
       }
 
+      // Ramales verticales de entrada con las mismas partículas .wb-packet de Decidir (solo visibles al probar estrés)
+      if (state.stressActive && (isParallel || levelIndex === 0)) {
+        const branchRow = document.createElement("div");
+        branchRow.className = "pipeline-branch-row";
+        branchRow.dataset.branchLevel = String(levelIndex);
+
+        const anyPass = level.nodes.some((n) => n.status === "pass");
+        const allFail = level.nodes.every((n) => n.status === "fail");
+        if (anyPass) branchRow.classList.add("has-pass");
+        else if (allFail) branchRow.classList.add("all-fail");
+
+        level.nodes.forEach((node) => {
+          const lane = document.createElement("div");
+          lane.className = "pipeline-flow-lane";
+          lane.dataset.branchNodeUid = node.uid;
+          if (node.status === "pass") lane.classList.add("is-flowing");
+          else if (node.status === "fail") lane.classList.add("is-congested");
+          lane.innerHTML = `
+            <div class="connector-line"></div>
+            ${buildFlowPacketsHtml()}
+            <span class="connector-arrow" aria-hidden="true">▾</span>
+          `;
+          branchRow.appendChild(lane);
+        });
+
+        levelEl.appendChild(branchRow);
+      }
+
       const gridEl = document.createElement("div");
       gridEl.className = "pipeline-level-grid";
 
@@ -1312,7 +1360,10 @@
 
         if (isActive) card.classList.add("is-active-phase");
         if (node.status === "pass") card.classList.add("status-pass");
-        if (node.status === "fail") card.classList.add("status-fail");
+        if (node.status === "fail") {
+          card.classList.add("status-fail");
+          if (state.stressActive) card.classList.add("is-congested-node");
+        }
         if (state.pendingDelete && state.pendingDelete.source === "pipeline" && state.pendingDelete.id === node.uid) {
           card.classList.add("is-pending-delete");
         }
@@ -1323,6 +1374,8 @@
         } else if (node.status === "fail") {
           statusHtml = `<span class="status-badge badge-fail">✕ Sobrecarga</span>`;
         }
+
+        const congestionHtml = state.stressActive && node.status === "fail" ? buildCongestionBarHtml() : "";
 
         const activeIndicatorHtml = isActive ? `<span class="active-pill">● Activa</span>` : "";
         const nodeSpec = state.specDraftByNode[node.uid];
@@ -1352,6 +1405,7 @@
             <span class="node-capacity">${formatEvs(node.capacity)}</span>
             <span class="node-resource">${formatResourceCost(node.resourceCost)}</span>
           </div>
+          ${congestionHtml}
           <div class="node-bottom-row">
             <div class="node-meta-left">
               <span class="phase-type-badge ${phaseClass}">${escapeHtml(node.phaseType)}</span>
@@ -1404,15 +1458,33 @@
       els.pipelineList.appendChild(levelEl);
 
       if (levelIndex < levels.length - 1) {
-        const allPassed = level.nodes.every((n) => n.status === "pass");
-        const anyFailed = level.nodes.some((n) => n.status === "fail");
+        const nextLevel = levels[levelIndex + 1];
+        const nextSingleNode = nextLevel && nextLevel.nodes.length === 1 ? nextLevel.nodes[0] : null;
+        const anyPassed = level.nodes.some((n) => n.status === "pass");
+        const allFailed = level.nodes.every((n) => n.status === "fail");
         const connector = document.createElement("div");
         connector.className = "pipeline-connector";
         connector.dataset.connectorIndex = String(levelIndex);
-        if (allPassed) connector.classList.add("connector-pass");
-        else if (anyFailed) connector.classList.add("connector-fail");
+
+        if (state.stressActive && nextSingleNode) {
+          connector.classList.add("pipeline-flow-lane");
+          connector.dataset.branchNodeUid = nextSingleNode.uid;
+          if (nextSingleNode.status === "pass") {
+            connector.classList.add("connector-pass", "is-flowing");
+          } else if (nextSingleNode.status === "fail") {
+            connector.classList.add("connector-fail", "is-congested");
+          }
+        } else if (anyPassed) {
+          connector.classList.add("connector-pass");
+          if (state.stressActive) connector.classList.add("is-flowing");
+        } else if (allFailed) {
+          connector.classList.add("connector-fail");
+          if (state.stressActive) connector.classList.add("is-congested");
+        }
+
         connector.innerHTML = `
           <div class="connector-line"></div>
+          ${state.stressActive ? buildFlowPacketsHtml() : ""}
           <span class="connector-arrow" aria-hidden="true">▾</span>
         `;
         els.pipelineList.appendChild(connector);
@@ -1875,9 +1947,7 @@
         connEl.innerHTML = `
           <div class="wb-conn-track">
             <div class="wb-conn-line"></div>
-            <span class="wb-packet p1" aria-hidden="true"></span>
-            <span class="wb-packet p2" aria-hidden="true"></span>
-            <span class="wb-packet p3" aria-hidden="true"></span>
+            ${buildFlowPacketsHtml()}
             <span class="wb-conn-arrow" aria-hidden="true">▸</span>
           </div>
         `;
@@ -4180,6 +4250,7 @@
     const currentLoad = state.loadEvs;
     state.lastTestedLoad = currentLoad;
     state.stressRunning = true;
+    state.stressActive = true;
 
     state.pipeline.forEach((node) => {
       node.status = null;
@@ -4211,8 +4282,8 @@
           const prevConnector = els.pipelineList.querySelector(
             `.pipeline-connector[data-connector-index="${levelIndex - 1}"]`
           );
-          if (prevConnector) {
-            prevConnector.classList.add("is-flowing");
+          if (prevConnector && !prevConnector.classList.contains("is-flowing") && !prevConnector.classList.contains("is-congested")) {
+            prevConnector.classList.add("is-evaluating-flow");
           }
         }
 
@@ -4226,6 +4297,11 @@
         }
 
         level.nodes.forEach((node) => {
+          const laneEl = els.pipelineList.querySelector(`.pipeline-flow-lane[data-branch-node-uid="${node.uid}"]`);
+          if (laneEl) {
+            laneEl.classList.remove("is-flowing", "is-congested");
+            laneEl.classList.add("is-evaluating-flow");
+          }
           const nodeEl = els.pipelineList.querySelector(`.pipeline-node[data-node-uid="${node.uid}"]`);
           if (nodeEl) {
             nodeEl.classList.add("is-evaluating");
@@ -4238,10 +4314,29 @@
           const passed = node.capacity >= currentLoad;
           node.status = passed ? "pass" : "fail";
 
+          const laneEl = els.pipelineList.querySelector(`.pipeline-flow-lane[data-branch-node-uid="${node.uid}"]`);
+          if (laneEl) {
+            laneEl.classList.remove("is-evaluating-flow", "is-flowing", "is-congested", "connector-pass", "connector-fail");
+            laneEl.classList.add(passed ? "is-flowing" : "is-congested");
+            if (laneEl.classList.contains("pipeline-connector")) {
+              laneEl.classList.add(passed ? "connector-pass" : "connector-fail");
+            }
+          }
+
           const nodeEl = els.pipelineList.querySelector(`.pipeline-node[data-node-uid="${node.uid}"]`);
           if (nodeEl) {
-            nodeEl.classList.remove("is-evaluating");
+            nodeEl.classList.remove("is-evaluating", "is-congested-node");
             nodeEl.classList.add(passed ? "status-pass" : "status-fail");
+
+            const existingCong = nodeEl.querySelector(".slot-congestion-wrap");
+            if (existingCong) existingCong.remove();
+            if (!passed) {
+              nodeEl.classList.add("is-congested-node");
+              const metricsRow = nodeEl.querySelector(".node-metrics-row");
+              if (metricsRow) {
+                metricsRow.insertAdjacentHTML("afterend", buildCongestionBarHtml());
+              }
+            }
 
             const bottomRow = nodeEl.querySelector(".node-bottom-row");
             if (bottomRow) {
@@ -4255,6 +4350,15 @@
           }
         });
 
+        const branchRow = els.pipelineList.querySelector(`.pipeline-branch-row[data-branch-level="${levelIndex}"]`);
+        const anyPassed = level.nodes.some((n) => n.status === "pass");
+        const allFailed = level.nodes.every((n) => n.status === "fail");
+        if (branchRow) {
+          branchRow.classList.remove("has-pass", "all-fail");
+          if (anyPassed) branchRow.classList.add("has-pass");
+          else if (allFailed) branchRow.classList.add("all-fail");
+        }
+
         const levelEl = els.pipelineList.querySelector(`.pipeline-level[data-level-index="${levelIndex}"]`);
         const rec = buildLevelRecommendation(level, currentLoad);
         if (levelEl && rec) {
@@ -4267,13 +4371,16 @@
           levelEl.appendChild(recEl);
         }
 
-        const allPassed = level.nodes.every((n) => n.status === "pass");
         const outConnector = els.pipelineList.querySelector(
           `.pipeline-connector[data-connector-index="${levelIndex}"]`
         );
-        if (outConnector) {
-          outConnector.classList.remove("connector-pass", "connector-fail");
-          outConnector.classList.add(allPassed ? "connector-pass" : "connector-fail");
+        if (outConnector && !outConnector.dataset.branchNodeUid) {
+          outConnector.classList.remove("is-evaluating-flow", "is-flowing", "is-congested", "connector-pass", "connector-fail");
+          if (anyPassed) {
+            outConnector.classList.add("connector-pass", "is-flowing");
+          } else {
+            outConnector.classList.add("connector-fail", "is-congested");
+          }
         }
 
         if (levelIndex === levels.length - 1) {

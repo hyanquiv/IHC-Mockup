@@ -706,7 +706,7 @@ body {
 
 .pipeline-connector {
   position: relative;
-  height: 22px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -718,30 +718,21 @@ body {
   height: 100%;
   background: #cbd5e1;
   border-radius: 2px;
-  overflow: hidden;
   transition: background-color 220ms ease;
 }
 
-.connector-line::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: -100%;
-  width: 100%;
-  height: 100%;
-  background: var(--accent);
+.pipeline-connector.connector-pass .connector-line,
+.pipeline-connector.is-flowing .connector-line {
+  background: #86efac;
 }
 
-.pipeline-connector.is-flowing .connector-line::after {
-  animation: connector-sweep 300ms ease-out forwards;
+.pipeline-connector.connector-fail .connector-line,
+.pipeline-connector.is-congested .connector-line {
+  background: #fca5a5;
 }
 
-.pipeline-connector.connector-pass .connector-line {
-  background: var(--pass-border);
-}
-
-.pipeline-connector.connector-fail .connector-line {
-  background: var(--fail-border);
+.pipeline-connector.is-evaluating-flow .connector-line {
+  background: #93c5fd;
 }
 
 .connector-arrow {
@@ -754,12 +745,158 @@ body {
   padding: 0 2px;
 }
 
-.pipeline-connector.connector-pass .connector-arrow {
-  color: var(--pass-badge);
+.pipeline-connector.connector-pass .connector-arrow,
+.pipeline-connector.is-flowing .connector-arrow {
+  color: #16a34a;
 }
 
-.pipeline-connector.connector-fail .connector-arrow {
-  color: var(--fail-badge);
+.pipeline-connector.connector-fail .connector-arrow,
+.pipeline-connector.is-congested .connector-arrow {
+  color: #dc2626;
+}
+
+/* Shared Vertical Flow Branches & Reused Decidir Packet Animation (.wb-packet) */
+
+.pipeline-branch-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  position: relative;
+}
+
+.pipeline-level.is-parallel .pipeline-branch-row {
+  grid-template-columns: repeat(var(--parallel-cols, 2), minmax(0, 1fr));
+  padding-top: 6px;
+}
+
+.pipeline-level.is-parallel .pipeline-branch-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 25%;
+  right: 25%;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #cbd5e1;
+  transition: background-color 180ms ease;
+}
+
+.pipeline-level.is-parallel .pipeline-branch-row.has-pass::before {
+  background: #86efac;
+}
+
+.pipeline-level.is-parallel .pipeline-branch-row.all-fail::before {
+  background: #fca5a5;
+}
+
+.pipeline-flow-lane {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pipeline-flow-lane .connector-line {
+  height: 100%;
+}
+
+.pipeline-flow-lane.is-evaluating-flow .connector-line {
+  background: #93c5fd;
+}
+
+.pipeline-flow-lane.is-flowing .connector-line {
+  background: #86efac;
+}
+
+.pipeline-flow-lane.is-flowing .connector-arrow {
+  color: #16a34a;
+}
+
+.pipeline-flow-lane.is-congested .connector-line {
+  background: #fca5a5;
+}
+
+.pipeline-flow-lane.is-congested .connector-arrow {
+  color: #dc2626;
+}
+
+/* Vertical orientation for shared .wb-packet particles */
+
+.pipeline-connector .wb-packet,
+.pipeline-flow-lane .wb-packet {
+  top: 0;
+  left: 50%;
+  margin-top: 0;
+  margin-left: -3.5px;
+}
+
+.pipeline-connector.is-evaluating-flow .wb-packet,
+.pipeline-flow-lane.is-evaluating-flow .wb-packet {
+  opacity: 1;
+  background: var(--accent);
+  animation: wb-packet-flow-v 0.9s linear infinite;
+}
+
+.pipeline-connector.is-evaluating-flow .wb-packet.p2,
+.pipeline-flow-lane.is-evaluating-flow .wb-packet.p2 {
+  animation-delay: 0.3s;
+}
+
+.pipeline-connector.is-evaluating-flow .wb-packet.p3,
+.pipeline-flow-lane.is-evaluating-flow .wb-packet.p3 {
+  animation-delay: 0.6s;
+}
+
+.pipeline-connector.is-flowing .wb-packet,
+.pipeline-flow-lane.is-flowing .wb-packet {
+  opacity: 1;
+  background: #16a34a;
+  animation: wb-packet-flow-v 1.2s linear infinite;
+}
+
+.pipeline-connector.is-flowing .wb-packet.p2,
+.pipeline-flow-lane.is-flowing .wb-packet.p2 {
+  animation-delay: 0.4s;
+}
+
+.pipeline-connector.is-flowing .wb-packet.p3,
+.pipeline-flow-lane.is-flowing .wb-packet.p3 {
+  animation-delay: 0.8s;
+}
+
+.pipeline-connector.is-congested .wb-packet,
+.pipeline-flow-lane.is-congested .wb-packet {
+  opacity: 1;
+  background: #dc2626;
+  animation: wb-packet-jam-v 0.9s ease-in-out infinite;
+}
+
+.pipeline-connector.is-congested .wb-packet.p1,
+.pipeline-flow-lane.is-congested .wb-packet.p1 {
+  top: 3px;
+}
+
+.pipeline-connector.is-congested .wb-packet.p2,
+.pipeline-flow-lane.is-congested .wb-packet.p2 {
+  top: 10px;
+  background: #f59e0b;
+  animation-delay: 0.2s;
+}
+
+.pipeline-connector.is-congested .wb-packet.p3,
+.pipeline-flow-lane.is-congested .wb-packet.p3 {
+  top: 17px;
+  animation-delay: 0.4s;
+}
+
+.pipeline-node.status-fail.is-congested-node {
+  box-shadow: 0 0 0 2.5px rgba(220, 38, 38, 0.18);
+  animation: wb-queue-pulse 1.3s ease-in-out infinite;
+}
+
+.pipeline-node .slot-congestion-wrap {
+  margin-top: 2px;
 }
 
 .pipeline-flow-packet {
@@ -3615,6 +3752,33 @@ body {
   }
   50% {
     transform: translateX(3px) scale(1.18);
+  }
+}
+
+@keyframes wb-packet-flow-v {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: calc(100% - 7px);
+    opacity: 0;
+  }
+}
+
+@keyframes wb-packet-jam-v {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(2.5px) scale(1.18);
   }
 }
 
