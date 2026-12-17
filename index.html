@@ -104,7 +104,7 @@
     </aside>
 
     <!-- DIVISOR VERTICAL CENTRAL: LADO IZQUIERDO (CONTROLES PANEL) | LÍNEA VERTICAL | LADO DERECHO (3 BOTONES DE VISTA) -->
-    <nav class="center-divider" aria-label="Controles del panel izquierdo y navegación del espacio derecho">
+    <nav id="center-divider" class="center-divider" aria-label="Controles del panel izquierdo y navegación del espacio derecho">
       <!-- Lado izquierdo de la línea vertical: colapsar, definir componente y chat general/definición -->
       <div class="divider-side divider-side-left" aria-label="Controles del panel izquierdo">
         <button
@@ -153,10 +153,10 @@
       </div>
 
       <!-- Línea divisoria vertical clara entre controles del panel izquierdo y controles del panel derecho -->
-      <div class="divider-vertical-line" aria-hidden="true"></div>
+      <div id="divider-vertical-line" class="divider-vertical-line" aria-hidden="true"></div>
 
       <!-- Lado derecho de la línea vertical: 3 botones de navegación del espacio derecho -->
-      <div class="divider-side divider-side-right" aria-label="Navegación del espacio derecho">
+      <div id="divider-right-nav" class="divider-side divider-side-right" aria-label="Navegación del espacio derecho">
         <button
           type="button"
           id="nav-discover-btn"
@@ -205,12 +205,18 @@
     </nav>
 
     <!-- PANEL DERECHO (70%): Lienzo Descubrir + Chat de Definición accesible -->
-    <main class="right-panel" aria-label="Área de trabajo Descubrir y chat de definición">
+    <main id="right-panel" class="right-panel" aria-label="Área de trabajo Descubrir y chat de definición">
       <header class="workspace-header">
         <div class="workspace-heading">
-          <h2 id="workspace-title" class="workspace-title">Descubrir · Ingesta</h2>
+          <div class="workspace-title-row">
+            <span id="workspace-accent-dot" class="workspace-accent-dot" aria-hidden="true" hidden></span>
+            <h2 id="workspace-title" class="workspace-title">Descubrir · Ingesta</h2>
+          </div>
           <p id="workspace-subtitle" class="workspace-subtitle">Explora y organiza los conceptos clave de la fase seleccionada</p>
         </div>
+        <button type="button" id="exit-chat-btn" class="btn btn-secondary btn-sm exit-chat-btn" hidden>
+          ← Volver al flujo
+        </button>
       </header>
 
       <div class="workspace-body">

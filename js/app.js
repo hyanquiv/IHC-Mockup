@@ -20,11 +20,46 @@
     Almacenamiento: "phase-almacenamiento"
   };
 
+  const CARD_ACCENT_PALETTE = [
+    { key: "cobalt", accent: "#1d4ed8", soft: "#eff6ff", border: "#93c5fd", glow: "rgba(29, 78, 216, 0.22)" },
+    { key: "violet", accent: "#6d28d9", soft: "#f5f3ff", border: "#c4b5fd", glow: "rgba(109, 40, 217, 0.22)" },
+    { key: "ochre", accent: "#b45309", soft: "#fffbeb", border: "#fcd34d", glow: "rgba(180, 83, 9, 0.20)" },
+    { key: "teal", accent: "#0f766e", soft: "#f0fdfa", border: "#5eead4", glow: "rgba(15, 118, 110, 0.22)" },
+    { key: "indigo", accent: "#4338ca", soft: "#eef2ff", border: "#a5b4fc", glow: "rgba(67, 56, 202, 0.22)" },
+    { key: "cerulean", accent: "#0369a1", soft: "#f0f9ff", border: "#7dd3fc", glow: "rgba(3, 105, 161, 0.22)" },
+    { key: "plum", accent: "#a21caf", soft: "#fdf4ff", border: "#e879f9", glow: "rgba(162, 28, 175, 0.20)" },
+    { key: "cyan", accent: "#0e7490", soft: "#ecfeff", border: "#67e8f9", glow: "rgba(14, 116, 144, 0.22)" },
+    { key: "berry", accent: "#be185d", soft: "#fdf2f8", border: "#f9a8d4", glow: "rgba(190, 24, 93, 0.20)" },
+    { key: "slate", accent: "#334155", soft: "#f1f5f9", border: "#94a3b8", glow: "rgba(51, 65, 85, 0.20)" }
+  ];
+
+  const CARD_ACCENT_BY_KEY = Object.fromEntries(CARD_ACCENT_PALETTE.map((c) => [c.key, c]));
+
+  function getCardAccent(colorKey) {
+    return CARD_ACCENT_BY_KEY[colorKey] || CARD_ACCENT_PALETTE[0];
+  }
+
+  function pickNextDistinctColorKey(usedKeys) {
+    const used = new Set(usedKeys || []);
+    const unused = CARD_ACCENT_PALETTE.find((c) => !used.has(c.key));
+    if (unused) return unused.key;
+    return CARD_ACCENT_PALETTE[(usedKeys ? usedKeys.length : 0) % CARD_ACCENT_PALETTE.length].key;
+  }
+
+  function applyCardAccent(el, accentObj) {
+    if (!el || !accentObj) return;
+    el.style.setProperty("--card-accent", accentObj.accent);
+    el.style.setProperty("--card-accent-soft", accentObj.soft);
+    el.style.setProperty("--card-accent-border", accentObj.border);
+    el.style.setProperty("--card-accent-glow", accentObj.glow);
+    el.dataset.accentKey = accentObj.key;
+  }
+
   const EXAMPLE_COMPONENTS = [
-    { id: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, resourceCost: 25, origin: "example" },
-    { id: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, resourceCost: 60, origin: "example" },
-    { id: "tpl-stream", name: "Procesador Stream", phaseType: "Procesamiento", capacity: 10000, resourceCost: 45, origin: "example" },
-    { id: "tpl-batch", name: "Almacenamiento Batch", phaseType: "Almacenamiento", capacity: 8000, resourceCost: 35, origin: "example" }
+    { id: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, resourceCost: 25, origin: "example", colorKey: "cobalt" },
+    { id: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, resourceCost: 60, origin: "example", colorKey: "violet" },
+    { id: "tpl-stream", name: "Procesador Stream", phaseType: "Procesamiento", capacity: 10000, resourceCost: 45, origin: "example", colorKey: "ochre" },
+    { id: "tpl-batch", name: "Almacenamiento Batch", phaseType: "Almacenamiento", capacity: 8000, resourceCost: 35, origin: "example", colorKey: "teal" }
   ];
 
   /* ------------------------------------------------------------------------
@@ -56,7 +91,7 @@
         "ing-serializacion": {
           id: "ing-serializacion",
           title: "Serialización y esquemas",
-          defaultPos: { x: 322, y: 16 },
+          defaultPos: { x: 294, y: 16 },
           image: "assets/descubrir/ing-serializacion.svg",
           imageAlt: "Ilustración de serialización binaria Avro frente a JSON",
           analogy:
@@ -179,7 +214,7 @@
         "str-durabilidad": {
           id: "str-durabilidad",
           title: "Retención y replicación",
-          defaultPos: { x: 322, y: 16 },
+          defaultPos: { x: 294, y: 16 },
           image: "assets/descubrir/str-durabilidad.svg",
           imageAlt: "Ilustración de brokers replicados manteniendo copias sincronizadas",
           analogy:
@@ -276,7 +311,7 @@
         "prc-estado": {
           id: "prc-estado",
           title: "Procesamiento con estado",
-          defaultPos: { x: 322, y: 16 },
+          defaultPos: { x: 294, y: 16 },
           image: "assets/descubrir/prc-estado.svg",
           imageAlt: "Ilustración de procesamiento con estado respaldado por checkpoints",
           analogy:
@@ -360,7 +395,7 @@
         "alm-escritura": {
           id: "alm-escritura",
           title: "Estrategias de escritura",
-          defaultPos: { x: 322, y: 16 },
+          defaultPos: { x: 294, y: 16 },
           image: "assets/descubrir/alm-escritura.svg",
           imageAlt: "Ilustración de escritura en micro-lotes hacia almacenamiento columnar",
           analogy:
@@ -777,8 +812,8 @@
     leftCollapsed: false,
     warehouse: EXAMPLE_COMPONENTS.map((item) => ({ ...item })),
     pipeline: [
-      { uid: "node-1", templateId: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, resourceCost: 25, status: null },
-      { uid: "node-2", templateId: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, resourceCost: 60, status: null }
+      { uid: "node-1", templateId: "tpl-ingesta", name: "Ingesta Básica", phaseType: "Ingesta", capacity: 5000, resourceCost: 25, colorKey: "cobalt", status: null },
+      { uid: "node-2", templateId: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, resourceCost: 60, colorKey: "violet", status: null }
     ],
     activeNodeUid: "node-1",
     rightView: "discover", // "discover" | "decide" | "specify" | "chat"
@@ -813,6 +848,9 @@
   const els = {
     appShell: document.getElementById("app-shell"),
     leftPanel: document.getElementById("left-panel"),
+    centerDivider: document.getElementById("center-divider"),
+    dividerRightNav: document.getElementById("divider-right-nav"),
+    rightPanel: document.getElementById("right-panel"),
     toggleLeftPanelBtn: document.getElementById("toggle-left-panel-btn"),
     dividerAddComponentBtn: document.getElementById("divider-add-component-btn"),
 
@@ -845,6 +883,8 @@
 
     workspaceTitle: document.getElementById("workspace-title"),
     workspaceSubtitle: document.getElementById("workspace-subtitle"),
+    workspaceAccentDot: document.getElementById("workspace-accent-dot"),
+    exitChatBtn: document.getElementById("exit-chat-btn"),
     toggleChatBtn: document.getElementById("toggle-chat-btn"),
 
     discoverView: document.getElementById("discover-view"),
@@ -1070,10 +1110,20 @@
     `;
   }
 
+  function getDiscoverCardAccent(phaseType, cardId) {
+    const catalog = DISCOVER_CATALOG[phaseType];
+    if (!catalog || !catalog.cards) return CARD_ACCENT_PALETTE[0];
+    const keys = Object.keys(catalog.cards);
+    const idx = keys.indexOf(cardId);
+    const phaseOffset = Math.max(0, PHASE_TYPES.indexOf(phaseType)) * 2;
+    const paletteIdx = ((idx >= 0 ? idx : 0) + phaseOffset) % CARD_ACCENT_PALETTE.length;
+    return CARD_ACCENT_PALETTE[paletteIdx];
+  }
+
   function buildCongestionBarHtml() {
     return `
       <div class="slot-congestion-wrap">
-        <span class="slot-congestion-label">Cola saturada</span>
+        <span class="slot-congestion-label">⚠ Cola saturada</span>
         <div class="slot-congestion-track"><div class="slot-congestion-fill"></div></div>
       </div>
     `;
@@ -1212,10 +1262,12 @@
   }
 
   function buildChatComponentCardHtml(item) {
+    const accent = getCardAccent(item.colorKey);
+    const styleAttr = `--card-accent:${accent.accent};--card-accent-soft:${accent.soft};--card-accent-border:${accent.border};`;
     return `
-      <div class="chat-component-card" draggable="true" data-template-id="${escapeHtml(item.id)}" title="Arrastra a la línea del pipeline o haz clic para editar">
+      <div class="chat-component-card" draggable="true" data-template-id="${escapeHtml(item.id)}" style="${styleAttr}" title="Arrastra a la línea del pipeline o haz clic para editar">
         <div class="chat-component-info">
-          <span class="chat-component-name">⋮⋮ ${escapeHtml(item.name)}</span>
+          <span class="chat-component-name"><span class="card-accent-dot" aria-hidden="true"></span>⋮⋮ ${escapeHtml(item.name)}</span>
           <span class="chat-component-sub">${escapeHtml(item.phaseType)} · ${formatEvs(item.capacity)} · ${formatResourceCost(item.resourceCost)}</span>
         </div>
         <div class="chat-component-actions">
@@ -1350,6 +1402,7 @@
         card.className = "pipeline-node";
         card.dataset.nodeUid = node.uid;
         card.dataset.phaseType = node.phaseType;
+        applyCardAccent(card, getCardAccent(node.colorKey));
         card.setAttribute("role", "button");
         card.setAttribute("tabindex", "0");
         card.setAttribute("aria-pressed", String(isActive));
@@ -1584,6 +1637,7 @@
 
       card.dataset.templateId = item.id;
       card.dataset.phaseType = item.phaseType;
+      applyCardAccent(card, getCardAccent(item.colorKey));
       card.setAttribute("role", "button");
       card.setAttribute("tabindex", "0");
       card.setAttribute(
@@ -1639,6 +1693,33 @@
      Vista Derecha: Alternancia Descubrir / Chat y Renderizado de Descubrir
      ------------------------------------------------------------------------ */
 
+  function updateRightPanelIllumination(activeNode, isChat) {
+    if (!els.rightPanel || !els.appShell) return;
+
+    if (!activeNode || isChat) {
+      els.rightPanel.classList.remove("is-accent-illuminated");
+      els.appShell.style.removeProperty("--panel-accent");
+      els.appShell.style.removeProperty("--panel-accent-soft");
+      els.appShell.style.removeProperty("--panel-accent-border");
+      els.appShell.style.removeProperty("--panel-accent-glow");
+      if (els.workspaceAccentDot) {
+        els.workspaceAccentDot.hidden = true;
+      }
+      return;
+    }
+
+    const accent = getCardAccent(activeNode.colorKey);
+    els.appShell.style.setProperty("--panel-accent", accent.accent);
+    els.appShell.style.setProperty("--panel-accent-soft", accent.soft);
+    els.appShell.style.setProperty("--panel-accent-border", accent.border);
+    els.appShell.style.setProperty("--panel-accent-glow", accent.glow);
+    els.rightPanel.classList.add("is-accent-illuminated");
+    if (els.workspaceAccentDot) {
+      els.workspaceAccentDot.hidden = false;
+      els.workspaceAccentDot.style.background = accent.accent;
+    }
+  }
+
   function renderRightWorkspace() {
     const isDiscover = state.rightView === "discover";
     const isDecide = state.rightView === "decide";
@@ -1656,6 +1737,17 @@
     els.specifyView.hidden = !isSpecify;
     els.chatOverlay.hidden = !isChat;
 
+    // Ocultar los 3 botones derechos de la barra central cuando se abre el chat general o definir componente
+    if (els.dividerRightNav) {
+      els.dividerRightNav.hidden = isChat;
+    }
+    if (els.centerDivider) {
+      els.centerDivider.classList.toggle("is-chat-mode", isChat);
+    }
+    if (els.exitChatBtn) {
+      els.exitChatBtn.hidden = !isChat;
+    }
+
     els.navDiscoverBtn.classList.toggle("is-active", isDiscover);
     els.navDiscoverBtn.setAttribute("aria-pressed", String(isDiscover));
 
@@ -1665,10 +1757,16 @@
     els.navSpecifyBtn.classList.toggle("is-active", isSpecify);
     els.navSpecifyBtn.setAttribute("aria-pressed", String(isSpecify));
 
-    els.toggleChatBtn.classList.toggle("is-active", isChat);
+    els.toggleChatBtn.classList.toggle("is-active", isChat && !state.formOpen);
     els.toggleChatBtn.setAttribute("aria-expanded", String(isChat));
     els.toggleChatBtn.setAttribute("aria-pressed", String(isChat));
     els.toggleChatBtn.title = isChat ? "Volver a la vista anterior" : "Chat general / definición";
+
+    if (els.dividerAddComponentBtn) {
+      els.dividerAddComponentBtn.classList.toggle("is-active", isChat && state.formOpen);
+    }
+
+    updateRightPanelIllumination(activeNode, isChat);
 
     if (isDiscover) {
       if (activeNode) {
@@ -1903,13 +2001,22 @@
         `;
 
         if (sim.ready && sim.isBottleneck && idx === sim.bottleneckSlotIndex) {
-          const cong = document.createElement("div");
-          cong.className = "slot-congestion-wrap";
-          cong.innerHTML = `
-            <span class="slot-congestion-label">Cola saturada</span>
-            <div class="slot-congestion-track"><div class="slot-congestion-fill"></div></div>
-          `;
-          body.appendChild(cong);
+          body.insertAdjacentHTML("beforeend", buildCongestionBarHtml());
+        }
+
+        if (sim.ready) {
+          const stateBadge = document.createElement("span");
+          if (sim.isBottleneck && idx === sim.bottleneckSlotIndex) {
+            stateBadge.className = "slot-state-badge is-fail";
+            stateBadge.textContent = "✕ Saturado";
+          } else if (sim.isHighCost && idx === sim.costliestSlotIndex) {
+            stateBadge.className = "slot-state-badge is-warn";
+            stateBadge.textContent = "⚠ Alto CPU/RAM";
+          } else {
+            stateBadge.className = "slot-state-badge is-pass";
+            stateBadge.textContent = "✓ Estable";
+          }
+          body.appendChild(stateBadge);
         }
 
         const conceptBtn = document.createElement("button");
@@ -2046,10 +2153,12 @@
       btn.disabled = !sim.ready;
       btn.setAttribute("role", "radio");
       btn.setAttribute("aria-checked", String(draft.selectedDiagnostic === diag.id));
-      btn.textContent = diag.label;
 
       if (sim.ready && draft.selectedDiagnostic === diag.id) {
         btn.classList.add(draft.diagnosticPassed ? "is-correct" : "is-wrong");
+        btn.textContent = `${draft.diagnosticPassed ? "✓ " : "✕ "}${diag.label}`;
+      } else {
+        btn.textContent = diag.label;
       }
 
       btn.addEventListener("click", () => {
@@ -2636,6 +2745,26 @@
       dotEnd.setAttribute("r", "4");
       dotEnd.setAttribute("class", `spec-cable-dot ${link.ok ? "dot-ok" : "dot-tension"}`);
       svg.appendChild(dotEnd);
+
+      // Símbolo redundante sobre el cable (en t=0.76, despejado del callout central — Johnson Cap. 3)
+      const t = 0.76;
+      const mt = 1 - t;
+      const bx = mt * mt * mt * x1 + 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t * x2;
+      const by = mt * mt * mt * y1 + 3 * mt * mt * t * midY + 3 * mt * t * t * midY + t * t * t * y2;
+      const badgeCircle = document.createElementNS(svgNS, "circle");
+      badgeCircle.setAttribute("cx", String(bx));
+      badgeCircle.setAttribute("cy", String(by));
+      badgeCircle.setAttribute("r", "9.5");
+      badgeCircle.setAttribute("class", `spec-cable-badge-bg ${link.ok ? "badge-ok" : "badge-tension"}`);
+      svg.appendChild(badgeCircle);
+
+      const badgeText = document.createElementNS(svgNS, "text");
+      badgeText.setAttribute("x", String(bx));
+      badgeText.setAttribute("y", String(by + 4));
+      badgeText.setAttribute("text-anchor", "middle");
+      badgeText.setAttribute("class", "spec-cable-badge-text");
+      badgeText.textContent = link.ok ? "✓" : "✕";
+      svg.appendChild(badgeText);
     });
   }
 
@@ -2812,7 +2941,10 @@
 
       const head = document.createElement("div");
       head.className = "notch-head";
-      head.innerHTML = `<span class="notch-title">${escapeHtml(notch.label)}</span>`;
+      const notchStateHtml = link
+        ? `<span class="notch-state-chip ${link.ok ? "is-ok" : "is-tension"}">${link.ok ? "✓ Coherente" : "✕ Tensión"}</span>`
+        : "";
+      head.innerHTML = `<div class="notch-title-wrap"><span class="notch-title">${escapeHtml(notch.label)}</span>${notchStateHtml}</div>`;
 
       if (promise) {
         const removeBtn = document.createElement("button");
@@ -3209,7 +3341,7 @@
     if (!canvasWidth || !canvasHeight) {
       return { x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(y)) };
     }
-    const maxX = Math.max(8, canvasWidth - (cardW || 286) - 8);
+    const maxX = Math.max(8, canvasWidth - (cardW || 264) - 8);
     const maxY = Math.max(8, canvasHeight - (cardH || 280) - 8);
     return {
       x: Math.round(Math.min(maxX, Math.max(8, x))),
@@ -3224,7 +3356,7 @@
       const def = catalog.cards[entry.id];
       if (!def) return;
 
-      const clamped = clampCardCoords(entry.x, entry.y, 286, 280);
+      const clamped = clampCardCoords(entry.x, entry.y, 264, 280);
       entry.x = clamped.x;
       entry.y = clamped.y;
 
@@ -3236,6 +3368,7 @@
       card.dataset.y = String(entry.y);
       card.style.transform = `translate(${entry.x}px, ${entry.y}px)`;
       card.style.zIndex = String(entry.zIndex || 2);
+      applyCardAccent(card, getDiscoverCardAccent(phaseType, entry.id));
 
       if (state.keywordJumpHighlightCardId === entry.id) {
         card.classList.add("is-keyword-jump-highlight");
@@ -3304,11 +3437,13 @@
       tile.className = "stored-card";
       tile.dataset.cardId = cardId;
       tile.dataset.phaseType = phaseType;
+      applyCardAccent(tile, getDiscoverCardAccent(phaseType, cardId));
       tile.setAttribute("role", "button");
       tile.setAttribute("tabindex", "0");
       tile.setAttribute("title", "Haz clic para expandir en el lienzo o arrastra para reordenar / restaurar");
       tile.innerHTML = `
         <span class="drag-grip" aria-hidden="true">⋮⋮</span>
+        <span class="card-origin-dot" aria-hidden="true"></span>
         <span class="stored-card-title">${escapeHtml(def.title)}</span>
       `;
 
@@ -3330,7 +3465,7 @@
   function computeNewCardPosition(phaseState, sourceCardEl) {
     const canvasWidth = els.discoverCanvas.clientWidth || 640;
     const canvasHeight = els.discoverCanvas.clientHeight || 420;
-    const cardW = 286;
+    const cardW = 264;
     const cardH = 280;
     const maxX = Math.max(16, canvasWidth - cardW - 16);
     const maxY = Math.max(16, canvasHeight - cardH - 16);
@@ -3789,6 +3924,13 @@
     resetStressResults();
 
     // Almacén persistente: siempre clona una instancia independiente sin retirar el original
+    // Si ya existe otro nodo con el mismo color en el pipeline, asignar un color distinto para diferenciarlos
+    const usedPipelineColors = state.pipeline.map((n) => n.colorKey).filter(Boolean);
+    const assignedColorKey =
+      tpl.colorKey && !usedPipelineColors.includes(tpl.colorKey)
+        ? tpl.colorKey
+        : pickNextDistinctColorKey(usedPipelineColors);
+
     const newNode = {
       uid: `node-${nextUid++}`,
       templateId: tpl.id,
@@ -3796,6 +3938,7 @@
       phaseType: tpl.phaseType,
       capacity: tpl.capacity,
       resourceCost: Number.isFinite(tpl.resourceCost) ? tpl.resourceCost : estimateDefaultResourceCost(tpl.capacity),
+      colorKey: assignedColorKey,
       status: null
     };
 
@@ -3833,6 +3976,7 @@
       resourceCost: Number.isFinite(removed.resourceCost)
         ? removed.resourceCost
         : estimateDefaultResourceCost(removed.capacity),
+      colorKey: removed.colorKey || pickNextDistinctColorKey(state.warehouse.map((w) => w.colorKey)),
       origin: "parked"
     };
 
@@ -4434,9 +4578,12 @@
   }
 
   function openCreateForm(prefill) {
-    openChatView();
     state.formOpen = true;
     state.editTarget = null;
+    openChatView();
+    if (state.rightView === "chat") {
+      renderRightWorkspace();
+    }
 
     els.componentFormPanel.hidden = false;
     els.formModeBadge.textContent = "Nuevo componente";
@@ -4470,9 +4617,12 @@
 
     if (!item) return;
 
-    openChatView();
     state.formOpen = true;
     state.editTarget = { type, id };
+    openChatView();
+    if (state.rightView === "chat") {
+      renderRightWorkspace();
+    }
 
     els.componentFormPanel.hidden = false;
     els.formModeBadge.textContent =
@@ -4506,6 +4656,16 @@
   function closeComponentForm() {
     closeComponentFormSilent();
     renderWarehouse();
+    if (state.rightView === "chat") {
+      renderRightWorkspace();
+    }
+  }
+
+  function exitChatToWorkspace() {
+    state.rightView = state.lastNonChatView || "discover";
+    closeComponentFormSilent();
+    renderWarehouse();
+    renderRightWorkspace();
   }
 
   function createWarehouseComponent({ name, phaseType, capacity, resourceCost, fromText }) {
@@ -4519,6 +4679,10 @@
       phaseType: normalizedPhase,
       capacity,
       resourceCost: normalizedResource,
+      colorKey: pickNextDistinctColorKey([
+        ...state.warehouse.map((w) => w.colorKey),
+        ...state.pipeline.map((n) => n.colorKey)
+      ]),
       origin: "chat"
     };
 
@@ -4869,14 +5033,17 @@
     // Alternar Chat general / definición desde la barra central
     els.toggleChatBtn.addEventListener("click", () => {
       if (state.rightView === "chat") {
-        state.rightView = state.lastNonChatView || "discover";
-        closeComponentFormSilent();
+        exitChatToWorkspace();
       } else {
         state.lastNonChatView = state.rightView;
         state.rightView = "chat";
+        renderRightWorkspace();
       }
-      renderRightWorkspace();
     });
+
+    if (els.exitChatBtn) {
+      els.exitChatBtn.addEventListener("click", exitChatToWorkspace);
+    }
 
     els.componentForm.addEventListener("submit", handleComponentFormSubmit);
     els.compCancelBtn.addEventListener("click", closeComponentForm);
@@ -4901,6 +5068,8 @@
         renderDeleteZone();
       } else if (state.formOpen) {
         closeComponentForm();
+      } else if (state.rightView === "chat") {
+        exitChatToWorkspace();
       }
     });
   }
