@@ -1,0 +1,131 @@
+﻿timestamp_seg,tarea,codigo_hta,nombre_item_hta,accion,etapa,detalle
+0.00,T1,1.1.1,Leer el enunciado completo del proyecto,sesion_iniciada,-,Participante Santiago V. · Modo webcam
+3.06,T1,1.2.2.1,Leer la función principal del componente,clic_ui,-,Header - Tema: Alternar tema claro u oscuro
+3.07,T1,1.2.2.1,Leer la función principal del componente,tema_cambiado,-,Tema cambiado a light
+4.32,T1,1.1.1,Leer el enunciado completo del proyecto,clic_ui,-,Imagen Consigna: Ampliar imagen de la consigna del proyecto
+15.96,T1,1.1.1,Leer el enunciado completo del proyecto,clic_ui,-,Imagen Consigna: Cerrar imagen de la consigna
+22.38,T1,1.1.1,Leer el enunciado completo del proyecto,clic_ui,-,Compositor Chat: Enviar mensaje
+22.39,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,etapa_desbloqueada,01,Etapa 01 desbloqueada
+28.97,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: Apache Avro
+28.98,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: format
+33.82,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: Snappy
+33.84,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: compression
+39.48,T1,1.2.2.1,Leer la función principal del componente,clic_ui,01,Etapa 01 - Asunciones: Más parámetros (2)
+40.90,T1,1.2.2.1,Leer la función principal del componente,clic_ui,01,Etapa 01 - Asunciones: device_id (por sensor) user_id (por usuario) Sin clave (round-robin)
+42.47,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: partitionKey
+44.15,T1,1.2.2.1,Leer la función principal del componente,clic_ui,01,Etapa 01 - Asunciones: device_id (por sensor) user_id (por usuario) Sin clave (round-robin)
+45.01,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: partitionKey
+45.83,T1,1.2.2.1,Leer la función principal del componente,clic_ui,01,Etapa 01 - Asunciones: 0 ms (envío inmediato) 10 ms (óptimo en picos) 25 ms (alto rendimiento)
+46.81,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: lingerMs
+49.43,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: input-custom-assump-01
+50.23,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: + Agregar parámetro
+50.24,T1,1.3.2.2,Descartar enlaces incompatibles entre etapas,validacion_flujo_aviso,-,Escribe un parámetro antes de añadirlo a la Etapa 01.
+52.87,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,01,Etapa 01 - Verificar: Verificar código y etapa
+52.89,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,01,Etapa 01 verificada (1/5 · estado: healthy)
+57.88,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Abrir mapa del pipeline
+59.43,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Control Carga: 1k ev/s
+59.44,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,carga_global_cambiada,-,Carga global 1000 ev/s · saludable
+60.06,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Control Carga: 5k ev/s
+60.07,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,carga_global_cambiada,-,Carga global 5000 ev/s · saludable
+60.57,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Control Carga: 10k ev/s
+60.58,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,carga_global_cambiada,-,Carga global 10000 ev/s · saludable
+61.45,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Control Carga: 15k ev/s
+61.47,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,carga_global_cambiada,-,Carga global 15000 ev/s · cuellos: 01
+66.80,T1,1.2.2.1,Leer la función principal del componente,clic_ui,01,Etapa 01 - Carga: Aplicar mejora
+66.83,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,optimizacion_carga_aplicada,01,"Optimización de carga en Etapa 01: producers, compression, partitionKey"
+68.75,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,01,Etapa 01 - Verificar: Re-verificar cambios
+68.77,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,01,Etapa 01 verificada (1/5 · estado: healthy)
+74.40,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+74.41,T1,1.3.1.1,Emparejar la salida de un componente con la entrada del siguiente,etapa_desbloqueada,02,Etapa 02 desbloqueada (enlace automático 01 → 02)
+77.74,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Contraer mapa del pipeline
+83.02,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 6 particiones
+83.04,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: partitions
+86.28,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Abrir mapa del pipeline
+87.93,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Contraer mapa del pipeline
+89.43,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: x2
+89.44,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: replication
+89.98,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: x3 (tolerante a fallos)
+90.00,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: replication
+94.20,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 3 particiones
+94.22,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: partitions
+95.47,T1,1.2.2.1,Leer la función principal del componente,clic_ui,02,Etapa 02 - Carga: Optimizar
+95.49,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,optimizacion_carga_aplicada,02,Optimización de carga en Etapa 02: partitions
+98.66,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,02,Etapa 02 - Verificar: Verificar código y etapa
+98.68,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,02,Etapa 02 verificada (2/5 · estado: healthy)
+104.65,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,clic_ui,03,Compositor Chat: ◆ Continuar con Etapa 03: HDFS
+104.66,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,etapa_desbloqueada,03,Etapa paralela 03 desbloqueada (03 ∥ 04)
+109.27,T1,1.2.2.4,Consultar definiciones de términos técnicos desconocidos,clic_ui,03,Etapa 03 - Cabecera: Preguntar
+110.62,T1,1.2.2.4,Consultar definiciones de términos técnicos desconocidos,clic_ui,03,Compositor Chat: ¿Cómo funciona esta etapa?
+110.63,T1,1.2.2.4,Consultar definiciones de términos técnicos desconocidos,pregunta_etapa,03,Pregunta anidada en Etapa 03
+119.25,T1,1.2.2.1,Leer la función principal del componente,clic_ui,03,Etapa 03 - Carga: Optimizar
+119.28,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,optimizacion_carga_aplicada,03,"Optimización de carga en Etapa 03: compression, compactionTrigger"
+121.94,T1,1.2.2.1,Leer la función principal del componente,clic_ui,03,Etapa 03 - Asunciones: Restablecer etapa
+121.96,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,etapa_restablecida,03,Etapa 03 restablecida
+123.18,T1,1.2.2.1,Leer la función principal del componente,clic_ui,03,Etapa 03 - Carga: Optimizar
+123.20,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,optimizacion_carga_aplicada,03,"Optimización de carga en Etapa 03: compression, compactionTrigger"
+127.25,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: Snappy
+127.26,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: compression
+129.12,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: 256 MB
+129.14,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: blockSizeMb
+131.66,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: Zstandard (Zstd)
+131.67,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: compression
+132.25,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: Snappy
+132.27,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: compression
+133.06,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: 128 MB
+133.08,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: blockSizeMb
+134.84,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: 64 MB
+134.86,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: blockSizeMb
+135.59,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: 128 MB
+135.61,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: blockSizeMb
+137.05,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: Zstandard (Zstd)
+137.07,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: compression
+138.76,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: Snappy
+138.78,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: compression
+142.08,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,03,Etapa 03 - Asunciones: 256 MB
+142.09,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,03,Ajuste en Etapa 03: blockSizeMb
+143.64,T1,1.2.2.1,Leer la función principal del componente,clic_ui,03,Etapa 03 - Asunciones: Ocultar parámetros secundarios
+144.98,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,03,Etapa 03 - Verificar: Verificar código y etapa
+145.00,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,03,Etapa 03 verificada (3/5 · estado: healthy)
+148.32,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+148.33,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,etapa_desbloqueada,04,Etapa paralela 04 desbloqueada (03 ∥ 04)
+155.94,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 30 segundos
+155.95,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: watermark
+157.06,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 30 segundos
+157.08,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: windowDuration
+158.99,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 12 tareas
+159.01,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: shufflePartitions
+161.22,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,04,Etapa 04 - Verificar: Verificar código y etapa
+161.25,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,04,Etapa 04 verificada (4/5 · estado: healthy)
+164.47,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,-,Compositor Chat: Enviar mensaje
+164.48,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,etapa_desbloqueada,05,Etapa final 05 desbloqueada (consolidación 5/5)
+168.39,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Escaneo completo
+168.41,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: partitionPruning
+170.13,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: CSV
+170.15,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: outputFormat
+170.60,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: JSON
+170.62,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: outputFormat
+170.92,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Parquet
+170.94,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: outputFormat
+171.32,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Más parámetros (2)
+173.12,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: append
+173.14,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: writeMode
+174.61,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Carga: Optimizar
+174.63,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,optimizacion_carga_aplicada,05,"Optimización de carga en Etapa 05: aqeEnabled, partitionPruning"
+177.51,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Ocultar parámetros secundarios
+184.17,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Verificar: Verificar código y etapa
+184.20,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,etapa_verificada,05,Etapa 05 verificada (5/5 · estado: healthy) — Cierre T1
+184.20,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,cambio_tarea_auto,05,T1 -> T2 (Tarea 1 completada 5/5 en 184.20 s · Inicia cronómetro de Tarea 2)
+189.61,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,clic_ui,-,Artefacto Mapa: Abrir mapa del pipeline
+192.99,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,clic_ui,-,Artefacto Mapa: Contraer mapa del pipeline
+198.33,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,clic_ui,-,Hilo de Conversación: Ver mapa final
+199.35,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,clic_ui,02,Artefacto Mapa: 02 | Mensajería (Kafka)
+199.35,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,etapa_enfocada,02,Inspección de Etapa 02
+203.99,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,clic_ui,04,Artefacto Mapa: 04 | Tiempo Real (Streaming)
+203.99,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,etapa_enfocada,04,Inspección de Etapa 04
+205.78,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,clic_ui,04,Etapa 04 - Cabecera: Refinar prompt
+208.31,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,clic_ui,04,Compositor Chat: Mayor tolerancia a retrasos → Ventanas de 10 s y watermark de 30 s
+208.32,T2,2.3.2.2,Contrastar la formulación inicial frente a la especificación nueva,intencion_refinada,04,Prompt refinado en Etapa 04
+217.24,T2,2.4.2.1,Aprobar la versión nueva del componente,clic_ui,04,Etapa 04 - Verificar: Re-verificar cambios
+217.27,T2,2.4.2.1,Aprobar la versión nueva del componente,etapa_verificada,04,Etapa 04 modificada re-confirmada en T2 (5/5 · estado: healthy)
+217.27,T2,2.4.2.1,Aprobar la versión nueva del componente,tarea_T2_completada,04,Tarea 2 completada al re-confirmar Etapa 04 modificada (33.08 s)
+219.60,T2,2.4.2.1,Aprobar la versión nueva del componente,sesion_finalizada,-,Motivo: manual · T1=completada · T2=completada

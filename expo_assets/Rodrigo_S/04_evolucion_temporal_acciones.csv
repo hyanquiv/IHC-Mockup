@@ -1,0 +1,74 @@
+﻿timestamp_seg,tarea,codigo_hta,nombre_item_hta,accion,etapa,detalle
+0.00,T1,1.1.1,Leer el enunciado completo del proyecto,sesion_iniciada,-,Participante Rodrigo S. · Modo webcam
+3.76,T1,1.2.2.1,Leer la función principal del componente,clic_ui,-,Control Carga: Carga: 5k
+6.35,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Control Carga: 1k ev/s
+6.35,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,carga_global_cambiada,-,Carga global 1000 ev/s · saludable
+6.98,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Control Carga: 5k ev/s
+6.98,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,carga_global_cambiada,-,Carga global 5000 ev/s · saludable
+7.37,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Control Carga: 10k ev/s
+7.37,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,carga_global_cambiada,-,Carga global 10000 ev/s · saludable
+9.78,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Artefacto
+10.56,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Artefacto
+10.96,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Artefacto
+11.62,T1,1.2.2.1,Leer la función principal del componente,clic_ui,-,Header - Tema: Alternar tema claro u oscuro
+11.63,T1,1.2.2.1,Leer la función principal del componente,tema_cambiado,-,Tema cambiado a dark
+33.61,T1,1.1.1,Leer el enunciado completo del proyecto,clic_ui,-,Compositor Chat: Enviar mensaje
+33.61,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,etapa_desbloqueada,01,Etapa 01 desbloqueada
+40.74,T1,1.2.2.1,Leer la función principal del componente,clic_ui,-,Control Carga: Carga: 10k
+43.53,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Artefacto
+49.80,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: 4 fuentes
+49.81,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: producers
+53.48,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,01,Etapa 01 - Verificar: Verificar código y etapa
+53.51,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,01,Etapa 01 verificada (1/5 · estado: healthy)
+64.64,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+64.65,T1,1.3.1.1,Emparejar la salida de un componente con la entrada del siguiente,etapa_desbloqueada,02,Etapa 02 desbloqueada (enlace automático 01 → 02)
+68.69,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 6 particiones
+68.70,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: partitions
+73.15,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 3 particiones
+73.16,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: partitions
+74.18,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 6 particiones
+74.19,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: partitions
+76.21,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,02,Etapa 02 - Verificar: Verificar código y etapa
+76.24,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,02,Etapa 02 verificada (2/5 · estado: healthy)
+82.65,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,clic_ui,03,Compositor Chat: ◆ Continuar con Etapa 03: HDFS
+82.66,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,etapa_desbloqueada,03,Etapa paralela 03 desbloqueada (03 ∥ 04)
+99.88,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,03,Etapa 03 - Verificar: Verificar código y etapa
+99.91,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,03,Etapa 03 verificada (3/5 · estado: healthy)
+105.80,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+105.81,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,etapa_desbloqueada,04,Etapa paralela 04 desbloqueada (03 ∥ 04)
+110.85,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 3 tareas
+110.87,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: shufflePartitions
+112.15,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 6 tareas
+112.16,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: shufflePartitions
+113.18,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 12 tareas
+113.20,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: shufflePartitions
+114.44,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 3 tareas
+114.45,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: shufflePartitions
+115.35,T1,1.2.2.1,Leer la función principal del componente,clic_ui,04,Etapa 04 - Carga: Optimizar
+115.37,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,optimizacion_carga_aplicada,04,Optimización de carga en Etapa 04: shufflePartitions
+118.39,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,04,Etapa 04 - Verificar: Verificar código y etapa
+118.42,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,04,Etapa 04 verificada (4/5 · estado: healthy)
+123.26,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,-,Compositor Chat: Enviar mensaje
+123.27,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,etapa_desbloqueada,05,Etapa final 05 desbloqueada (consolidación 5/5)
+127.63,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Activado (true)
+127.64,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: aqeEnabled
+128.93,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Desactivado (estático)
+128.94,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: aqeEnabled
+130.02,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Escaneo completo
+130.04,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: partitionPruning
+132.09,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Carga: Optimizar
+132.11,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,optimizacion_carga_aplicada,05,"Optimización de carga en Etapa 05: aqeEnabled, partitionPruning"
+135.49,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Verificar: Verificar código y etapa
+135.52,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,etapa_verificada,05,Etapa 05 verificada (5/5 · estado: healthy) — Cierre T1
+135.52,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,cambio_tarea_auto,05,T1 -> T2 (Tarea 1 completada 5/5 en 135.52 s · Inicia cronómetro de Tarea 2)
+146.37,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,clic_ui,05,Etapa 05 - Cabecera: Contraer Etapa 05
+152.24,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,clic_ui,02,Etapa 02 - Cabecera: Expandir
+153.25,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,clic_ui,02,Bifurcar: Bifurcar etapa
+156.06,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,clic_ui,-,Bifurcar: Alta escala: 12 particiones + retención 6 h Abrir Maximizar paralelismo 
+156.10,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,hipotesis_creada,02,Split Card en Etapa 02: Alta escala: 12 particiones + retención 6 h
+174.09,T2,2.3.2.2,Contrastar la formulación inicial frente a la especificación nueva,clic_ui,02,Bifurcar: Adoptar hipótesis
+174.13,T2,2.3.2.3,Leer la justificación técnica del ajuste sobre el requerimiento original,hipotesis_adoptada,02,Alta escala: 12 particiones + retención 6 h adoptada en Etapa 02 (pendiente re-confirmar)
+178.50,T2,2.4.2.1,Aprobar la versión nueva del componente,clic_ui,02,Etapa 02 - Verificar: Volver a verificar
+178.53,T2,2.4.2.1,Aprobar la versión nueva del componente,etapa_verificada,02,Etapa 02 modificada re-confirmada en T2 (5/5 · estado: healthy)
+178.53,T2,2.4.2.1,Aprobar la versión nueva del componente,tarea_T2_completada,02,Tarea 2 completada al re-confirmar Etapa 02 modificada (43.01 s)
+187.09,T2,2.4.2.1,Aprobar la versión nueva del componente,sesion_finalizada,-,Motivo: manual · T1=completada · T2=completada

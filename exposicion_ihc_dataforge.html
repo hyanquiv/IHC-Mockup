@@ -1,0 +1,2920 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DATAFORGE — Sustentación IHC (UNSA 2026)</title>
+  <style>
+    :root {
+      --bg: #F8F9FA;
+      --surface: #FFFFFF;
+      --surface-alt: #F1F5F9;
+      --ink: #111827;
+      --ink-2: #374151;
+      --muted: #4B5563;
+      --border: #CBD5E1;
+      --border-soft: #E2E8F0;
+
+      --t1: #1D4ED8;
+      --t1-bg: #EFF6FF;
+      --t1-border: #93C5FD;
+
+      --t2: #B45309;
+      --t2-bg: #FFFBEB;
+      --t2-border: #FCD34D;
+
+      --fast: #047857;
+      --fast-bg: #ECFDF5;
+      --slow: #B91C1C;
+      --slow-bg: #FEF2F2;
+      --mid: #334155;
+      --mid-bg: #F1F5F9;
+
+      --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.48;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top minimal progress bar */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: var(--border-soft);
+      z-index: 40;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 14.285%;
+      background: var(--t1);
+      transition: width 220ms ease;
+    }
+
+    /* Deck container */
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: calc(100vh - 52px);
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: none;
+      overflow-y: auto;
+      padding: 24px 44px 24px;
+    }
+    .slide.active {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: fadeSlide 180ms ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-inner {
+      width: 100%;
+      max-width: 1360px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin: auto 0;
+    }
+
+    /* Headers */
+    .slide-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .kicker {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--t1);
+      margin-bottom: 2px;
+    }
+    .slide-header h2 {
+      font-size: 28px;
+      line-height: 1.18;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .source-pill {
+      font-size: 14px;
+      color: var(--ink-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 14px;
+      white-space: nowrap;
+    }
+
+    /* Slide 1: Cover */
+    .slide-cover {
+      background: linear-gradient(180deg, #FFFFFF 0%, #F8F9FA 100%);
+    }
+    .cover-inner {
+      min-height: calc(100vh - 108px);
+      justify-content: space-between;
+      padding: 18px 0;
+    }
+    .cover-course {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .cover-main {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      max-width: 980px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .brand-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+      border: 1px solid var(--border-soft);
+      object-fit: cover;
+    }
+    .slide-cover h1 {
+      font-size: clamp(44px, 5.4vw, 68px);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1;
+      color: var(--ink);
+    }
+    .cover-subtitle {
+      font-size: clamp(20px, 2.2vw, 26px);
+      font-style: italic;
+      color: var(--ink-2);
+      font-weight: 400;
+    }
+    .cover-rule {
+      width: 84px;
+      height: 4px;
+      background: var(--t1);
+      border-radius: 2px;
+      margin: 6px 0;
+    }
+    .cover-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+      margin-top: 8px;
+    }
+    .cover-meta-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .meta-label {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .meta-value {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .cover-footer-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .cover-footer-strip div {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cover-footer-strip span {
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .cover-footer-strip strong {
+      font-size: 16px;
+      color: var(--ink);
+    }
+
+    /* Slide 2: Users */
+    .callout-priority {
+      background: var(--t1-bg);
+      border: 1px solid var(--t1-border);
+      border-left: 5px solid var(--t1);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+    }
+    .callout-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--t1);
+      margin-bottom: 4px;
+    }
+    .callout-priority p {
+      font-size: 15px;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .section-sublabel {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .user-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .user-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: grid;
+      grid-template-columns: 185px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .user-dim {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      padding-right: 10px;
+      border-right: 2px solid var(--border-soft);
+    }
+    .user-desc {
+      font-size: 14px;
+      color: var(--ink-2);
+      line-height: 1.45;
+    }
+
+    /* Segmented controls */
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-2);
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .seg-btn:hover {
+      color: var(--ink);
+      background: rgba(255,255,255,0.65);
+    }
+    .seg-btn.active {
+      background: var(--ink);
+      color: #FFFFFF;
+    }
+    .seg-btn:focus-visible, .nav-btn:focus-visible, .hm-img-btn:focus-visible {
+      outline: 2px solid var(--t1);
+      outline-offset: 2px;
+    }
+
+    /* Slide 3: HTA */
+    .hta-root-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hta-root-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+    }
+    .hta-root-plan {
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .hta-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .hta-badge.root { background: var(--ink); color: #FFFFFF; }
+    .hta-badge.t1 { background: var(--t1-bg); color: var(--t1); border: 1px solid var(--t1-border); }
+    .hta-badge.t2 { background: var(--t2-bg); color: var(--t2); border: 1px solid var(--t2-border); }
+
+    .hta-panel { display: none; flex-direction: column; gap: 12px; }
+    .hta-panel.active { display: flex; }
+
+    .hta-intro-literal {
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .hta-two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .hta-summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top-width: 4px;
+      border-radius: var(--radius);
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .hta-summary-card.t1 { border-top-color: var(--t1); }
+    .hta-summary-card.t2 { border-top-color: var(--t2); }
+    .hta-sum-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .hta-sum-head h3 {
+      font-size: 16px;
+      line-height: 1.22;
+      color: var(--ink);
+    }
+    .hta-meta-inline {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .hta-obj {
+      font-size: 14px;
+      color: var(--ink-2);
+      line-height: 1.4;
+    }
+    .hta-plan {
+      font-size: 14px;
+      background: var(--surface-alt);
+      border-left: 3px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 0 6px 6px 0;
+      color: var(--ink);
+      line-height: 1.38;
+    }
+    .hta-plan.t1 { background: var(--t1-bg); border-left-color: var(--t1); }
+    .hta-plan.t2 { background: var(--t2-bg); border-left-color: var(--t2); }
+
+    .ov-sub-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ov-sub {
+      border: 1px solid var(--border-soft);
+      border-radius: 7px;
+      padding: 6px 10px;
+      background: #FCFDFF;
+    }
+    .ov-sub-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 14px;
+    }
+    .ov-sub-plan {
+      font-size: 14px;
+      color: var(--ink-2);
+      margin-top: 2px;
+      line-height: 1.36;
+    }
+    .hta-tag {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--t1);
+      background: var(--t1-bg);
+      border: 1px solid var(--t1-border);
+      padding: 0 7px;
+      border-radius: 4px;
+    }
+    .hta-exc {
+      font-size: 14px;
+      background: var(--slow-bg);
+      border-left: 4px solid var(--slow);
+      color: var(--ink);
+      padding: 8px 12px;
+      border-radius: 0 6px 6px 0;
+    }
+    .hta-exc strong { color: var(--slow); }
+
+    .ficha-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--t1);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .ficha-strip.t2 { border-left-color: var(--t2); }
+    .ficha-strip strong { color: var(--ink); }
+
+    .hta-four-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+    .hta-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hta-col-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hta-col-head h4 {
+      font-size: 15px;
+      color: var(--ink);
+    }
+    .hta-list {
+      list-style: none;
+      margin-left: 8px;
+      padding-left: 12px;
+      border-left: 1.5px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hta-item {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .hta-lvl-3 > .hta-item { font-weight: 600; color: var(--ink); }
+    .hta-lvl-4 > .hta-item, .hta-lvl-5 > .hta-item { font-weight: 400; color: var(--ink-2); }
+    .hta-code {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+    .hta-subplan {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 2px 0 4px 10px;
+    }
+
+    /* Slide 4: Times */
+    .ref-banner-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 14px;
+    }
+    .ref-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+    }
+    .ref-box.control {
+      background: var(--t1-bg);
+      border: 2px solid var(--t1);
+    }
+    .ref-box-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--t1);
+      margin-bottom: 8px;
+    }
+    .ref-box.group .ref-box-label { color: var(--ink); }
+    .ref-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .ref-kpis div {
+      display: flex;
+      flex-direction: column;
+    }
+    .ref-kpis span {
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .ref-kpis strong {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 22px;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+    .ref-kpis small {
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+
+    .times-grid {
+      display: grid;
+      grid-template-columns: 1.22fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .card-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-title-row h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .panel-note {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .data-table th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 2px solid var(--ink);
+      font-weight: 700;
+      color: var(--ink);
+      vertical-align: bottom;
+    }
+    .data-table th small {
+      font-weight: 600;
+      color: var(--t1);
+      font-size: 14px;
+    }
+    .data-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      color: var(--ink);
+      vertical-align: middle;
+    }
+    .data-table th.num, .data-table td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .data-table td.strong { font-weight: 700; }
+    .row-control td {
+      background: var(--t1-bg);
+      font-weight: 600;
+    }
+    .row-mean td {
+      background: var(--surface-alt);
+      border-top: 2px solid var(--border);
+      border-bottom: 0;
+      font-weight: 700;
+    }
+    .part-name { font-weight: 600; color: var(--ink); }
+
+    .pill-ref, .pill-n, .opt-pill {
+      display: inline-block;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 1px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .pill-ref { background: var(--t1); color: #FFFFFF; }
+    .pill-n { background: var(--ink); color: #FFFFFF; }
+    .opt-pill { background: var(--t2-bg); color: var(--t2); border: 1px solid var(--t2-border); }
+
+    .delta-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .delta-badge.base { background: #FFFFFF; color: var(--t1); border: 1px solid var(--t1-border); font-family: var(--font-sans); }
+    .delta-badge.fast { background: var(--fast-bg); color: var(--fast); }
+    .delta-badge.mid { background: var(--mid-bg); color: var(--mid); }
+    .delta-badge.slow { background: var(--slow-bg); color: var(--slow); }
+    .delta-badge.zero { background: var(--surface-alt); color: var(--muted); }
+
+    .table-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      color: var(--ink-2);
+      padding-top: 6px;
+    }
+
+    /* Horizontal stacked bars */
+    .legend-inline {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .swatch.t1 { background: var(--t1); }
+    .swatch.t2 { background: var(--t2); }
+    .swatch-line {
+      display: inline-block;
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed var(--ink);
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .bars-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      justify-content: center;
+      flex: 1;
+    }
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .bar-row-mean {
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .bar-row-ctrl .bar-label { color: var(--t1); }
+    .bar-sub {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .bar-sub small {
+      font-family: var(--font-sans);
+      font-weight: 500;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .bar-track {
+      position: relative;
+      height: 22px;
+      background: var(--surface-alt);
+      border-radius: 5px;
+      display: flex;
+      overflow: hidden;
+      border: 1px solid var(--border-soft);
+    }
+    .bar-row-ctrl .bar-track {
+      border-color: var(--t1);
+    }
+    .bar-seg { height: 100%; }
+    .seg-t1 { background: var(--t1); }
+    .seg-t2 { background: var(--t2); }
+    .bar-ref-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-left: 2px dashed var(--ink);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .bar-axis {
+      position: relative;
+      height: 24px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--muted);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .bar-axis span {
+      position: absolute;
+      top: 4px;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    .bar-axis span:first-child { transform: none; }
+    .bar-axis span.axis-end { transform: translateX(-100%); }
+    .axis-ref { color: var(--t1); font-weight: 700; }
+
+    /* Slide 5: Subtasks matrix */
+    .sub-panel { display: none; flex-direction: column; gap: 14px; }
+    .sub-panel.active { display: flex; }
+    .depth-view { display: none; flex-direction: column; gap: 14px; }
+    .depth-view.active { display: flex; }
+    .obs-item code {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      background: var(--surface-alt);
+      padding: 1px 4px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .matrix-table td.col-ctrl, .matrix-table th.col-ctrl,
+    .compact-table td.col-ctrl, .compact-table th.col-ctrl {
+      background: var(--t1-bg);
+    }
+    .matrix-table td.col-mean, .matrix-table th.col-mean,
+    .compact-table td.col-mean, .compact-table th.col-mean {
+      background: var(--surface-alt);
+      font-weight: 700;
+    }
+    .sub-name-cell {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 290px;
+    }
+    .sub-share {
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .cell-val { font-weight: 600; }
+    .sub-sd { font-size: 14px; color: var(--muted); font-weight: 400; }
+    .mini-bar {
+      height: 5px;
+      background: rgba(15, 23, 42, 0.08);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .mini-bar span {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+    }
+    .mini-bar span.t1 { background: var(--t1); }
+    .mini-bar span.t2 { background: var(--t2); }
+
+    .matrix-table td.cell-peak {
+      background: #FEF3C7 !important;
+      color: #78350F;
+      font-weight: 700;
+    }
+    .matrix-table td.cell-warm, .compact-table td.cell-warm {
+      background: #FFF7ED;
+      color: #9A3412;
+      font-weight: 700;
+    }
+    .matrix-table td.cell-zero, .compact-table td.cell-zero {
+      color: var(--muted);
+    }
+    .compact-table th, .compact-table td {
+      padding: 6px 8px;
+      font-size: 14px;
+    }
+    .compact-table td small {
+      font-family: var(--font-sans);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Slide 6: Heatmaps */
+    .hm-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .hm-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .hm-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .hm-card-ref {
+      border: 2.5px solid var(--t1);
+      box-shadow: 0 2px 10px rgba(29, 78, 216, 0.12);
+    }
+    .hm-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 14px;
+    }
+    .hm-card-ref .hm-head {
+      background: var(--t1-bg);
+      border-bottom-color: var(--t1-border);
+    }
+    .hm-who {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .hm-metric {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+    .hm-img-btn {
+      display: block;
+      width: 100%;
+      border: 0;
+      padding: 0;
+      background: #0F172A;
+      cursor: zoom-in;
+      aspect-ratio: 16 / 8.2;
+      overflow: hidden;
+    }
+    .hm-img-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .obs-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .obs-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--ink);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+    }
+    .obs-item strong {
+      display: block;
+      font-size: 14px;
+      color: var(--ink);
+      margin-bottom: 3px;
+    }
+    .obs-item p {
+      font-size: 14px;
+      color: var(--ink-2);
+      line-height: 1.42;
+    }
+
+    /* Slide 7: Synthesis */
+    .kpi-strip-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--t1);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-card:nth-child(3) { border-top-color: var(--slow); }
+    .kpi-card:nth-child(4) { border-top-color: var(--t2); }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+    .kpi-lbl {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .kpi-sub {
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+
+    .synth-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+    .synth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .synth-num {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--t1);
+    }
+    .synth-card h3 {
+      font-size: 17px;
+      line-height: 1.25;
+      color: var(--ink);
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .synth-card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .synth-card li {
+      font-size: 14px;
+      color: var(--ink-2);
+      padding-left: 14px;
+      position: relative;
+      line-height: 1.46;
+    }
+    .synth-card li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--t1);
+    }
+    .synth-card code {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      background: var(--surface-alt);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .closing-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* Bottom navigation HUD */
+    .hud {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 52px;
+      background: rgba(255, 255, 255, 0.96);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      z-index: 40;
+    }
+    .hud-brand {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .hud-center {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--border);
+      cursor: pointer;
+      padding: 0;
+      transition: width 160ms ease, background 160ms ease;
+    }
+    .dot.active {
+      width: 24px;
+      background: var(--t1);
+    }
+    .slide-counter {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      min-width: 48px;
+      text-align: center;
+    }
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-btn {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 12px;
+      cursor: pointer;
+    }
+    .nav-btn:hover:not(:disabled) {
+      background: var(--surface-alt);
+    }
+    .nav-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Lightbox modal for heatmaps */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      z-index: 90;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-box {
+      background: var(--surface);
+      border-radius: 12px;
+      max-width: 94vw;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .lightbox-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+    }
+    .lightbox-body {
+      background: #0F172A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+    }
+    .lightbox-body img {
+      max-width: 90vw;
+      max-height: 78vh;
+      display: block;
+      object-fit: contain;
+    }
+
+    @media (max-width: 1120px) {
+      .slide { padding: 18px 20px; }
+      .user-grid, .hta-two-col, .hta-four-col, .times-grid, .ref-banner-grid, .synth-grid, .obs-strip {
+        grid-template-columns: 1fr;
+      }
+      .hm-grid, .kpi-strip-4, .cover-footer-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .ficha-strip { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" aria-hidden="true">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <main class="deck" id="deck">
+    
+    <section class="slide active slide-cover" data-slide="1" aria-label="Diapositiva 1: Portada">
+      <div class="slide-inner cover-inner">
+        <div class="cover-top">
+          <span class="cover-course">Interacción Humano-Computadora · Universidad Nacional de San Agustín de Arequipa (2026)</span>
+        </div>
+
+        <div class="cover-main">
+          <div class="brand-row">
+            <img src="icono_sin_texto.jpeg" alt="Logotipo de DATAFORGE" class="brand-logo">
+            <h1>DATAFORGE</h1>
+          </div>
+          <p class="cover-subtitle">Análisis Jerárquico de Tareas y Evaluación Empírica de Usabilidad</p>
+          <div class="cover-rule" aria-hidden="true"></div>
+          <div class="cover-meta">
+            <div class="cover-meta-block">
+              <span class="meta-label">Estudiantes</span>
+              <span class="meta-value">Henry Aron Yanqui Vera · Anthony Olmer Aroni Jarata</span>
+            </div>
+            <div class="cover-meta-block">
+              <span class="meta-label">Contexto Académico</span>
+              <span class="meta-value">Interacción Humano-Computadora — Universidad Nacional de San Agustín de Arequipa (2026)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cover-footer-strip">
+          <div><span>Línea base</span><strong>Henry-Control</strong></div>
+          <div><span>Participantes evaluados</span><strong>5 estudiantes</strong></div>
+          <div><span>Tareas HTA medidas</span><strong>T1 (1.1–1.4) · T2 (2.1–2.4)</strong></div>
+          <div><span>Registro visual</span><strong>Mapas de calor por webcam</strong></div>
+        </div>
+      </div>
+    </section>
+    
+    
+    <section class="slide" data-slide="2" aria-label="Diapositiva 2: Análisis de Usuarios">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div>
+            <div class="kicker">02 · Análisis de Usuarios · Extracción literal de docs/</div>
+            <h2>Perfil del Usuario Objetivo</h2>
+          </div>
+          <div class="source-pill">Fuente: Análisis de Usuarios y Análisis de Tareas (HTA) — DATAFORGE.pdf</div>
+        </header>
+
+        <div class="callout-priority">
+          <div class="callout-label">1.1. Grupo de usuarios objetivo y priorización</div>
+          <p>Estudiantes novatos en arquitectura de datos y Cloud (Prioridad 1): Estudiantes que cursan Big Data por primera vez y deben diseñar pipelines distribuidos (con herramientas como Apache Kafka, HDFS, Spark o servicios Cloud) para laboratorios o proyectos finales, pero carecen de experiencia previa en servicios en la nube, configuración de permisos o herramientas dedicadas de modelado de flujos.</p>
+        </div>
+
+        <div class="section-sublabel">1.2. Definición resumida de características del usuario objetivo</div>
+        <div class="user-grid">
+          
+        <div class="user-card">
+          <div class="user-dim">Edad, cultura y lenguaje</div>
+          <p class="user-desc">Jóvenes universitarios de 19 a 25 años residentes en Arequipa, Perú. Idioma nativo español, con lectura técnica intermedia-avanzada en inglés para documentación de software.</p>
+        </div>
+        
+        <div class="user-card">
+          <div class="user-dim">Educación y formación</div>
+          <p class="user-desc">Pregrado de los últimos años de Ciencia de la Computación (UNSA). Han cursado programación, estructuras de datos, bases de datos y sistemas operativos; cursan o acaban de cursar Big Data.</p>
+        </div>
+        
+        <div class="user-card">
+          <div class="user-dim">Conocimientos específicos</div>
+          <p class="user-desc">Sólida base algorítmica y de programación, pero dominio heterogéneo (nulo a intermedio) en Apache Kafka, arquitecturas orientadas a eventos, aprovisionamiento Cloud y diseño formal de pipelines.</p>
+        </div>
+        
+        <div class="user-card">
+          <div class="user-dim">Limitaciones físicas y mentales</div>
+          <p class="user-desc">Sin limitaciones físicas reportadas. A nivel cognitivo presentan alta carga mental y fatiga de contexto al pasar requerimientos de texto plano a una arquitectura espacial bajo presión de plazos de entrega.</p>
+        </div>
+        
+        <div class="user-card">
+          <div class="user-dim">Experiencia tecnológica</div>
+          <p class="user-desc">Alfabetismo computacional alto (3 a 5 años programando en entornos académicos). Uso habitual de IDEs, navegadores web e interfaces conversacionales de IA generativa (1 a 2 años).</p>
+        </div>
+        
+        <div class="user-card">
+          <div class="user-dim">Motivación y actitud</div>
+          <p class="user-desc">Motivación mixta: aprobar los entregables del curso y comprender realmente cómo funcionan los frameworks para adaptar el diseño a la consigna. Sienten frustración cuando no saben formular requerimientos técnicos.</p>
+        </div>
+        
+        <div class="user-card">
+          <div class="user-dim">Experiencia en el dominio</div>
+          <p class="user-desc">Estudiantes e investigadores junior con experiencia reciente (1 semestre) diseñando pipelines en proyectos semestrales donde deben conceptualizar, estructurar y justificar la arquitectura completa.</p>
+        </div>
+        
+        <div class="user-card">
+          <div class="user-dim">Ambiente de trabajo y contexto social</div>
+          <p class="user-desc">Trabajan en laboratorios de cómputo universitarios y de forma remota desde casa, generalmente en equipos de hasta 5 personas dentro de un contexto académico con múltiples herramientas simultáneas.</p>
+        </div>
+        
+        </div>
+      </div>
+    </section>
+    
+    
+    <section class="slide" data-slide="3" aria-label="Diapositiva 3: Análisis Jerárquico de Tareas (HTA)">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div>
+            <div class="kicker">03 · Análisis Jerárquico de Tareas (HTA) · Extracción literal de docs/</div>
+            <h2>Descomposición Oficial de Tareas y Planes</h2>
+          </div>
+          <div class="segmented" role="tablist" aria-label="Vistas del árbol HTA">
+            <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-hta-tab="overview">Resumen T1 + T2</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-hta-tab="t1">Tarea 1 · Completa (1.1–1.4)</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-hta-tab="t2">Tarea 2 · Completa (2.1–2.4)</button>
+          </div>
+        </header>
+
+        <div class="hta-root-bar">
+          <div class="hta-root-title">
+            <span class="hta-badge root">0</span>
+            <strong>Diseñar y refinar una arquitectura de flujo de datos</strong>
+          </div>
+          <div class="hta-root-plan"><strong>Plan 0:</strong> Hacer 1-2. Repetir 2 por cada componente con observaciones, dudas técnicas o cambios de carga (o iniciar directamente en 2 si ya existe un borrador previo).</div>
+        </div>
+
+        <div class="hta-panel active" data-hta-panel="overview">
+          <div class="hta-two-col">
+            <article class="hta-summary-card t1">
+              <div class="hta-sum-head">
+                <span class="hta-badge t1">1</span>
+                <div>
+                  <h3>Estructurar una arquitectura inicial de flujo de datos</h3>
+                  <div class="hta-meta-inline"><strong>Tiempo:</strong> 20 a 35 minutos de diseño conceptual estructurado.</div>
+                </div>
+              </div>
+              <p class="hta-obj"><strong>Objetivo:</strong> Definir los componentes, las relaciones lógicas y la especificación final de un flujo de datos a partir de un enunciado, minimizando las iteraciones de formulación necesarias para converger en un diseño válido.</p>
+              <div class="hta-plan t1"><strong>Plan 1 (Flujo general T1):</strong> Hacer 1.1-1.2-1.3-1.4 en secuencia. Ante cualquier omisión detectada en 1.3 o 1.4, volver únicamente a 1.2 para la necesidad pendiente.</div>
+              <div class="ov-sub-list">
+                
+            <div class="ov-sub">
+              <div class="ov-sub-head">
+                <span class="hta-badge t1">1.1</span>
+                <strong>Descomponer el problema inicial</strong>
+              </div>
+              <div class="ov-sub-plan"><strong>Plan 1.1:</strong> Hacer 1.1.1-1.1.2-1.1.3 en orden.</div>
+            </div>
+            
+            <div class="ov-sub">
+              <div class="ov-sub-head">
+                <span class="hta-badge t1">1.2</span>
+                <strong>Definir un componente de la arquitectura</strong> <span class="hta-tag">Tarea repetitiva</span>
+              </div>
+              <div class="ov-sub-plan"><strong>Plan 1.2 (Bucle acotado):</strong> Hacer 1.2.1-1.2.2-1.2.3 por cada necesidad de 1.1.2. Si cumple, aprobar (1.2.3.1) y avanzar a la siguiente necesidad; si falta precisión, hacer 1.2.3.2 reutilizando el contexto previo sin reformular desde cero. Repetir hasta cubrir la lista de 1.1.2.</div>
+            </div>
+            
+            <div class="ov-sub">
+              <div class="ov-sub-head">
+                <span class="hta-badge t1">1.3</span>
+                <strong>Conectar los componentes de la arquitectura</strong>
+              </div>
+              <div class="ov-sub-plan"><strong>Plan 1.3 (Bucle de enlace):</strong> Repetir 1.3.1-1.3.2 por cada par de componentes consecutivos; al terminar los enlaces, hacer 1.3.3.</div>
+            </div>
+            
+            <div class="ov-sub">
+              <div class="ov-sub-head">
+                <span class="hta-badge t1">1.4</span>
+                <strong>Consolidar el diseño arquitectónico final</strong>
+              </div>
+              <div class="ov-sub-plan"><strong>Plan 1.4:</strong> Hacer 1.4.1; al completar la cobertura, hacer 1.4.2 y 1.4.3 en cualquier orden.</div>
+            </div>
+            
+              </div>
+            </article>
+
+            <article class="hta-summary-card t2">
+              <div class="hta-sum-head">
+                <span class="hta-badge t2">2</span>
+                <div>
+                  <h3>Refinar un componente específico de un diseño arquitectónico previo</h3>
+                  <div class="hta-meta-inline"><strong>Tiempo:</strong> 5 a 12 minutos por componente en revisión.</div>
+                </div>
+              </div>
+              <p class="hta-obj"><strong>Objetivo:</strong> Ajustar parámetros o decisiones técnicas de un único componente dentro de un borrador arquitectónico ya existente, resolviendo observaciones o cuellos de botella de forma directa sin rehacer toda la arquitectura ni repetir consultas extensas.</p>
+              <div class="hta-plan t2"><strong>Plan 2 (Flujo general T2):</strong> Hacer 2.1-2.2 (opcional si el problema ya es conocido)-2.3-2.4. Si en 2.4 el cambio perjudica el diseño, hacer 2.4.2.2 o volver únicamente a 2.3. Repetir el ciclo solo para otros componentes con observaciones.</div>
+              <div class="ov-sub-list">
+                
+            <div class="ov-sub">
+              <div class="ov-sub-head">
+                <span class="hta-badge t2">2.1</span>
+                <strong>Aislar el componente bajo revisión</strong>
+              </div>
+              <div class="ov-sub-plan"><strong>Plan 2.1:</strong> Hacer 2.1.1-2.1.2 en orden. Ante dudas conceptuales en 2.1.2, hacer 2.1.3.</div>
+            </div>
+            
+            <div class="ov-sub">
+              <div class="ov-sub-head">
+                <span class="hta-badge t2">2.2</span>
+                <strong>Probar el límite operativo del componente</strong>
+              </div>
+              <div class="ov-sub-plan"><strong>Plan 2.2 (Bucle de prueba):</strong> Repetir 2.2.1-2.2.2 con distintos niveles de volumen hasta completar 2.2.3.</div>
+            </div>
+            
+            <div class="ov-sub">
+              <div class="ov-sub-head">
+                <span class="hta-badge t2">2.3</span>
+                <strong>Ajustar la configuración del componente en forma directa</strong>
+              </div>
+              <div class="ov-sub-plan"><strong>Plan 2.3 (Reducción de iteraciones):</strong> Elegir 2.3.1 ante un cambio puntual de parámetros sin reescribir la intención; elegir 2.3.2 ante un cambio de enfoque técnico en una sola corrección focalizada; o hacer 2.3.2-2.3.1 en secuencia.</div>
+            </div>
+            
+            <div class="ov-sub">
+              <div class="ov-sub-head">
+                <span class="hta-badge t2">2.4</span>
+                <strong>Confirmar la integración del ajuste en el diseño</strong>
+              </div>
+              <div class="ov-sub-plan"><strong>Plan 2.4:</strong> Hacer 2.4.1; luego elegir 2.4.2.1 (si resuelve el problema) o 2.4.2.2 (si degrada el diseño). Tras 2.4.2.1, finalizar con 2.4.3.</div>
+            </div>
+            
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="hta-panel" data-hta-panel="t1">
+          <div class="ficha-strip t1">
+            <div><strong>Pre-condiciones:</strong> Contar con el enunciado del problema y los criterios de evaluación del proyecto.</div>
+            <div><strong>Frecuencia de uso:</strong> Al inicio de un nuevo proyecto o laboratorio de diseño (1 a 2 veces por entrega).</div>
+            <div><strong>Restricciones de tiempo:</strong> 20 a 35 minutos de diseño conceptual estructurado.</div>
+          </div>
+          <div class="hta-four-col">
+    <article class="hta-col t1">
+      <div class="hta-col-head">
+        <span class="hta-badge t1">1.1</span>
+        <h4>Descomponer el problema inicial</h4>
+      </div>
+      <div class="hta-plan"><strong>Plan 1.1:</strong> Hacer 1.1.1-1.1.2-1.1.3 en orden.</div>
+      <ul class="hta-list"><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.1.1</span><span class="hta-txt">Leer el enunciado completo del proyecto</span></div></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.1.2</span><span class="hta-txt">Extraer las necesidades funcionales del enunciado</span></div><div class="hta-subplan"><strong>Plan 1.1.2:</strong> Hacer 1.1.2.1, 1.1.2.2, 1.1.2.3 y 1.1.2.4 en cualquier orden.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.1.2.1</span><span class="hta-txt">Subrayar las fuentes de datos de origen</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.1.2.2</span><span class="hta-txt">Listar los tipos de procesamiento sobre los datos</span></div><div class="hta-subplan"><strong>Plan 1.1.2.2:</strong> Hacer 1.1.2.2.1 y 1.1.2.2.2 en cualquier orden según el enunciado.</div><ul class="hta-list"><li class="hta-lvl-5"><div class="hta-item"><span class="hta-code">1.1.2.2.1</span><span class="hta-txt">Anotar las necesidades de respuesta inmediata</span></div></li><li class="hta-lvl-5"><div class="hta-item"><span class="hta-code">1.1.2.2.2</span><span class="hta-txt">Anotar las necesidades de procesamiento histórico</span></div></li></ul></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.1.2.3</span><span class="hta-txt">Anotar las necesidades de almacenamiento persistente</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.1.2.4</span><span class="hta-txt">Listar los resultados finales del sistema</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.1.3</span><span class="hta-txt">Agrupar las restricciones del proyecto</span></div><div class="hta-subplan"><strong>Plan 1.1.3:</strong> Hacer 1.1.3.1 y 1.1.3.2 en cualquier orden.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.1.3.1</span><span class="hta-txt">Anotar los límites técnicos y de recursos</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.1.3.2</span><span class="hta-txt">Listar los criterios obligatorios de evaluación</span></div></li></ul></li></ul>
+    </article>
+    
+    <article class="hta-col t1">
+      <div class="hta-col-head">
+        <span class="hta-badge t1">1.2</span>
+        <h4>Definir un componente de la arquitectura <span class="hta-tag">Tarea repetitiva</span></h4>
+      </div>
+      <div class="hta-plan"><strong>Plan 1.2 (Bucle acotado):</strong> Hacer 1.2.1-1.2.2-1.2.3 por cada necesidad de 1.1.2. Si cumple, aprobar (1.2.3.1) y avanzar a la siguiente necesidad; si falta precisión, hacer 1.2.3.2 reutilizando el contexto previo sin reformular desde cero. Repetir hasta cubrir la lista de 1.1.2.</div>
+      <ul class="hta-list"><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.2.1</span><span class="hta-txt">Redactar una instrucción precisa para la etapa actual</span></div><div class="hta-subplan"><strong>Plan 1.2.1:</strong> Hacer 1.2.1.1-1.2.1.2-1.2.1.3.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.1.1</span><span class="hta-txt">Elegir una necesidad pendiente de la lista de 1.1.2</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.1.2</span><span class="hta-txt">Sintetizar en una frase el propósito del componente</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.1.3</span><span class="hta-txt">Incluir las restricciones de 1.1.3 en la misma instrucción</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.2.2</span><span class="hta-txt">Revisar la propuesta conceptual del componente</span></div><div class="hta-subplan"><strong>Plan 1.2.2:</strong> Hacer 1.2.2.1; luego 1.2.2.2 y 1.2.2.3 en cualquier orden; hacer 1.2.2.4 solo si hay términos desconocidos.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.2.1</span><span class="hta-txt">Leer la función principal del componente</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.2.2</span><span class="hta-txt">Cotejar sus datos de entrada frente a la etapa anterior</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.2.3</span><span class="hta-txt">Cotejar sus datos de salida frente a la necesidad de 1.2.1.1</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.2.4</span><span class="hta-txt">Consultar definiciones de términos técnicos desconocidos</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.2.3</span><span class="hta-txt">Decidir la incorporación del componente</span></div><div class="hta-subplan"><strong>Plan 1.2.3:</strong> Elegir 1.2.3.1 si cumple los requisitos; elegir 1.2.3.2 únicamente ante discrepancias técnicas.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.3.1</span><span class="hta-txt">Aprobar la inclusión del componente en la arquitectura</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.2.3.2</span><span class="hta-txt">Precisar la instrucción actual con el requisito pendiente</span></div></li></ul></li></ul>
+    </article>
+    
+    <article class="hta-col t1">
+      <div class="hta-col-head">
+        <span class="hta-badge t1">1.3</span>
+        <h4>Conectar los componentes de la arquitectura</h4>
+      </div>
+      <div class="hta-plan"><strong>Plan 1.3 (Bucle de enlace):</strong> Repetir 1.3.1-1.3.2 por cada par de componentes consecutivos; al terminar los enlaces, hacer 1.3.3.</div>
+      <ul class="hta-list"><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.3.1</span><span class="hta-txt">Trazar el flujo de datos entre dos componentes</span></div><div class="hta-subplan"><strong>Plan 1.3.1:</strong> Hacer 1.3.1.1; hacer 1.3.1.2 ante objetivos paralelos.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.3.1.1</span><span class="hta-txt">Emparejar la salida de un componente con la entrada del siguiente</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.3.1.2</span><span class="hta-txt">Bifurcar el recorrido ante objetivos paralelos</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.3.2</span><span class="hta-txt">Cotejar la coherencia lógica del enlace</span></div><div class="hta-subplan"><strong>Plan 1.3.2:</strong> Hacer 1.3.2.1-1.3.2.2.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.3.2.1</span><span class="hta-txt">Contrastar el orden secuencial entre origen y destino</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.3.2.2</span><span class="hta-txt">Descartar enlaces incompatibles entre etapas</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.3.3</span><span class="hta-txt">Recorrer la secuencia completa desde el origen hasta las salidas</span></div><div class="hta-subplan"><strong>Plan 1.3.3:</strong> Hacer 1.3.3.1-1.3.3.2.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.3.3.1</span><span class="hta-txt">Localizar componentes aislados sin conexión</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.3.3.2</span><span class="hta-txt">Ordenar la disposición visual de la arquitectura</span></div></li></ul></li></ul>
+    </article>
+    
+    <article class="hta-col t1">
+      <div class="hta-col-head">
+        <span class="hta-badge t1">1.4</span>
+        <h4>Consolidar el diseño arquitectónico final</h4>
+      </div>
+      <div class="hta-plan"><strong>Plan 1.4:</strong> Hacer 1.4.1; al completar la cobertura, hacer 1.4.2 y 1.4.3 en cualquier orden.</div>
+      <ul class="hta-list"><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.4.1</span><span class="hta-txt">Cotejar la arquitectura completa frente al problema inicial</span></div><div class="hta-subplan"><strong>Plan 1.4.1:</strong> Hacer 1.4.1.1-1.4.1.2.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.4.1.1</span><span class="hta-txt">Tachar cada necesidad de 1.1.2 ya presente en el diseño</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">1.4.1.2</span><span class="hta-txt">Contar las etapas con aprobación frente al total de necesidades</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.4.2</span><span class="hta-txt">Generar el diagrama visual de la arquitectura</span></div></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">1.4.3</span><span class="hta-txt">Recopilar la especificación técnica final para el equipo</span></div></li></ul>
+    </article>
+    </div>
+          <div class="hta-exc"><strong>Excepciones (qué puede salir mal):</strong> El usuario omite restricciones clave al redactar una etapa (generando rondas extra de corrección), traza enlaces entre etapas con datos incompatibles o cierra el diseño dejando necesidades sin cubrir.</div>
+        </div>
+
+        <div class="hta-panel" data-hta-panel="t2">
+          <div class="ficha-strip t2">
+            <div><strong>Pre-condiciones:</strong> Contar con un borrador arquitectónico previo (propio, de un compañero de equipo o de una sesión anterior) junto con una observación docente, una duda técnica o un cambio en el volumen de carga.</div>
+            <div><strong>Frecuencia de uso:</strong> De forma independiente durante revisiones grupales, asesorías o pruebas de carga (3 a 6 veces por proyecto).</div>
+            <div><strong>Restricciones de tiempo:</strong> 5 a 12 minutos por componente en revisión.</div>
+          </div>
+          <div class="hta-four-col">
+    <article class="hta-col t2">
+      <div class="hta-col-head">
+        <span class="hta-badge t2">2.1</span>
+        <h4>Aislar el componente bajo revisión</h4>
+      </div>
+      <div class="hta-plan"><strong>Plan 2.1:</strong> Hacer 2.1.1-2.1.2 en orden. Ante dudas conceptuales en 2.1.2, hacer 2.1.3.</div>
+      <ul class="hta-list"><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.1.1</span><span class="hta-txt">Localizar el componente con observaciones dentro del diseño previo</span></div></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.1.2</span><span class="hta-txt">Leer la especificación vigente del componente</span></div><div class="hta-subplan"><strong>Plan 2.1.2:</strong> Hacer 2.1.2.1 y 2.1.2.2 en cualquier orden.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.1.2.1</span><span class="hta-txt">Listar sus parámetros operativos actuales</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.1.2.2</span><span class="hta-txt">Leer el fragmento técnico de configuración de referencia</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.1.3</span><span class="hta-txt">Consultar la función de los parámetros desconocidos</span></div></li></ul>
+    </article>
+    
+    <article class="hta-col t2">
+      <div class="hta-col-head">
+        <span class="hta-badge t2">2.2</span>
+        <h4>Probar el límite operativo del componente</h4>
+      </div>
+      <div class="hta-plan"><strong>Plan 2.2 (Bucle de prueba):</strong> Repetir 2.2.1-2.2.2 con distintos niveles de volumen hasta completar 2.2.3.</div>
+      <ul class="hta-list"><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.2.1</span><span class="hta-txt">Fijar distintos niveles teóricos de carga de entrada</span></div><div class="hta-subplan"><strong>Plan 2.2.1:</strong> Hacer 2.2.1.1-2.2.1.2.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.2.1.1</span><span class="hta-txt">Establecer un volumen de demanda moderada</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.2.1.2</span><span class="hta-txt">Establecer un volumen de demanda crítica</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.2.2</span><span class="hta-txt">Registrar las métricas resultantes bajo la carga actual</span></div><div class="hta-subplan"><strong>Plan 2.2.2:</strong> Hacer 2.2.2.1 y 2.2.2.2 en cualquier orden.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.2.2.1</span><span class="hta-txt">Comparar el tiempo de respuesta frente al límite aceptable</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.2.2.2</span><span class="hta-txt">Estimar el consumo de capacidad y almacenamiento</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.2.3</span><span class="hta-txt">Anotar el cuello de botella principal del componente</span></div></li></ul>
+    </article>
+    
+    <article class="hta-col t2">
+      <div class="hta-col-head">
+        <span class="hta-badge t2">2.3</span>
+        <h4>Ajustar la configuración del componente en forma directa</h4>
+      </div>
+      <div class="hta-plan"><strong>Plan 2.3 (Reducción de iteraciones):</strong> Elegir 2.3.1 ante un cambio puntual de parámetros sin reescribir la intención; elegir 2.3.2 ante un cambio de enfoque técnico en una sola corrección focalizada; o hacer 2.3.2-2.3.1 en secuencia.</div>
+      <ul class="hta-list"><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.3.1</span><span class="hta-txt">Modificar parámetros operativos puntuales</span></div><div class="hta-subplan"><strong>Plan 2.3.1:</strong> Hacer 2.3.1.1-2.3.1.2.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.3.1.1</span><span class="hta-txt">Escribir el parámetro técnico nuevo sobre la lista vigente</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.3.1.2</span><span class="hta-txt">Cotejar el cambio dentro del fragmento de configuración de referencia</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.3.2</span><span class="hta-txt">Redefinir el enfoque técnico del componente</span></div><div class="hta-subplan"><strong>Plan 2.3.2:</strong> Hacer 2.3.2.1-2.3.2.2-2.3.2.3.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.3.2.1</span><span class="hta-txt">Seleccionar una alternativa técnica concreta para el problema</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.3.2.2</span><span class="hta-txt">Contrastar la formulación inicial frente a la especificación nueva</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.3.2.3</span><span class="hta-txt">Leer la justificación técnica del ajuste sobre el requerimiento original</span></div></li></ul></li></ul>
+    </article>
+    
+    <article class="hta-col t2">
+      <div class="hta-col-head">
+        <span class="hta-badge t2">2.4</span>
+        <h4>Confirmar la integración del ajuste en el diseño</h4>
+      </div>
+      <div class="hta-plan"><strong>Plan 2.4:</strong> Hacer 2.4.1; luego elegir 2.4.2.1 (si resuelve el problema) o 2.4.2.2 (si degrada el diseño). Tras 2.4.2.1, finalizar con 2.4.3.</div>
+      <ul class="hta-list"><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.4.1</span><span class="hta-txt">Cotejar el efecto del cambio sobre los componentes adyacentes</span></div><div class="hta-subplan"><strong>Plan 2.4.1:</strong> Hacer 2.4.1.1 y 2.4.1.2 en cualquier orden; luego 2.4.1.3.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.4.1.1</span><span class="hta-txt">Comparar la salida nueva con la entrada del componente posterior</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.4.1.2</span><span class="hta-txt">Comparar la entrada nueva con la salida del componente anterior</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.4.1.3</span><span class="hta-txt">Repetir la prueba de 2.2.1 sobre la configuración nueva</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.4.2</span><span class="hta-txt">Decidir la permanencia definitiva del cambio</span></div><div class="hta-subplan"><strong>Plan 2.4.2:</strong> Elegir 2.4.2.1 si resuelve el problema; elegir 2.4.2.2 si degrada el diseño.</div><ul class="hta-list"><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.4.2.1</span><span class="hta-txt">Aprobar la versión nueva del componente</span></div></li><li class="hta-lvl-4"><div class="hta-item"><span class="hta-code">2.4.2.2</span><span class="hta-txt">Restaurar la configuración original ante resultados adversos</span></div></li></ul></li><li class="hta-lvl-3"><div class="hta-item"><span class="hta-code">2.4.3</span><span class="hta-txt">Actualizar la especificación y el diagrama del diseño</span></div></li></ul>
+    </article>
+    </div>
+          <div class="hta-exc"><strong>Excepciones (qué puede salir mal):</strong> El usuario intenta corregir un síntoma sin aislar el componente correcto, fija parámetros insuficientes para la carga crítica o introduce un cambio incompatible con etapas adyacentes que obliga a restaurar la versión original.</div>
+        </div>
+      </div>
+    </section>
+    
+    
+    <section class="slide" data-slide="4" aria-label="Diapositiva 4: Análisis de Tiempos por Tarea">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div>
+            <div class="kicker">04 · Evaluación Empírica de Tiempos · Fuente: 03_tiempos_resumen_tareas.csv</div>
+            <h2>Tiempos por Tarea frente a la Referencia (Henry-Control)</h2>
+          </div>
+          <div class="source-pill">6 registros · 100 % completitud (T1 y T2)</div>
+        </header>
+
+        <div class="ref-banner-grid">
+          <div class="ref-box control">
+            <div class="ref-box-label">Tiempo de Referencia · Henry-Control (Línea Base)</div>
+            <div class="ref-kpis">
+              <div><span>Tarea 1 (T1)</span><strong>135.17 s</strong></div>
+              <div><span>Tarea 2 (T2)</span><strong>26.00 s</strong></div>
+              <div><span>Tiempo Total</span><strong>161.17 s</strong></div>
+            </div>
+          </div>
+          <div class="ref-box group">
+            <div class="ref-box-label">Promedio de Participantes Evaluados (n = 5, sin referencia)</div>
+            <div class="ref-kpis">
+              <div><span>T1 promedio</span><strong>140.88 s</strong><small>± 34.43 s · 1.04×</small></div>
+              <div><span>T2 promedio</span><strong>34.31 s</strong><small>± 9.99 s · 1.32×</small></div>
+              <div><span>Total promedio</span><strong>175.19 s</strong><small>± 30.47 s · 1.09×</small></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="times-grid">
+          <div class="card-panel">
+            <div class="panel-title-row">
+              <h3>Tabla comparativa exacta (segundos)</h3>
+              <span class="panel-note">Ordenado por tiempo total · Rango grupo: 131.32–217.28 s</span>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Participante</th>
+                  <th class="num">T1 (s)</th>
+                  <th class="num">T2 (s)</th>
+                  <th class="num">Total (s)</th>
+                  <th class="num">Dif. vs. Ref.</th>
+                  <th class="num">Relación</th>
+                </tr>
+              </thead>
+              <tbody>
+                
+            <tr class="row-control">
+              <td><span class="part-name">Henry-Control</span> <span class="pill-ref">Referencia</span></td>
+              <td class="num">135.17</td>
+              <td class="num">26.00</td>
+              <td class="num strong">161.17</td>
+              <td class="num"><span class="delta-badge base">Línea base</span></td>
+              <td class="num">1.00×</td>
+            </tr>
+            
+            <tr>
+              <td><span class="part-name">Jamal Ll.</span></td>
+              <td class="num">90.89</td>
+              <td class="num">40.43</td>
+              <td class="num strong">131.32</td>
+              <td class="num"><span class="delta-badge fast">−29.85 s</span></td>
+              <td class="num">0.81×</td>
+            </tr>
+            
+            <tr>
+              <td><span class="part-name">Luis Angel B.</span></td>
+              <td class="num">135.38</td>
+              <td class="num">37.31</td>
+              <td class="num strong">172.69</td>
+              <td class="num"><span class="delta-badge mid">+11.52 s</span></td>
+              <td class="num">1.07×</td>
+            </tr>
+            
+            <tr>
+              <td><span class="part-name">Michael C.</span></td>
+              <td class="num">158.43</td>
+              <td class="num">17.70</td>
+              <td class="num strong">176.13</td>
+              <td class="num"><span class="delta-badge mid">+14.96 s</span></td>
+              <td class="num">1.09×</td>
+            </tr>
+            
+            <tr>
+              <td><span class="part-name">Rodrigo S.</span></td>
+              <td class="num">135.52</td>
+              <td class="num">43.01</td>
+              <td class="num strong">178.53</td>
+              <td class="num"><span class="delta-badge mid">+17.36 s</span></td>
+              <td class="num">1.11×</td>
+            </tr>
+            
+            <tr>
+              <td><span class="part-name">Santiago V.</span></td>
+              <td class="num">184.20</td>
+              <td class="num">33.08</td>
+              <td class="num strong">217.28</td>
+              <td class="num"><span class="delta-badge slow">+56.11 s</span></td>
+              <td class="num">1.35×</td>
+            </tr>
+            
+    <tr class="row-mean">
+      <td><span class="part-name">Promedio Participantes</span> <span class="pill-n">n = 5</span></td>
+      <td class="num">140.88</td>
+      <td class="num">34.31</td>
+      <td class="num strong">175.19</td>
+      <td class="num"><span class="delta-badge mid">+14.02 s</span></td>
+      <td class="num">1.09×</td>
+    </tr>
+    
+              </tbody>
+            </table>
+            <div class="table-foot">
+              <span><strong>Rango T1 (n=5):</strong> 90.89–184.20 s (+5.71 s prom.)</span>
+              <span><strong>Rango T2 (n=5):</strong> 17.70–43.01 s (+8.31 s prom.)</span>
+            </div>
+          </div>
+
+          <div class="card-panel">
+            <div class="panel-title-row">
+              <h3>Comparación proporcional acumulada</h3>
+              <div class="legend-inline">
+                <span><i class="swatch t1"></i>T1</span>
+                <span><i class="swatch t2"></i>T2</span>
+                <span><i class="swatch-line"></i>Ref. 161.17 s</span>
+              </div>
+            </div>
+            <div class="bars-wrap">
+              
+        <div class="bar-row bar-row-ctrl">
+          <div class="bar-label">
+            <span>Henry-Control</span>
+            <span class="bar-sub">161.17 s <small>(Ref.)</small></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-ref-line" style="left:70.07%" aria-hidden="true"></div>
+            <div class="bar-seg seg-t1" style="width:58.77%" title="T1: 135.17 s"></div>
+            <div class="bar-seg seg-t2" style="width:11.30%" title="T2: 26.00 s"></div>
+          </div>
+        </div>
+        
+        <div class="bar-row ">
+          <div class="bar-label">
+            <span>Jamal Ll.</span>
+            <span class="bar-sub">131.32 s <small>(−29.85 s · 0.81×)</small></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-ref-line" style="left:70.07%" aria-hidden="true"></div>
+            <div class="bar-seg seg-t1" style="width:39.52%" title="T1: 90.89 s"></div>
+            <div class="bar-seg seg-t2" style="width:17.58%" title="T2: 40.43 s"></div>
+          </div>
+        </div>
+        
+        <div class="bar-row ">
+          <div class="bar-label">
+            <span>Luis Angel B.</span>
+            <span class="bar-sub">172.69 s <small>(+11.52 s · 1.07×)</small></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-ref-line" style="left:70.07%" aria-hidden="true"></div>
+            <div class="bar-seg seg-t1" style="width:58.86%" title="T1: 135.38 s"></div>
+            <div class="bar-seg seg-t2" style="width:16.22%" title="T2: 37.31 s"></div>
+          </div>
+        </div>
+        
+        <div class="bar-row ">
+          <div class="bar-label">
+            <span>Michael C.</span>
+            <span class="bar-sub">176.13 s <small>(+14.96 s · 1.09×)</small></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-ref-line" style="left:70.07%" aria-hidden="true"></div>
+            <div class="bar-seg seg-t1" style="width:68.88%" title="T1: 158.43 s"></div>
+            <div class="bar-seg seg-t2" style="width:7.70%" title="T2: 17.70 s"></div>
+          </div>
+        </div>
+        
+        <div class="bar-row ">
+          <div class="bar-label">
+            <span>Rodrigo S.</span>
+            <span class="bar-sub">178.53 s <small>(+17.36 s · 1.11×)</small></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-ref-line" style="left:70.07%" aria-hidden="true"></div>
+            <div class="bar-seg seg-t1" style="width:58.92%" title="T1: 135.52 s"></div>
+            <div class="bar-seg seg-t2" style="width:18.70%" title="T2: 43.01 s"></div>
+          </div>
+        </div>
+        
+        <div class="bar-row ">
+          <div class="bar-label">
+            <span>Santiago V.</span>
+            <span class="bar-sub">217.28 s <small>(+56.11 s · 1.35×)</small></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-ref-line" style="left:70.07%" aria-hidden="true"></div>
+            <div class="bar-seg seg-t1" style="width:80.09%" title="T1: 184.20 s"></div>
+            <div class="bar-seg seg-t2" style="width:14.38%" title="T2: 33.08 s"></div>
+          </div>
+        </div>
+        
+        <div class="bar-row bar-row-mean">
+          <div class="bar-label">
+            <span>Promedio (n = 5)</span>
+            <span class="bar-sub">175.19 s <small>(+14.02 s · 1.09×)</small></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-ref-line" style="left:70.07%" aria-hidden="true"></div>
+            <div class="bar-seg seg-t1" style="width:61.25%" title="T1: 140.88 s"></div>
+            <div class="bar-seg seg-t2" style="width:14.92%" title="T2: 34.31 s"></div>
+          </div>
+        </div>
+        
+              <div class="bar-axis">
+                <span style="left:0%">0 s</span>
+                <span style="left:26.09%">60 s</span>
+                <span style="left:52.17%">120 s</span>
+                <span class="axis-ref" style="left:70.07%">161.17 s (Ref.)</span>
+                <span class="axis-end" style="left:100%">230 s</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    
+    
+    <section class="slide" data-slide="5" aria-label="Diapositiva 5: Desglose de Tiempos por Subtareas HTA">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div>
+            <div class="kicker">05 · Desglose de Tiempos por Subtareas HTA · Fuente: 03b_tiempos_arbol_hta_completo.csv</div>
+            <h2>Concentración de Tiempo por Subtarea y Participante</h2>
+          </div>
+          <div class="hm-controls">
+            <div class="segmented" role="tablist" aria-label="Seleccionar tarea para desglose HTA">
+              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-sub-tab="t1">Subtareas Tarea 1 (1.1–1.4)</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-sub-tab="t2">Subtareas Tarea 2 (2.1–2.4)</button>
+            </div>
+            <div class="segmented secondary" role="tablist" aria-label="Nivel de detalle HTA">
+              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-sub-depth="l2">Nivel 2</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-sub-depth="l3">Detalle Nivel 3–4</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="sub-panel active" data-sub-panel="t1">
+          <div class="depth-view active" data-depth-view="l2">
+            <div class="card-panel">
+              <div class="panel-title-row">
+                <h3>Tarea 1 · Estructurar una arquitectura inicial de flujo de datos (segundos)</h3>
+                <span class="panel-note">Celda resaltada = subtarea de mayor tiempo por participante</span>
+              </div>
+              <table class="data-table matrix-table">
+                <thead>
+                  <tr>
+                    <th>Subtarea HTA</th>
+                    <th class="num col-ctrl">Henry-Control<br><small>Referencia</small></th><th class="num ">Jamal Ll.</th><th class="num ">Luis Angel B.</th><th class="num ">Michael C.</th><th class="num ">Rodrigo S.</th><th class="num ">Santiago V.</th>
+                    <th class="num col-mean">Prom. (n=5)</th>
+                    <th class="num">vs. Ref.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  
+            <tr>
+              <td class="sub-name-cell">
+                <span class="hta-badge t1">1.1</span>
+                <div>
+                  <strong>Descomponer el problema inicial</strong>
+                  <div class="sub-share">9.7 % del tiempo promedio de T1</div>
+                </div>
+              </td>
+              
+                <td class="num col-ctrl ">
+                  <div class="cell-val">11.18</div>
+                  <div class="mini-bar"><span class="t1" style="width:8.3%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">6.56</div>
+                  <div class="mini-bar"><span class="t1" style="width:7.2%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">19.16</div>
+                  <div class="mini-bar"><span class="t1" style="width:14.2%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">17.88</div>
+                  <div class="mini-bar"><span class="t1" style="width:11.3%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">3.77</div>
+                  <div class="mini-bar"><span class="t1" style="width:2.8%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">21.12</div>
+                  <div class="mini-bar"><span class="t1" style="width:11.5%"></span></div>
+                </td>
+                
+              <td class="num col-mean">
+                <div class="cell-val">13.70</div>
+                <div class="sub-sd">± 7.94</div>
+              </td>
+              <td class="num">
+                <span class="delta-badge mid">+2.52 s · 1.23×</span>
+              </td>
+            </tr>
+            
+            <tr>
+              <td class="sub-name-cell">
+                <span class="hta-badge t1">1.2</span>
+                <div>
+                  <strong>Definir un componente de la arquitectura</strong>
+                  <div class="sub-share">69.3 % del tiempo promedio de T1</div>
+                </div>
+              </td>
+              
+                <td class="num col-ctrl cell-peak">
+                  <div class="cell-val">104.51</div>
+                  <div class="mini-bar"><span class="t1" style="width:77.3%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">59.03</div>
+                  <div class="mini-bar"><span class="t1" style="width:64.9%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">97.32</div>
+                  <div class="mini-bar"><span class="t1" style="width:71.9%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">100.35</div>
+                  <div class="mini-bar"><span class="t1" style="width:63.3%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">105.17</div>
+                  <div class="mini-bar"><span class="t1" style="width:77.6%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">126.09</div>
+                  <div class="mini-bar"><span class="t1" style="width:68.5%"></span></div>
+                </td>
+                
+              <td class="num col-mean">
+                <div class="cell-val">97.59</div>
+                <div class="sub-sd">± 24.31</div>
+              </td>
+              <td class="num">
+                <span class="delta-badge fast">−6.92 s · 0.93×</span>
+              </td>
+            </tr>
+            
+            <tr>
+              <td class="sub-name-cell">
+                <span class="hta-badge t1">1.3</span>
+                <div>
+                  <strong>Conectar los componentes de la arquitectura</strong>
+                  <div class="sub-share">12.5 % del tiempo promedio de T1</div>
+                </div>
+              </td>
+              
+                <td class="num col-ctrl ">
+                  <div class="cell-val">4.67</div>
+                  <div class="mini-bar"><span class="t1" style="width:3.5%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">12.81</div>
+                  <div class="mini-bar"><span class="t1" style="width:14.1%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">5.08</div>
+                  <div class="mini-bar"><span class="t1" style="width:3.8%"></span></div>
+                </td>
+                
+                <td class="num  cell-warm">
+                  <div class="cell-val">31.75</div>
+                  <div class="mini-bar"><span class="t1" style="width:20.0%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">17.01</div>
+                  <div class="mini-bar"><span class="t1" style="width:12.6%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">21.24</div>
+                  <div class="mini-bar"><span class="t1" style="width:11.5%"></span></div>
+                </td>
+                
+              <td class="num col-mean">
+                <div class="cell-val">17.58</div>
+                <div class="sub-sd">± 9.92</div>
+              </td>
+              <td class="num">
+                <span class="delta-badge slow">+12.91 s · 3.76×</span>
+              </td>
+            </tr>
+            
+            <tr>
+              <td class="sub-name-cell">
+                <span class="hta-badge t1">1.4</span>
+                <div>
+                  <strong>Consolidar el diseño arquitectónico final</strong>
+                  <div class="sub-share">8.5 % del tiempo promedio de T1</div>
+                </div>
+              </td>
+              
+                <td class="num col-ctrl ">
+                  <div class="cell-val">14.81</div>
+                  <div class="mini-bar"><span class="t1" style="width:11.0%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">12.48</div>
+                  <div class="mini-bar"><span class="t1" style="width:13.7%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">13.83</div>
+                  <div class="mini-bar"><span class="t1" style="width:10.2%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">8.45</div>
+                  <div class="mini-bar"><span class="t1" style="width:5.3%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">9.58</div>
+                  <div class="mini-bar"><span class="t1" style="width:7.1%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">15.75</div>
+                  <div class="mini-bar"><span class="t1" style="width:8.6%"></span></div>
+                </td>
+                
+              <td class="num col-mean">
+                <div class="cell-val">12.02</div>
+                <div class="sub-sd">± 3.00</div>
+              </td>
+              <td class="num">
+                <span class="delta-badge fast">−2.79 s · 0.81×</span>
+              </td>
+            </tr>
+            
+        <tr class="row-mean">
+          <td><strong>Total T1 (segundos)</strong></td>
+          <td class="num strong col-ctrl">135.17</td><td class="num strong ">90.89</td><td class="num strong ">135.38</td><td class="num strong ">158.43</td><td class="num strong ">135.52</td><td class="num strong ">184.20</td>
+          <td class="num strong">140.88</td>
+          <td class="num"><span class="delta-badge mid">+5.71 s · 1.04×</span></td>
+        </tr>
+        
+                </tbody>
+              </table>
+            </div>
+            <div class="obs-strip">
+              <div class="obs-item">
+                <strong>Mayor concentración en 1.2 (69.3 %)</strong>
+                <p><em>Definir un componente</em> sumó 97.59 s prom. (vs. 104.51 s Ref.), concentrado en cotejar salidas (<code>1.2.2.3</code>: 37.67 s) y precisar instrucciones (<code>1.2.3.2</code>: 23.08 s).</p>
+              </div>
+              <div class="obs-item">
+                <strong>Mayor brecha relativa en 1.3 (3.76×)</strong>
+                <p>Los participantes promediaron 17.58 s frente a 4.67 s en <em>Henry-Control</em>, impulsado por <code>1.3.3.2</code> (<em>Ordenar disposición visual</em>: 12.99 s prom. vs. 0.00 s Ref.).</p>
+              </div>
+              <div class="obs-item">
+                <strong>Inicio (1.1) y cierre (1.4) acotados</strong>
+                <p><em>Descomponer problema</em> promedió 13.70 s (1.23×) y <em>Consolidar diseño</em> 12.02 s (0.81×), confirmando baja sobrecarga en lectura inicial y verificación final.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="depth-view" data-depth-view="l3">
+            <div class="card-panel granular-panel">
+              <div class="panel-title-row">
+                <h3>Ítems HTA nivel 3–4 con mayor tiempo registrado en T1 (segundos)</h3>
+                <span class="panel-note">Fuente directa: 03b_tiempos_arbol_hta_completo.csv · 9 ítems activos</span>
+              </div>
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Ítem HTA (Nivel 3–4)</th>
+                    <th class="num col-ctrl">Henry-Control<br><small>Referencia</small></th><th class="num ">Jamal Ll.</th><th class="num ">Luis Angel B.</th><th class="num ">Michael C.</th><th class="num ">Rodrigo S.</th><th class="num ">Santiago V.</th>
+                    <th class="num col-mean">Prom. (n=5)</th>
+                    <th class="num">Máximo grupo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  
+            <tr>
+              <td><span class="hta-code">1.1.1</span> Leer el enunciado completo del proyecto</td>
+              <td class="num col-ctrl">11.18</td><td class="num ">6.56</td><td class="num ">19.16</td><td class="num ">17.88</td><td class="num ">3.77</td><td class="num cell-warm">21.12</td>
+              <td class="num col-mean">13.70</td>
+              <td class="num">21.12 s <small>(Santiago V.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">1.2.1</span> Redactar una instrucción precisa para la etapa actual</td>
+              <td class="num col-ctrl">1.27</td><td class="num cell-warm">14.03</td><td class="num ">0.20</td><td class="num ">5.35</td><td class="num ">0.63</td><td class="num ">1.49</td>
+              <td class="num col-mean">4.34</td>
+              <td class="num">14.03 s <small>(Jamal Ll.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">1.2.2.1</span> Leer la función principal del componente</td>
+              <td class="num col-ctrl">18.06</td><td class="num ">11.70</td><td class="num ">10.90</td><td class="num ">11.27</td><td class="num cell-warm">39.87</td><td class="num ">22.50</td>
+              <td class="num col-mean">19.25</td>
+              <td class="num">39.87 s <small>(Rodrigo S.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">1.2.2.3</span> Cotejar sus datos de salida frente a la necesidad de 1.2.1.1</td>
+              <td class="num col-ctrl">52.15</td><td class="num ">11.29</td><td class="num cell-warm">65.57</td><td class="num ">34.83</td><td class="num ">43.37</td><td class="num ">33.27</td>
+              <td class="num col-mean">37.67</td>
+              <td class="num">65.57 s <small>(Luis Angel B.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">1.2.3.1</span> Aprobar la inclusión del componente en la arquitectura</td>
+              <td class="num col-ctrl">6.51</td><td class="num cell-warm">15.23</td><td class="num ">11.85</td><td class="num ">11.60</td><td class="num ">4.42</td><td class="num ">10.87</td>
+              <td class="num col-mean">10.79</td>
+              <td class="num">15.23 s <small>(Jamal Ll.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">1.2.3.2</span> Precisar la instrucción actual con el requisito pendiente</td>
+              <td class="num col-ctrl">26.52</td><td class="num ">6.79</td><td class="num ">6.92</td><td class="num ">28.45</td><td class="num ">16.88</td><td class="num cell-warm">56.37</td>
+              <td class="num col-mean">23.08</td>
+              <td class="num">56.37 s <small>(Santiago V.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">1.3.1.2</span> Bifurcar el recorrido ante objetivos paralelos</td>
+              <td class="num col-ctrl">4.67</td><td class="num ">3.53</td><td class="num ">5.08</td><td class="num ">4.01</td><td class="num ">6.43</td><td class="num ">3.89</td>
+              <td class="num col-mean">4.59</td>
+              <td class="num">6.43 s <small>(Rodrigo S.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">1.3.3.2</span> Ordenar la disposición visual de la arquitectura</td>
+              <td class="num col-ctrl">0.00</td><td class="num ">9.29</td><td class="num cell-zero">0.00</td><td class="num cell-warm">27.74</td><td class="num ">10.59</td><td class="num ">17.35</td>
+              <td class="num col-mean">12.99</td>
+              <td class="num">27.74 s <small>(Michael C.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">1.4.1.2</span> Contar las etapas con aprobación frente al total de necesidades</td>
+              <td class="num col-ctrl">14.81</td><td class="num ">12.48</td><td class="num ">13.83</td><td class="num ">8.45</td><td class="num ">9.58</td><td class="num cell-warm">15.75</td>
+              <td class="num col-mean">12.02</td>
+              <td class="num">15.75 s <small>(Santiago V.)</small></td>
+            </tr>
+            
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-panel" data-sub-panel="t2">
+          <div class="depth-view active" data-depth-view="l2">
+            <div class="card-panel">
+              <div class="panel-title-row">
+                <h3>Tarea 2 · Refinar un componente específico de un diseño arquitectónico previo (segundos)</h3>
+                <span class="panel-note">2.2 permaneció en 0.00 s en 6/6 sesiones (paso opcional del Plan 2 si el problema es conocido)</span>
+              </div>
+              <table class="data-table matrix-table">
+                <thead>
+                  <tr>
+                    <th>Subtarea HTA</th>
+                    <th class="num col-ctrl">Henry-Control<br><small>Referencia</small></th><th class="num ">Jamal Ll.</th><th class="num ">Luis Angel B.</th><th class="num ">Michael C.</th><th class="num ">Rodrigo S.</th><th class="num ">Santiago V.</th>
+                    <th class="num col-mean">Prom. (n=5)</th>
+                    <th class="num">vs. Ref.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  
+            <tr>
+              <td class="sub-name-cell">
+                <span class="hta-badge t2">2.1</span>
+                <div>
+                  <strong>Aislar el componente bajo revisión</strong>
+                  <div class="sub-share">57.5 % del tiempo promedio de T2</div>
+                </div>
+              </td>
+              
+                <td class="num col-ctrl cell-peak">
+                  <div class="cell-val">16.13</div>
+                  <div class="mini-bar"><span class="t2" style="width:62.0%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">30.93</div>
+                  <div class="mini-bar"><span class="t2" style="width:76.5%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">21.50</div>
+                  <div class="mini-bar"><span class="t2" style="width:57.6%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">6.94</div>
+                  <div class="mini-bar"><span class="t2" style="width:39.2%"></span></div>
+                </td>
+                
+                <td class="num  cell-warm">
+                  <div class="cell-val">17.72</div>
+                  <div class="mini-bar"><span class="t2" style="width:41.2%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">21.58</div>
+                  <div class="mini-bar"><span class="t2" style="width:65.2%"></span></div>
+                </td>
+                
+              <td class="num col-mean">
+                <div class="cell-val">19.73</div>
+                <div class="sub-sd">± 8.65</div>
+              </td>
+              <td class="num">
+                <span class="delta-badge mid">+3.60 s · 1.22×</span>
+              </td>
+            </tr>
+            
+            <tr>
+              <td class="sub-name-cell">
+                <span class="hta-badge t2">2.2</span>
+                <div>
+                  <strong>Probar el límite operativo del componente</strong> <span class="opt-pill">Opcional (Plan 2)</span>
+                  <div class="sub-share">0.0 % del tiempo promedio de T2</div>
+                </div>
+              </td>
+              
+                <td class="num col-ctrl cell-zero">
+                  <div class="cell-val">0.00</div>
+                  <div class="mini-bar"><span class="t2" style="width:0.0%"></span></div>
+                </td>
+                
+                <td class="num  cell-zero">
+                  <div class="cell-val">0.00</div>
+                  <div class="mini-bar"><span class="t2" style="width:0.0%"></span></div>
+                </td>
+                
+                <td class="num  cell-zero">
+                  <div class="cell-val">0.00</div>
+                  <div class="mini-bar"><span class="t2" style="width:0.0%"></span></div>
+                </td>
+                
+                <td class="num  cell-zero">
+                  <div class="cell-val">0.00</div>
+                  <div class="mini-bar"><span class="t2" style="width:0.0%"></span></div>
+                </td>
+                
+                <td class="num  cell-zero">
+                  <div class="cell-val">0.00</div>
+                  <div class="mini-bar"><span class="t2" style="width:0.0%"></span></div>
+                </td>
+                
+                <td class="num  cell-zero">
+                  <div class="cell-val">0.00</div>
+                  <div class="mini-bar"><span class="t2" style="width:0.0%"></span></div>
+                </td>
+                
+              <td class="num col-mean">
+                <div class="cell-val">0.00</div>
+                <div class="sub-sd">± 0.00</div>
+              </td>
+              <td class="num">
+                <span class="delta-badge zero">0.00 s</span>
+              </td>
+            </tr>
+            
+            <tr>
+              <td class="sub-name-cell">
+                <span class="hta-badge t2">2.3</span>
+                <div>
+                  <strong>Ajustar la configuración del componente en forma directa</strong>
+                  <div class="sub-share">37.5 % del tiempo promedio de T2</div>
+                </div>
+              </td>
+              
+                <td class="num col-ctrl cell-warm">
+                  <div class="cell-val">9.15</div>
+                  <div class="mini-bar"><span class="t2" style="width:35.2%"></span></div>
+                </td>
+                
+                <td class="num  cell-warm">
+                  <div class="cell-val">8.79</div>
+                  <div class="mini-bar"><span class="t2" style="width:21.7%"></span></div>
+                </td>
+                
+                <td class="num  cell-warm">
+                  <div class="cell-val">14.36</div>
+                  <div class="mini-bar"><span class="t2" style="width:38.5%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">10.03</div>
+                  <div class="mini-bar"><span class="t2" style="width:56.7%"></span></div>
+                </td>
+                
+                <td class="num  cell-peak">
+                  <div class="cell-val">20.88</div>
+                  <div class="mini-bar"><span class="t2" style="width:48.5%"></span></div>
+                </td>
+                
+                <td class="num  cell-warm">
+                  <div class="cell-val">10.22</div>
+                  <div class="mini-bar"><span class="t2" style="width:30.9%"></span></div>
+                </td>
+                
+              <td class="num col-mean">
+                <div class="cell-val">12.86</div>
+                <div class="sub-sd">± 4.95</div>
+              </td>
+              <td class="num">
+                <span class="delta-badge slow">+3.71 s · 1.41×</span>
+              </td>
+            </tr>
+            
+            <tr>
+              <td class="sub-name-cell">
+                <span class="hta-badge t2">2.4</span>
+                <div>
+                  <strong>Confirmar la integración del ajuste en el diseño</strong>
+                  <div class="sub-share">5.0 % del tiempo promedio de T2</div>
+                </div>
+              </td>
+              
+                <td class="num col-ctrl ">
+                  <div class="cell-val">0.71</div>
+                  <div class="mini-bar"><span class="t2" style="width:2.7%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">0.72</div>
+                  <div class="mini-bar"><span class="t2" style="width:1.8%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">1.45</div>
+                  <div class="mini-bar"><span class="t2" style="width:3.9%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">0.73</div>
+                  <div class="mini-bar"><span class="t2" style="width:4.1%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">4.41</div>
+                  <div class="mini-bar"><span class="t2" style="width:10.3%"></span></div>
+                </td>
+                
+                <td class="num  ">
+                  <div class="cell-val">1.27</div>
+                  <div class="mini-bar"><span class="t2" style="width:3.8%"></span></div>
+                </td>
+                
+              <td class="num col-mean">
+                <div class="cell-val">1.72</div>
+                <div class="sub-sd">± 1.54</div>
+              </td>
+              <td class="num">
+                <span class="delta-badge slow">+1.01 s · 2.42×</span>
+              </td>
+            </tr>
+            
+        <tr class="row-mean">
+          <td><strong>Total T2 (segundos)</strong></td>
+          <td class="num strong col-ctrl">26.00</td><td class="num strong ">40.43</td><td class="num strong ">37.31</td><td class="num strong ">17.70</td><td class="num strong ">43.01</td><td class="num strong ">33.08</td>
+          <td class="num strong">34.31</td>
+          <td class="num"><span class="delta-badge mid">+8.31 s · 1.32×</span></td>
+        </tr>
+        
+                </tbody>
+              </table>
+            </div>
+            <div class="obs-strip">
+              <div class="obs-item">
+                <strong>Foco principal en 2.1 (57.5 %)</strong>
+                <p><em>Aislar y leer especificación</em> promedió 19.73 s (vs. 16.13 s Ref.), liderado por <code>2.1.2.2</code> (leer configuración: 9.67 s) y <code>2.1.1</code> (localizar componente: 5.15 s).</p>
+              </div>
+              <div class="obs-item">
+                <strong>Rama opcional 2.2 en 0.00 s (6/6)</strong>
+                <p>Tanto <em>Henry-Control</em> como los 5 participantes aplicaron el flujo directo de <em>Plan 2</em> (<code>2.1 → 2.3 → 2.4</code>) sin requerir la prueba de carga iterativa.</p>
+              </div>
+              <div class="obs-item">
+                <strong>Ajuste directo en 2.3 y cero reversiones</strong>
+                <p>100 % usó <code>2.3.2</code> (redefinir enfoque técnico: 12.86 s prom., pico 20.88 s en <em>Rodrigo S.</em>) y aprobó directamente en <code>2.4.2.1</code> (1.72 s prom.; <code>2.4.2.2</code> = 0.00 s).</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="depth-view" data-depth-view="l3">
+            <div class="card-panel granular-panel">
+              <div class="panel-title-row">
+                <h3>Ítems HTA nivel 3–4 activos en T2 (segundos)</h3>
+                <span class="panel-note">Fuente directa: 03b_tiempos_arbol_hta_completo.csv · 7 ítems activos</span>
+              </div>
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Ítem HTA (Nivel 3–4)</th>
+                    <th class="num col-ctrl">Henry-Control<br><small>Referencia</small></th><th class="num ">Jamal Ll.</th><th class="num ">Luis Angel B.</th><th class="num ">Michael C.</th><th class="num ">Rodrigo S.</th><th class="num ">Santiago V.</th>
+                    <th class="num col-mean">Prom. (n=5)</th>
+                    <th class="num">Máximo grupo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  
+            <tr>
+              <td><span class="hta-code">2.1.1</span> Localizar el componente con observaciones dentro del diseño previo</td>
+              <td class="num col-ctrl">0.94</td><td class="num ">6.90</td><td class="num ">1.72</td><td class="num ">0.63</td><td class="num ">7.64</td><td class="num ">8.87</td>
+              <td class="num col-mean">5.15</td>
+              <td class="num">8.87 s <small>(Santiago V.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">2.1.2.1</span> Listar sus parámetros operativos actuales</td>
+              <td class="num col-ctrl">1.71</td><td class="num cell-warm">11.00</td><td class="num ">1.22</td><td class="num ">2.12</td><td class="num ">3.33</td><td class="num ">4.27</td>
+              <td class="num col-mean">4.39</td>
+              <td class="num">11.00 s <small>(Jamal Ll.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">2.1.2.2</span> Leer el fragmento técnico de configuración de referencia</td>
+              <td class="num col-ctrl">4.64</td><td class="num ">13.02</td><td class="num cell-warm">15.95</td><td class="num ">4.18</td><td class="num ">6.76</td><td class="num ">8.44</td>
+              <td class="num col-mean">9.67</td>
+              <td class="num">15.95 s <small>(Luis Angel B.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">2.1.3</span> Consultar la función de los parámetros desconocidos</td>
+              <td class="num col-ctrl">8.85</td><td class="num cell-zero">0.00</td><td class="num ">2.61</td><td class="num cell-zero">0.00</td><td class="num cell-zero">0.00</td><td class="num cell-zero">0.00</td>
+              <td class="num col-mean">0.52</td>
+              <td class="num">2.61 s <small>(Luis Angel B.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">2.3.2.1</span> Seleccionar una alternativa técnica concreta para el problema</td>
+              <td class="num col-ctrl">4.37</td><td class="num ">2.07</td><td class="num ">4.48</td><td class="num ">4.55</td><td class="num cell-warm">20.84</td><td class="num ">2.54</td>
+              <td class="num col-mean">6.90</td>
+              <td class="num">20.84 s <small>(Rodrigo S.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">2.3.2.3</span> Leer la justificación técnica del ajuste sobre el requerimiento original</td>
+              <td class="num col-ctrl">4.78</td><td class="num ">6.71</td><td class="num ">9.87</td><td class="num ">5.48</td><td class="num cell-zero">0.00</td><td class="num ">7.68</td>
+              <td class="num col-mean">5.95</td>
+              <td class="num">9.87 s <small>(Luis Angel B.)</small></td>
+            </tr>
+            
+            <tr>
+              <td><span class="hta-code">2.4.2.1</span> Aprobar la versión nueva del componente</td>
+              <td class="num col-ctrl">0.71</td><td class="num ">0.72</td><td class="num ">1.45</td><td class="num ">0.73</td><td class="num ">4.41</td><td class="num ">1.27</td>
+              <td class="num col-mean">1.72</td>
+              <td class="num">4.41 s <small>(Rodrigo S.)</small></td>
+            </tr>
+            
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    
+    
+    <section class="slide" data-slide="6" aria-label="Diapositiva 6: Comparación Visual de Mapas de Calor">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div>
+            <div class="kicker">06 · Atención Visual (Eye-Tracking por Webcam) · Imágenes extraídas de evaluaciones_usuarios/</div>
+            <h2>Mapas de Calor: Henry-Control vs. Participantes</h2>
+          </div>
+          <div class="hm-controls">
+            <div class="segmented" role="tablist" aria-label="Selector de mapas de calor">
+              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-hm-mode="global">Mapa Global</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-hm-mode="t1">Tarea 1 (T1)</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-hm-mode="t2">Tarea 2 (T2)</button>
+            </div>
+            <div class="segmented secondary" role="tablist" aria-label="Recorrido de puntos">
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-hm-mode="path_t1">Recorrido T1</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-hm-mode="path_t2">Recorrido T2</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="hm-grid">
+          
+        <figure class="hm-card hm-card-ref"
+          data-participant="Henry-Control"
+          data-is-ref="true"
+          data-img-global="expo_assets/Henry-Control/01_mapa_calor_total.png"
+          data-img-t1="expo_assets/Henry-Control/01a_mapa_calor_T1.png"
+          data-img-t2="expo_assets/Henry-Control/01b_mapa_calor_T2.png"
+          data-img-path-t1="expo_assets/Henry-Control/02a_recorrido_puntos_T1.png"
+          data-img-path-t2="expo_assets/Henry-Control/02b_recorrido_puntos_T2.png"
+          data-meta-global="161.17 s"
+          data-meta-t1="135.17 s"
+          data-meta-t2="26.00 s"
+          data-fix-global="31 fijaciones"
+          data-fix-t1="16 fijaciones T1"
+          data-fix-t2="15 fijaciones T2">
+          <figcaption class="hm-head">
+            <div class="hm-who">
+              <strong>Henry-Control</strong>
+              <span class="pill-ref">Referencia</span>
+            </div>
+            <div class="hm-metric">
+              <span class="hm-time">161.17 s</span>
+            </div>
+          </figcaption>
+          <button type="button" class="hm-img-btn" aria-label="Ampliar mapa de calor de Henry-Control">
+            <img src="expo_assets/Henry-Control/01_mapa_calor_total.png" alt="Mapa de calor de Henry-Control — Mapa Global" loading="eager">
+          </button>
+        </figure>
+        
+        <figure class="hm-card "
+          data-participant="Jamal Ll."
+          data-is-ref="false"
+          data-img-global="expo_assets/Jamal_Ll/01_mapa_calor_total.png"
+          data-img-t1="expo_assets/Jamal_Ll/01a_mapa_calor_T1.png"
+          data-img-t2="expo_assets/Jamal_Ll/01b_mapa_calor_T2.png"
+          data-img-path-t1="expo_assets/Jamal_Ll/02a_recorrido_puntos_T1.png"
+          data-img-path-t2="expo_assets/Jamal_Ll/02b_recorrido_puntos_T2.png"
+          data-meta-global="131.32 s (−29.85 s)"
+          data-meta-t1="90.89 s (−44.28 s)"
+          data-meta-t2="40.43 s (+14.43 s)"
+          data-fix-global="31 fijaciones"
+          data-fix-t1="16 fijaciones T1"
+          data-fix-t2="15 fijaciones T2">
+          <figcaption class="hm-head">
+            <div class="hm-who">
+              <strong>Jamal Ll.</strong>
+              
+            </div>
+            <div class="hm-metric">
+              <span class="hm-time">131.32 s (−29.85 s)</span>
+            </div>
+          </figcaption>
+          <button type="button" class="hm-img-btn" aria-label="Ampliar mapa de calor de Jamal Ll.">
+            <img src="expo_assets/Jamal_Ll/01_mapa_calor_total.png" alt="Mapa de calor de Jamal Ll. — Mapa Global" loading="eager">
+          </button>
+        </figure>
+        
+        <figure class="hm-card "
+          data-participant="Luis Angel B."
+          data-is-ref="false"
+          data-img-global="expo_assets/Luis_Angel_B/01_mapa_calor_total.png"
+          data-img-t1="expo_assets/Luis_Angel_B/01a_mapa_calor_T1.png"
+          data-img-t2="expo_assets/Luis_Angel_B/01b_mapa_calor_T2.png"
+          data-img-path-t1="expo_assets/Luis_Angel_B/02a_recorrido_puntos_T1.png"
+          data-img-path-t2="expo_assets/Luis_Angel_B/02b_recorrido_puntos_T2.png"
+          data-meta-global="172.69 s (+11.52 s)"
+          data-meta-t1="135.38 s (+0.21 s)"
+          data-meta-t2="37.31 s (+11.31 s)"
+          data-fix-global="24 fijaciones"
+          data-fix-t1="16 fijaciones T1"
+          data-fix-t2="8 fijaciones T2">
+          <figcaption class="hm-head">
+            <div class="hm-who">
+              <strong>Luis Angel B.</strong>
+              
+            </div>
+            <div class="hm-metric">
+              <span class="hm-time">172.69 s (+11.52 s)</span>
+            </div>
+          </figcaption>
+          <button type="button" class="hm-img-btn" aria-label="Ampliar mapa de calor de Luis Angel B.">
+            <img src="expo_assets/Luis_Angel_B/01_mapa_calor_total.png" alt="Mapa de calor de Luis Angel B. — Mapa Global" loading="eager">
+          </button>
+        </figure>
+        
+        <figure class="hm-card "
+          data-participant="Michael C."
+          data-is-ref="false"
+          data-img-global="expo_assets/Michael_C/01_mapa_calor_total.png"
+          data-img-t1="expo_assets/Michael_C/01a_mapa_calor_T1.png"
+          data-img-t2="expo_assets/Michael_C/01b_mapa_calor_T2.png"
+          data-img-path-t1="expo_assets/Michael_C/02a_recorrido_puntos_T1.png"
+          data-img-path-t2="expo_assets/Michael_C/02b_recorrido_puntos_T2.png"
+          data-meta-global="176.13 s (+14.96 s)"
+          data-meta-t1="158.43 s (+23.26 s)"
+          data-meta-t2="17.70 s (−8.30 s)"
+          data-fix-global="30 fijaciones"
+          data-fix-t1="16 fijaciones T1"
+          data-fix-t2="14 fijaciones T2">
+          <figcaption class="hm-head">
+            <div class="hm-who">
+              <strong>Michael C.</strong>
+              
+            </div>
+            <div class="hm-metric">
+              <span class="hm-time">176.13 s (+14.96 s)</span>
+            </div>
+          </figcaption>
+          <button type="button" class="hm-img-btn" aria-label="Ampliar mapa de calor de Michael C.">
+            <img src="expo_assets/Michael_C/01_mapa_calor_total.png" alt="Mapa de calor de Michael C. — Mapa Global" loading="eager">
+          </button>
+        </figure>
+        
+        <figure class="hm-card "
+          data-participant="Rodrigo S."
+          data-is-ref="false"
+          data-img-global="expo_assets/Rodrigo_S/01_mapa_calor_total.png"
+          data-img-t1="expo_assets/Rodrigo_S/01a_mapa_calor_T1.png"
+          data-img-t2="expo_assets/Rodrigo_S/01b_mapa_calor_T2.png"
+          data-img-path-t1="expo_assets/Rodrigo_S/02a_recorrido_puntos_T1.png"
+          data-img-path-t2="expo_assets/Rodrigo_S/02b_recorrido_puntos_T2.png"
+          data-meta-global="178.53 s (+17.36 s)"
+          data-meta-t1="135.52 s (+0.35 s)"
+          data-meta-t2="43.01 s (+17.01 s)"
+          data-fix-global="29 fijaciones"
+          data-fix-t1="16 fijaciones T1"
+          data-fix-t2="13 fijaciones T2">
+          <figcaption class="hm-head">
+            <div class="hm-who">
+              <strong>Rodrigo S.</strong>
+              
+            </div>
+            <div class="hm-metric">
+              <span class="hm-time">178.53 s (+17.36 s)</span>
+            </div>
+          </figcaption>
+          <button type="button" class="hm-img-btn" aria-label="Ampliar mapa de calor de Rodrigo S.">
+            <img src="expo_assets/Rodrigo_S/01_mapa_calor_total.png" alt="Mapa de calor de Rodrigo S. — Mapa Global" loading="eager">
+          </button>
+        </figure>
+        
+        <figure class="hm-card "
+          data-participant="Santiago V."
+          data-is-ref="false"
+          data-img-global="expo_assets/Santiago_V/01_mapa_calor_total.png"
+          data-img-t1="expo_assets/Santiago_V/01a_mapa_calor_T1.png"
+          data-img-t2="expo_assets/Santiago_V/01b_mapa_calor_T2.png"
+          data-img-path-t1="expo_assets/Santiago_V/02a_recorrido_puntos_T1.png"
+          data-img-path-t2="expo_assets/Santiago_V/02b_recorrido_puntos_T2.png"
+          data-meta-global="217.28 s (+56.11 s)"
+          data-meta-t1="184.20 s (+49.03 s)"
+          data-meta-t2="33.08 s (+7.08 s)"
+          data-fix-global="20 fijaciones"
+          data-fix-t1="16 fijaciones T1"
+          data-fix-t2="4 fijaciones T2">
+          <figcaption class="hm-head">
+            <div class="hm-who">
+              <strong>Santiago V.</strong>
+              
+            </div>
+            <div class="hm-metric">
+              <span class="hm-time">217.28 s (+56.11 s)</span>
+            </div>
+          </figcaption>
+          <button type="button" class="hm-img-btn" aria-label="Ampliar mapa de calor de Santiago V.">
+            <img src="expo_assets/Santiago_V/01_mapa_calor_total.png" alt="Mapa de calor de Santiago V. — Mapa Global" loading="eager">
+          </button>
+        </figure>
+        
+        </div>
+
+        <div class="obs-strip">
+          <div class="obs-item">
+            <strong>1. Foco central dominante</strong>
+            <p>Tanto <em>Henry-Control</em> como <em>Luis Angel B.</em> y <em>Rodrigo S.</em> concentran la mayor densidad térmica sobre la tarjeta activa, el bloque de código sincronizado y el estado de verificación en la columna central.</p>
+          </div>
+          <div class="obs-item">
+            <strong>2. Doble foco con Artefacto abierto</strong>
+            <p>Quienes mantuvieron desplegado el panel derecho (<em>Jamal Ll.</em>, <em>Michael C.</em> y <em>Santiago V.</em>) dividieron su atención entre el código reactivo central y el mapa visual Lambda del pipeline.</p>
+          </div>
+          <div class="obs-item">
+            <strong>3. Focalización en Tarea 2</strong>
+            <p>Al pasar de T1 a T2, las muestras oculares se reducen (de 1,349–2,652 a 431–727) y el calor se concentra en la etapa objetivo, sus controles de redefinición y la confirmación directa del cambio.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    
+    
+    <section class="slide" data-slide="7" aria-label="Diapositiva 7: Síntesis Empírica de Resultados">
+      <div class="slide-inner">
+        <header class="slide-header">
+          <div>
+            <div class="kicker">07 · Conclusiones · n = 5 Participantes vs. Henry-Control</div>
+            <h2>Síntesis Empírica de Resultados</h2>
+          </div>
+          <div class="source-pill">Resumen factual</div>
+        </header>
+
+        <div class="kpi-strip-4">
+          <div class="kpi-card">
+            <div class="kpi-val">100 %</div>
+            <div class="kpi-lbl">Completitud (5 / 5)</div>
+            <div class="kpi-sub">0 abandonos · 0 reversiones</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val">175.19 s</div>
+            <div class="kpi-lbl">Promedio total (1.09×)</div>
+            <div class="kpi-sub">+14.02 s vs. 161.17 s Ref.</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val">3.76×</div>
+            <div class="kpi-lbl">Brecha máxima (1.3)</div>
+            <div class="kpi-sub">17.58 s vs. 4.67 s Ref.</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val">0.00 s</div>
+            <div class="kpi-lbl">Subtarea 2.2 (6 / 6)</div>
+            <div class="kpi-sub">Atajo directo del Plan 2</div>
+          </div>
+        </div>
+
+        <div class="synth-grid">
+          <article class="synth-card">
+            <div class="synth-num">01</div>
+            <h3>Eficiencia temporal</h3>
+            <ul>
+              <li><strong>T1:</strong> 140.88 s prom. vs. 135.17 s Ref. (<strong>1.04×</strong>; rango 90.89–184.20 s).</li>
+              <li><strong>T2:</strong> 34.31 s prom. vs. 26.00 s Ref. (<strong>1.32×</strong>); 4/5 dentro de +15 % total.</li>
+            </ul>
+          </article>
+
+          <article class="synth-card">
+            <div class="synth-num">02</div>
+            <h3>Fricción en subtareas HTA</h3>
+            <ul>
+              <li><strong>T1:</strong> <code>1.2</code> concentró 69.3 % (97.59 s); mayor brecha en <code>1.3.3.2</code> (ordenar vista: 12.99 s vs. 0.00 s).</li>
+              <li><strong>T2:</strong> <code>2.1</code> absorbió 57.5 % (19.73 s) y <code>2.3.2</code> 37.5 % (12.86 s); aprobación inmediata (1.72 s).</li>
+            </ul>
+          </article>
+
+          <article class="synth-card">
+            <div class="synth-num">03</div>
+            <h3>Atención visual</h3>
+            <ul>
+              <li><strong>Foco central:</strong> densidad térmica concentrada en el código reactivo y verificación.</li>
+              <li><strong>Panel y T2:</strong> el mapa derecho divide la mirada; en T2 el foco se acota al nodo editado.</li>
+            </ul>
+          </article>
+        </div>
+
+        <footer class="closing-bar">
+          <span><strong>DATAFORGE</strong> · Análisis Jerárquico de Tareas y Evaluación Empírica de Usabilidad</span>
+          <span>Henry Aron Yanqui Vera · Anthony Olmer Aroni Jarata · IHC — UNSA (2026)</span>
+        </footer>
+      </div>
+    </section>
+    
+  </main>
+
+  <nav class="hud" aria-label="Navegación de diapositivas">
+    <div class="hud-brand">DATAFORGE · IHC UNSA 2026</div>
+    <div class="hud-center">
+      <div class="dots" id="dots" role="tablist" aria-label="Ir a diapositiva"></div>
+      <div class="slide-counter" id="slideCounter" aria-live="polite">1 / 7</div>
+    </div>
+    <div class="hud-actions">
+      <button type="button" class="nav-btn" id="btnPrev" aria-label="Diapositiva anterior">← Anterior</button>
+      <button type="button" class="nav-btn" id="btnNext" aria-label="Siguiente diapositiva">Siguiente →</button>
+      <button type="button" class="nav-btn" id="btnFs" aria-label="Alternar pantalla completa">Pantalla completa (F)</button>
+    </div>
+  </nav>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Vista ampliada de mapa de calor">
+    <div class="lightbox-box">
+      <div class="lightbox-head">
+        <strong id="lbTitle">Mapa de calor</strong>
+        <button type="button" class="nav-btn" id="lbClose">Cerrar (Esc)</button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lbImg" src="" alt="">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      let current = 0;
+
+      const progressFill = document.getElementById('progressFill');
+      const slideCounter = document.getElementById('slideCounter');
+      const dotsWrap = document.getElementById('dots');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const btnFs = document.getElementById('btnFs');
+
+      // Build discrete dots
+      const dots = slides.map((_, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dot' + (idx === 0 ? ' active' : '');
+        b.setAttribute('aria-label', 'Diapositiva ' + (idx + 1));
+        b.addEventListener('click', (e) => { e.stopPropagation(); goTo(idx); });
+        dotsWrap.appendChild(b);
+        return b;
+      });
+
+      function goTo(index) {
+        const target = Math.max(0, Math.min(total - 1, index));
+        current = target;
+        slides.forEach((s, i) => {
+          s.classList.toggle('active', i === current);
+          if (i === current) s.scrollTop = 0;
+        });
+        dots.forEach((d, i) => d.classList.toggle('active', i === current));
+        slideCounter.textContent = (current + 1) + ' / ' + total;
+        progressFill.style.width = (((current + 1) / total) * 100) + '%';
+        btnPrev.disabled = current === 0;
+        btnNext.disabled = current === total - 1;
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      btnPrev.addEventListener('click', (e) => { e.stopPropagation(); goTo(current - 1); });
+      btnNext.addEventListener('click', (e) => { e.stopPropagation(); goTo(current + 1); });
+      btnFs.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
+
+      // Click-to-navigate on non-interactive slide canvas
+      const deck = document.getElementById('deck');
+      deck.addEventListener('click', (e) => {
+        if (lightbox.classList.contains('open')) return;
+        if (window.getSelection && window.getSelection().toString().length > 0) return;
+        if (e.target.closest('button, a, input, select, textarea, table, .segmented, .hm-card, .hta-summary-card, .hta-col')) return;
+        const rect = deck.getBoundingClientRect();
+        const relX = (e.clientX - rect.left) / rect.width;
+        if (relX < 0.22) goTo(current - 1);
+        else goTo(current + 1);
+      });
+
+      // Keyboard navigation
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && lightbox.classList.contains('open')) {
+          closeLightbox();
+          return;
+        }
+        if (lightbox.classList.contains('open')) return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          e.preventDefault();
+          goTo(current + 1);
+        } else if (e.key === ' ') {
+          if (!e.target.closest('button')) {
+            e.preventDefault();
+            goTo(current + 1);
+          }
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          goTo(current - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          goTo(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          goTo(total - 1);
+        } else if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          toggleFullscreen();
+        } else if (/^[1-7]$/.test(e.key)) {
+          goTo(Number(e.key) - 1);
+        }
+      });
+
+      // Slide 3 HTA view switcher
+      const htaBtns = document.querySelectorAll('[data-hta-tab]');
+      const htaPanels = document.querySelectorAll('[data-hta-panel]');
+      htaBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.htaTab;
+          htaBtns.forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          htaPanels.forEach((p) => p.classList.toggle('active', p.dataset.htaPanel === key));
+        });
+      });
+
+      // Slide 5 Subtasks switcher + depth switcher
+      const subBtns = document.querySelectorAll('[data-sub-tab]');
+      const subPanels = document.querySelectorAll('[data-sub-panel]');
+      subBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.subTab;
+          subBtns.forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          subPanels.forEach((p) => p.classList.toggle('active', p.dataset.subPanel === key));
+        });
+      });
+      const depthBtns = document.querySelectorAll('[data-sub-depth]');
+      const depthViews = document.querySelectorAll('[data-depth-view]');
+      depthBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const depth = btn.dataset.subDepth;
+          depthBtns.forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          depthViews.forEach((v) => v.classList.toggle('active', v.dataset.depthView === depth));
+        });
+      });
+
+      // Slide 6 Heatmap mode switcher
+      const hmModeLabels = {
+        global: 'Mapa Global',
+        t1: 'Tarea 1 (T1)',
+        t2: 'Tarea 2 (T2)',
+        path_t1: 'Recorrido de puntos T1',
+        path_t2: 'Recorrido de puntos T2'
+      };
+      const hmImgAttr = {
+        global: 'imgGlobal',
+        t1: 'imgT1',
+        t2: 'imgT2',
+        path_t1: 'imgPathT1',
+        path_t2: 'imgPathT2'
+      };
+      const hmMetaAttr = {
+        global: 'metaGlobal',
+        t1: 'metaT1',
+        t2: 'metaT2',
+        path_t1: 'fixT1',
+        path_t2: 'fixT2'
+      };
+      let activeHmMode = 'global';
+      const hmBtns = document.querySelectorAll('[data-hm-mode]');
+      const hmCards = document.querySelectorAll('.hm-card');
+
+      function setHmMode(mode) {
+        activeHmMode = mode;
+        hmBtns.forEach((b) => {
+          const on = b.dataset.hmMode === mode;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', String(on));
+        });
+        hmCards.forEach((card) => {
+          const img = card.querySelector('img');
+          const timeEl = card.querySelector('.hm-time');
+          const who = card.dataset.participant;
+          img.src = card.dataset[hmImgAttr[mode]];
+          img.alt = hmModeLabels[mode] + ' — ' + who;
+          timeEl.textContent = card.dataset[hmMetaAttr[mode]];
+        });
+      }
+      hmBtns.forEach((btn) => btn.addEventListener('click', () => setHmMode(btn.dataset.hmMode)));
+
+      // Lightbox
+      const lightbox = document.getElementById('lightbox');
+      const lbTitle = document.getElementById('lbTitle');
+      const lbImg = document.getElementById('lbImg');
+      const lbClose = document.getElementById('lbClose');
+
+      function openLightbox(title, src, alt) {
+        lbTitle.textContent = title;
+        lbImg.src = src;
+        lbImg.alt = alt;
+        lightbox.classList.add('open');
+      }
+      function closeLightbox() {
+        lightbox.classList.remove('open');
+      }
+      hmCards.forEach((card) => {
+        card.querySelector('.hm-img-btn').addEventListener('click', () => {
+          const img = card.querySelector('img');
+          const who = card.dataset.participant + (card.dataset.isRef === 'true' ? ' (Referencia)' : '');
+          const metric = card.dataset[hmMetaAttr[activeHmMode]];
+          openLightbox(who + ' — ' + hmModeLabels[activeHmMode] + ' · ' + metric, img.src, img.alt);
+        });
+      });
+      lbClose.addEventListener('click', closeLightbox);
+      lightbox.addEventListener('click', (e) => {
+        if (e.target === lightbox) closeLightbox();
+      });
+
+      goTo(0);
+    })();
+  </script>
+</body>
+</html>

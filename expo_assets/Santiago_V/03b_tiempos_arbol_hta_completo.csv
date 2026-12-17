@@ -1,0 +1,76 @@
+﻿participante,codigo_hta,nivel,tarea_principal,nombre_item,tipo_ejecucion,timestamp_inicio_seg,timestamp_fin_seg,tiempo_seg,estado
+Santiago V.,0,0,T1+T2,Diseñar y refinar una arquitectura de flujo de datos,interaccion_directa,0.00,217.27,217.27,completada
+Santiago V.,1,1,T1,Estructurar una arquitectura inicial de flujo de datos,interaccion_directa,0.00,184.20,184.20,completada
+Santiago V.,1.1,2,T1,Descomponer el problema inicial,interaccion_directa,0.00,22.39,21.12,completada
+Santiago V.,1.1.1,3,T1,Leer el enunciado completo del proyecto,interaccion_directa,0.00,22.39,21.12,completada
+Santiago V.,1.1.2,3,T1,Extraer las necesidades funcionales del enunciado,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.2.1,4,T1,Subrayar las fuentes de datos de origen,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.2.2,4,T1,Listar los tipos de procesamiento sobre los datos,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.2.2.1,5,T1,Anotar las necesidades de respuesta inmediata,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.2.2.2,5,T1,Anotar las necesidades de procesamiento histórico,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.2.3,4,T1,Anotar las necesidades de almacenamiento persistente,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.2.4,4,T1,Listar los resultados finales del sistema,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.3,3,T1,Agrupar las restricciones del proyecto,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.3.1,4,T1,Anotar los límites técnicos y de recursos,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.1.3.2,4,T1,Listar los criterios obligatorios de evaluación,automatizado_sistema,22.39,22.39,0.00,completada
+Santiago V.,1.2,2,T1,Definir un componente de la arquitectura,interaccion_directa,3.06,177.51,126.09,completada
+Santiago V.,1.2.1,3,T1,Redactar una instrucción precisa para la etapa actual,interaccion_directa,22.39,164.48,1.49,completada
+Santiago V.,1.2.1.1,4,T1,Elegir una necesidad pendiente de la lista de 1.1.2,interaccion_directa,22.39,148.33,0.29,completada
+Santiago V.,1.2.1.2,4,T1,Sintetizar en una frase el propósito del componente,interaccion_directa,22.39,164.48,1.20,completada
+Santiago V.,1.2.1.3,4,T1,Incluir las restricciones de 1.1.3 en la misma instrucción,automatizado_sistema,22.39,164.48,0.00,completada
+Santiago V.,1.2.2,3,T1,Revisar la propuesta conceptual del componente,interaccion_directa,3.06,164.48,57.36,completada
+Santiago V.,1.2.2.1,4,T1,Leer la función principal del componente,interaccion_directa,3.06,161.25,22.50,completada
+Santiago V.,1.2.2.2,4,T1,Cotejar sus datos de entrada frente a la etapa anterior,automatizado_sistema,22.39,164.48,0.00,completada
+Santiago V.,1.2.2.3,4,T1,Cotejar sus datos de salida frente a la necesidad de 1.2.1.1,interaccion_directa,31.37,161.25,33.27,completada
+Santiago V.,1.2.2.4,4,T1,Consultar definiciones de términos técnicos desconocidos,interaccion_directa,109.27,110.85,1.59,completada
+Santiago V.,1.2.3,3,T1,Decidir la incorporación del componente,interaccion_directa,28.97,177.51,67.24,completada
+Santiago V.,1.2.3.1,4,T1,Aprobar la inclusión del componente en la arquitectura,interaccion_directa,52.52,161.25,10.87,completada
+Santiago V.,1.2.3.2,4,T1,Precisar la instrucción actual con el requisito pendiente,interaccion_directa,28.97,177.51,56.37,completada
+Santiago V.,1.3,2,T1,Conectar los componentes de la arquitectura,interaccion_directa,50.24,164.48,21.24,completada
+Santiago V.,1.3.1,3,T1,Trazar el flujo de datos entre dos componentes,interaccion_directa,74.41,164.48,3.89,completada
+Santiago V.,1.3.1.1,4,T1,Emparejar la salida de un componente con la entrada del siguiente,automatizado_sistema,74.41,164.48,0.00,completada
+Santiago V.,1.3.1.2,4,T1,Bifurcar el recorrido ante objetivos paralelos,interaccion_directa,98.68,148.33,3.89,completada
+Santiago V.,1.3.2,3,T1,Cotejar la coherencia lógica del enlace,automatizado_sistema,50.24,164.48,0.00,completada
+Santiago V.,1.3.2.1,4,T1,Contrastar el orden secuencial entre origen y destino,automatizado_sistema,74.41,164.48,0.00,completada
+Santiago V.,1.3.2.2,4,T1,Descartar enlaces incompatibles entre etapas,automatizado_sistema,50.24,164.48,0.00,completada
+Santiago V.,1.3.3,3,T1,Recorrer la secuencia completa desde el origen hasta las salidas,automatizado_sistema,57.88,164.48,17.35,completada
+Santiago V.,1.3.3.1,4,T1,Localizar componentes aislados sin conexión,automatizado_sistema,164.48,164.48,0.00,completada
+Santiago V.,1.3.3.2,4,T1,Ordenar la disposición visual de la arquitectura,automatizado_sistema,57.88,164.48,17.35,completada
+Santiago V.,1.4,2,T1,Consolidar el diseño arquitectónico final,interaccion_directa,161.25,184.20,15.75,completada
+Santiago V.,1.4.1,3,T1,Cotejar la arquitectura completa frente al problema inicial,interaccion_directa,161.25,184.20,15.75,completada
+Santiago V.,1.4.1.1,4,T1,Tachar cada necesidad de 1.1.2 ya presente en el diseño,automatizado_sistema,184.20,184.20,0.00,completada
+Santiago V.,1.4.1.2,4,T1,Contar las etapas con aprobación frente al total de necesidades,interaccion_directa,161.25,184.20,15.75,completada
+Santiago V.,1.4.2,3,T1,Generar el diagrama visual de la arquitectura,automatizado_sistema,184.20,184.20,0.00,completada
+Santiago V.,1.4.3,3,T1,Recopilar la especificación técnica final para el equipo,automatizado_sistema,184.20,184.20,0.00,completada
+Santiago V.,2,1,T2,Refinar un componente específico de un diseño arquitectónico previo,interaccion_directa,184.20,217.27,33.08,completada
+Santiago V.,2.1,2,T2,Aislar el componente bajo revisión,interaccion_directa,184.20,205.78,21.58,completada
+Santiago V.,2.1.1,3,T2,Localizar el componente con observaciones dentro del diseño previo,interaccion_directa,184.20,203.99,8.87,completada
+Santiago V.,2.1.2,3,T2,Leer la especificación vigente del componente,interaccion_directa,184.61,205.78,12.71,completada
+Santiago V.,2.1.2.1,4,T2,Listar sus parámetros operativos actuales,interaccion_directa,194.75,205.78,4.27,completada
+Santiago V.,2.1.2.2,4,T2,Leer el fragmento técnico de configuración de referencia,interaccion_directa,184.61,198.32,8.44,completada
+Santiago V.,2.1.3,3,T2,Consultar la función de los parámetros desconocidos,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.2,2,T2,Probar el límite operativo del componente,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.2.1,3,T2,Fijar distintos niveles teóricos de carga de entrada,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.2.1.1,4,T2,Establecer un volumen de demanda moderada,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.2.1.2,4,T2,Establecer un volumen de demanda crítica,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.2.2,3,T2,Registrar las métricas resultantes bajo la carga actual,automatizado_sistema,,,0.00,pendiente
+Santiago V.,2.2.2.1,4,T2,Comparar el tiempo de respuesta frente al límite aceptable,automatizado_sistema,,,0.00,pendiente
+Santiago V.,2.2.2.2,4,T2,Estimar el consumo de capacidad y almacenamiento,automatizado_sistema,,,0.00,pendiente
+Santiago V.,2.2.3,3,T2,Anotar el cuello de botella principal del componente,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.3,2,T2,Ajustar la configuración del componente en forma directa,interaccion_directa,205.78,216.00,10.22,completada
+Santiago V.,2.3.1,3,T2,Modificar parámetros operativos puntuales,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.3.1.1,4,T2,Escribir el parámetro técnico nuevo sobre la lista vigente,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.3.1.2,4,T2,Cotejar el cambio dentro del fragmento de configuración de referencia,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.3.2,3,T2,Redefinir el enfoque técnico del componente,interaccion_directa,205.78,216.00,10.22,completada
+Santiago V.,2.3.2.1,4,T2,Seleccionar una alternativa técnica concreta para el problema,interaccion_directa,205.78,208.32,2.54,completada
+Santiago V.,2.3.2.2,4,T2,Contrastar la formulación inicial frente a la especificación nueva,interaccion_directa,208.32,208.32,0.00,completada
+Santiago V.,2.3.2.3,4,T2,Leer la justificación técnica del ajuste sobre el requerimiento original,interaccion_directa,208.32,216.00,7.68,completada
+Santiago V.,2.4,2,T2,Confirmar la integración del ajuste en el diseño,interaccion_directa,208.32,217.27,1.27,completada
+Santiago V.,2.4.1,3,T2,Cotejar el efecto del cambio sobre los componentes adyacentes,automatizado_sistema,208.32,217.27,0.00,completada
+Santiago V.,2.4.1.1,4,T2,Comparar la salida nueva con la entrada del componente posterior,automatizado_sistema,208.32,217.27,0.00,completada
+Santiago V.,2.4.1.2,4,T2,Comparar la entrada nueva con la salida del componente anterior,automatizado_sistema,208.32,217.27,0.00,completada
+Santiago V.,2.4.1.3,4,T2,Repetir la prueba de 2.2.1 sobre la configuración nueva,automatizado_sistema,208.32,217.27,0.00,completada
+Santiago V.,2.4.2,3,T2,Decidir la permanencia definitiva del cambio,interaccion_directa,216.00,217.27,1.27,completada
+Santiago V.,2.4.2.1,4,T2,Aprobar la versión nueva del componente,interaccion_directa,216.00,217.27,1.27,completada
+Santiago V.,2.4.2.2,4,T2,Restaurar la configuración original ante resultados adversos,interaccion_directa,,,0.00,pendiente
+Santiago V.,2.4.3,3,T2,Actualizar la especificación y el diagrama del diseño,automatizado_sistema,217.27,217.27,0.00,completada

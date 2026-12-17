@@ -1,0 +1,79 @@
+﻿timestamp_seg,tarea,codigo_hta,nombre_item_hta,accion,etapa,detalle
+0.01,T1,1.1.1,Leer el enunciado completo del proyecto,sesion_iniciada,-,Participante Henry_Control · Modo webcam
+11.16,T1,1.1.1,Leer el enunciado completo del proyecto,clic_ui,-,Compositor Chat: Enviar mensaje
+11.18,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,etapa_desbloqueada,01,Etapa 01 desbloqueada
+20.45,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: 4 fuentes
+20.47,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: producers
+22.36,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: 8 fuentes
+22.38,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: producers
+24.20,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: Apache Avro
+24.22,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: format
+25.74,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: LZ4
+25.75,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: compression
+28.45,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: Snappy
+28.47,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: compression
+30.61,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,01,Etapa 01 - Verificar: Verificar código y etapa
+30.65,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,01,Etapa 01 verificada (1/5 · estado: healthy)
+37.35,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+37.36,T1,1.3.1.1,Emparejar la salida de un componente con la entrada del siguiente,etapa_desbloqueada,02,Etapa 02 desbloqueada (enlace automático 01 → 02)
+45.25,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 6 particiones
+45.27,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: partitions
+45.49,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 6 particiones
+47.94,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: x2
+47.96,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: replication
+49.52,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: x3 (tolerante a fallos)
+49.53,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: replication
+51.29,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 12 particiones
+51.31,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: partitions
+53.84,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: 6 particiones
+53.86,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: partitions
+57.05,T1,1.2.2.1,Leer la función principal del componente,clic_ui,02,Etapa 02 - Asunciones: 2 grupos independientes (RT + HDFS) 1 grupo compartido (compiten)
+57.89,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: consumerGroups
+57.92,T1,1.2.2.1,Leer la función principal del componente,clic_ui,02,Etapa 02 - Asunciones: 2 grupos independientes (RT + HDFS) 1 grupo compartido (compiten)
+59.14,T1,1.2.2.1,Leer la función principal del componente,clic_ui,02,Etapa 02 - Asunciones: 2 grupos independientes (RT + HDFS) 1 grupo compartido (compiten)
+59.98,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: consumerGroups
+59.99,T1,1.2.2.1,Leer la función principal del componente,clic_ui,02,Etapa 02 - Asunciones: 2 grupos independientes (RT + HDFS) 1 grupo compartido (compiten)
+64.91,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,02,Etapa 02 - Verificar: Verificar código y etapa
+64.94,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,02,Etapa 02 verificada (2/5 · estado: healthy)
+69.59,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,clic_ui,04,Compositor Chat: ▲ Continuar con Etapa 04: Tiempo Real
+69.61,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,etapa_desbloqueada,04,Etapa paralela 04 desbloqueada (03 ∥ 04)
+75.96,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 10 segundos
+75.98,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: windowDuration
+78.57,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 12 tareas
+78.58,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: shufflePartitions
+82.53,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,04,Etapa 04 - Verificar: Verificar código y etapa
+82.55,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,04,Etapa 04 verificada (3/5 · estado: healthy)
+89.63,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+89.64,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,etapa_desbloqueada,03,Etapa paralela 03 desbloqueada (03 ∥ 04)
+112.52,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,03,Etapa 03 - Verificar: Verificar código y etapa
+112.55,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,03,Etapa 03 verificada (4/5 · estado: healthy)
+118.40,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,-,Compositor Chat: Enviar mensaje
+118.41,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,etapa_desbloqueada,05,Etapa final 05 desbloqueada (consolidación 5/5)
+127.23,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Activado (true)
+127.24,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: aqeEnabled
+130.27,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Escaneo completo
+130.29,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: partitionPruning
+130.97,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Podado por rango de fecha
+130.99,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: partitionPruning
+132.61,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: CSV
+132.62,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: outputFormat
+133.17,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: JSON
+133.18,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: outputFormat
+133.62,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Asunciones: Parquet
+133.64,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,05,Ajuste en Etapa 05: outputFormat
+135.14,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Verificar: Verificar código y etapa
+135.17,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,etapa_verificada,05,Etapa 05 verificada (5/5 · estado: healthy) — Cierre T1
+135.17,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,cambio_tarea_auto,05,T1 -> T2 (Tarea 1 completada 5/5 en 135.17 s · Inicia cronómetro de Tarea 2)
+140.75,T2,2.1.3,Consultar la función de los parámetros desconocidos,clic_ui,-,Compositor Chat: ¿Cómo escala Kafka a 15k ev/s?
+140.77,T2,2.1.3,Consultar la función de los parámetros desconocidos,pregunta_etapa,02,Pregunta anidada en Etapa 02
+143.66,T2,2.1.3,Consultar la función de los parámetros desconocidos,clic_ui,-,Compositor Chat: ¿Por qué Avro en etapa 01?
+143.68,T2,2.1.3,Consultar la función de los parámetros desconocidos,pregunta_etapa,01,Pregunta anidada en Etapa 01
+145.61,T2,2.1.3,Consultar la función de los parámetros desconocidos,clic_ui,-,Compositor Chat: ¿Cómo escala Kafka a 15k ev/s?
+145.63,T2,2.1.3,Consultar la función de los parámetros desconocidos,pregunta_etapa,02,Pregunta anidada en Etapa 02
+151.30,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,clic_ui,02,Etapa 02 - Cabecera: Refinar prompt
+155.65,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,clic_ui,02,Compositor Chat: Aumentar resiliencia → Replicación x3 y retención de 24 h
+155.67,T2,2.3.2.2,Contrastar la formulación inicial frente a la especificación nueva,intencion_refinada,02,Prompt refinado en Etapa 02
+161.12,T2,2.4.2.1,Aprobar la versión nueva del componente,clic_ui,02,Etapa 02 - Verificar: Re-verificar cambios
+161.17,T2,2.4.2.1,Aprobar la versión nueva del componente,etapa_verificada,02,Etapa 02 modificada re-confirmada en T2 (5/5 · estado: healthy)
+161.17,T2,2.4.2.1,Aprobar la versión nueva del componente,tarea_T2_completada,02,Tarea 2 completada al re-confirmar Etapa 02 modificada (26.00 s)
+172.17,T2,2.4.2.1,Aprobar la versión nueva del componente,sesion_finalizada,-,Motivo: manual · T1=completada · T2=completada

@@ -1,0 +1,77 @@
+﻿timestamp_seg,tarea,codigo_hta,nombre_item_hta,accion,etapa,detalle
+0.00,T1,1.1.1,Leer el enunciado completo del proyecto,sesion_iniciada,-,Participante Jayan Caceres Cuba · Modo webcam
+17.87,T1,1.1.1,Leer el enunciado completo del proyecto,clic_ui,-,Compositor Chat: Enviar mensaje
+17.88,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,etapa_desbloqueada,01,Etapa 01 desbloqueada
+23.26,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: Apache Avro
+23.28,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: format
+25.07,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: JSON
+25.09,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: format
+26.55,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: Apache Avro
+26.58,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: format
+27.74,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,01,Etapa 01 - Asunciones: 4 fuentes
+27.76,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,01,Ajuste en Etapa 01: producers
+31.32,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,01,Etapa 01 - Verificar: Verificar código y etapa
+31.36,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,01,Etapa 01 verificada (1/5 · estado: healthy)
+38.73,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Abrir mapa del pipeline
+47.11,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Ampliar mapa del pipeline
+50.90,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Cerrar vista ampliada
+52.31,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+52.32,T1,1.3.1.1,Emparejar la salida de un componente con la entrada del siguiente,etapa_desbloqueada,02,Etapa 02 desbloqueada (enlace automático 01 → 02)
+59.18,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Código: Editar código
+60.51,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Código: Ver resaltado
+61.79,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Código: Editar código
+62.69,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Código: Ver resaltado
+63.47,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Código: Editar código
+64.14,T1,1.2.2.3,Cotejar sus datos de salida frente a la necesidad de 1.2.1.1,clic_ui,02,Etapa 02 - Código: Editor de código 02_kafka_setup.sh
+65.16,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Código: Ver resaltado
+68.45,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: x2
+68.47,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: replication
+70.38,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: x1 (sin réplica)
+70.40,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: replication
+71.72,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,02,Etapa 02 - Asunciones: x2
+71.74,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: replication
+76.37,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,02,Ajuste en Etapa 02: consumerGroups
+76.38,T1,1.2.2.1,Leer la función principal del componente,clic_ui,02,Etapa 02 - Asunciones: 2 grupos independientes (RT + HDFS) 1 grupo compartido (compiten)
+79.48,T1,1.2.2.1,Leer la función principal del componente,clic_ui,02,Etapa 02 - Carga: Optimizar
+79.51,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,optimizacion_carga_aplicada,02,"Optimización de carga en Etapa 02: partitions, replication, consumerGroups"
+88.98,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,02,Etapa 02 - Verificar: Verificar código y etapa
+89.01,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,02,Etapa 02 verificada (2/5 · estado: healthy)
+93.00,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,clic_ui,04,Compositor Chat: ▲ Continuar con Etapa 04: Tiempo Real
+93.02,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,etapa_desbloqueada,04,Etapa paralela 04 desbloqueada (03 ∥ 04)
+102.16,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,clic_ui,04,Etapa 04 - Asunciones: 10 segundos
+102.19,T1,1.2.3.2,Precisar la instrucción actual con el requisito pendiente,asuncion_editada,04,Ajuste en Etapa 04: windowDuration
+107.44,T1,1.2.2.4,Consultar definiciones de términos técnicos desconocidos,clic_ui,04,Etapa 04 - Cabecera: Preguntar
+111.61,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+111.61,T1,1.3.2.2,Descartar enlaces incompatibles entre etapas,validacion_flujo_aviso,-,Escribe tu requerimiento o elige una sugerencia para continuar.
+114.93,T1,1.2.2.4,Consultar definiciones de términos técnicos desconocidos,clic_ui,04,Compositor Chat: ¿Cómo funciona esta etapa?
+114.95,T1,1.2.2.4,Consultar definiciones de términos técnicos desconocidos,pregunta_etapa,04,Pregunta anidada en Etapa 04
+122.37,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,04,Etapa 04 - Verificar: Verificar código y etapa
+122.40,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,04,Etapa 04 verificada (3/5 · estado: healthy)
+127.80,T1,1.2.1.2,Sintetizar en una frase el propósito del componente,clic_ui,-,Compositor Chat: Enviar mensaje
+127.81,T1,1.3.1.2,Bifurcar el recorrido ante objetivos paralelos,etapa_desbloqueada,03,Etapa paralela 03 desbloqueada (03 ∥ 04)
+135.77,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Ampliar mapa del pipeline
+140.44,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,-,Artefacto Mapa: Cerrar vista ampliada
+141.47,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,02,Artefacto Mapa: 02 | Mensajería (Kafka)
+141.48,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,etapa_enfocada,02,Inspección de Etapa 02
+143.51,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,03,Artefacto Mapa: 03 | Almacenamiento (HDFS)
+143.52,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,etapa_enfocada,03,Inspección de Etapa 03
+145.64,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,01,Artefacto Mapa: 01 | Ingesta (Productores)
+145.65,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,etapa_enfocada,01,Inspección de Etapa 01
+146.88,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,clic_ui,04,Artefacto Mapa: 04 | Tiempo Real (Streaming)
+146.89,T1,1.3.3.2,Ordenar la disposición visual de la arquitectura,etapa_enfocada,04,Inspección de Etapa 04
+149.94,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,clic_ui,03,Etapa 03 - Verificar: Verificar código y etapa
+149.99,T1,1.2.3.1,Aprobar la inclusión del componente en la arquitectura,etapa_verificada,03,Etapa 03 verificada (4/5 · estado: healthy)
+153.37,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,-,Compositor Chat: Enviar mensaje
+153.39,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,etapa_desbloqueada,05,Etapa final 05 desbloqueada (consolidación 5/5)
+158.40,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,clic_ui,05,Etapa 05 - Verificar: Verificar código y etapa
+158.43,T1,1.4.1.2,Contar las etapas con aprobación frente al total de necesidades,etapa_verificada,05,Etapa 05 verificada (5/5 · estado: healthy) — Cierre T1
+158.43,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,cambio_tarea_auto,05,T1 -> T2 (Tarea 1 completada 5/5 en 158.43 s · Inicia cronómetro de Tarea 2)
+163.24,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,clic_ui,02,Artefacto Mapa: 02 | Mensajería (Kafka)
+163.25,T2,2.1.1,Localizar el componente con observaciones dentro del diseño previo,etapa_enfocada,02,Inspección de Etapa 02
+165.37,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,clic_ui,02,Etapa 02 - Cabecera: Refinar prompt
+169.91,T2,2.3.2.1,Seleccionar una alternativa técnica concreta para el problema,clic_ui,02,Compositor Chat: Escalar ante carga crítica → 6 particiones y replicación factor 3
+169.92,T2,2.3.2.2,Contrastar la formulación inicial frente a la especificación nueva,intencion_refinada,02,Prompt refinado en Etapa 02
+176.09,T2,2.4.2.1,Aprobar la versión nueva del componente,clic_ui,02,Etapa 02 - Verificar: Re-verificar cambios
+176.13,T2,2.4.2.1,Aprobar la versión nueva del componente,etapa_verificada,02,Etapa 02 modificada re-confirmada en T2 (5/5 · estado: healthy)
+176.13,T2,2.4.2.1,Aprobar la versión nueva del componente,tarea_T2_completada,02,Tarea 2 completada al re-confirmar Etapa 02 modificada (17.70 s)
+187.87,T2,2.4.2.1,Aprobar la versión nueva del componente,sesion_finalizada,-,Motivo: manual · T1=completada · T2=completada
