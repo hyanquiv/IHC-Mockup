@@ -262,11 +262,11 @@
           </div>
         </section>
 
-        <!-- VISTA 2: DECIDIR (Criterios arquitectónicos con impacto en ev/s y consumo + salto a Descubrir) -->
+        <!-- VISTA 2: DECIDIR (Banco de pruebas gráfico de 3 ranuras + simulación dinámica + forzamiento cognitivo) -->
         <section id="decide-view" class="decide-view" aria-label="Vista Decidir" hidden>
           <div id="decide-empty-state" class="discover-empty-state" hidden>
             <p class="discover-empty-copy">
-              No hay ningún componente seleccionado en el flujo izquierdo. Haz clic en una etapa del panel izquierdo para configurar sus decisiones en <strong>Decidir</strong>.
+              No hay ningún componente seleccionado en el flujo izquierdo. Haz clic en una etapa del panel izquierdo para ensamblar y probar su arquitectura en <strong>Decidir</strong>.
             </p>
           </div>
 
@@ -279,49 +279,110 @@
                   <h3 id="decide-component-name" class="decide-component-name">Ingesta Básica</h3>
                 </div>
                 <p class="decide-header-hint">
-                  Elige una opción por criterio para ajustar este componente. Haz clic en cualquier palabra clave para consultar su tarjeta en <strong>Descubrir</strong>.
+                  Arrastra una ficha técnica a cada una de las 3 ranuras internas y observa cómo reacciona el flujo ante la carga del slider.
                 </p>
               </div>
 
-              <div class="decide-metrics-compare">
+              <div class="decide-current-badges">
                 <div class="decide-metric-box">
-                  <span class="decide-metric-label">Actual en flujo</span>
+                  <span class="decide-metric-label">En flujo izquierdo</span>
                   <div class="decide-metric-values">
                     <span id="decide-current-cap" class="decide-pill-cap">5,000 ev/s</span>
                     <span id="decide-current-res" class="decide-pill-res">25 CPU/RAM</span>
                   </div>
                 </div>
-                <span class="decide-metric-arrow" aria-hidden="true">→</span>
-                <div class="decide-metric-box is-projected">
-                  <span class="decide-metric-label">Con esta decisión</span>
+                <div class="decide-metric-box is-target">
+                  <span class="decide-metric-label">Carga objetivo</span>
                   <div class="decide-metric-values">
-                    <span id="decide-projected-cap" class="decide-pill-cap is-projected">5,000 ev/s</span>
-                    <span id="decide-projected-res" class="decide-pill-res is-projected">25 CPU/RAM</span>
+                    <span id="decide-target-load" class="decide-pill-cap is-projected">10,000 ev/s</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Criterios arquitectónicos de la fase -->
-            <div id="decide-criteria-list" class="decide-criteria-list"></div>
+            <!-- Mesa Gráfica: Diagrama de 3 ranuras con animación de flujo + Medidores de Trade-off en vivo -->
+            <div class="workbench-main-grid">
+              <section class="workbench-diagram-card" aria-label="Diagrama interno de 3 ranuras">
+                <div class="workbench-card-top">
+                  <span class="workbench-card-title">Flujo interno del componente</span>
+                  <span id="decide-slots-progress" class="count-pill">0 / 3 ranuras</span>
+                </div>
 
-            <!-- Forzamiento cognitivo breve + Botón Aplicar -->
-            <div class="decide-forcing-card">
+                <div id="decide-diagram" class="workbench-diagram"></div>
+
+                <div id="decide-symptom-bar" class="workbench-symptom-bar is-idle" role="status" aria-live="polite">
+                  Completa las 3 ranuras arrastrando fichas desde la bandeja inferior para iniciar la simulación de flujo.
+                </div>
+              </section>
+
+              <aside class="workbench-meters-card" aria-label="Medidores gráficos de trade-off">
+                <span class="workbench-card-title">Trade-off en vivo</span>
+
+                <div class="tradeoff-meter">
+                  <div class="tradeoff-meter-head">
+                    <span class="tradeoff-meter-label">Capacidad efectiva estimada</span>
+                    <strong id="meter-cap-value" class="tradeoff-meter-readout">Pendiente</strong>
+                  </div>
+                  <div class="tradeoff-bar-track">
+                    <div id="meter-cap-fill" class="tradeoff-bar-fill" style="width: 0%"></div>
+                    <div id="meter-cap-marker" class="tradeoff-target-marker" style="left: 50%" title="Carga actual del slider ev/s"></div>
+                  </div>
+                  <div class="tradeoff-bar-scale">
+                    <span>0</span>
+                    <span id="meter-target-caption">Objetivo: 10,000 ev/s</span>
+                    <span>20k</span>
+                  </div>
+                </div>
+
+                <div class="tradeoff-meter">
+                  <div class="tradeoff-meter-head">
+                    <span class="tradeoff-meter-label">Consumo de recursos (CPU/RAM)</span>
+                    <strong id="meter-res-value" class="tradeoff-meter-readout">Pendiente</strong>
+                  </div>
+                  <div class="tradeoff-bar-track">
+                    <div id="meter-res-fill" class="tradeoff-bar-fill is-res" style="width: 0%"></div>
+                  </div>
+                  <div class="tradeoff-bar-scale">
+                    <span>Ligero</span>
+                    <span>Equilibrado</span>
+                    <span>Costoso</span>
+                  </div>
+                </div>
+              </aside>
+            </div>
+
+            <!-- Bandeja de 6 Fichas Técnicas Arrastrables (Sin etiquetas de ev/s) -->
+            <section class="workbench-tray-card" aria-label="Bandeja de fichas técnicas arrastrables">
+              <div class="workbench-card-top">
+                <span class="workbench-card-title">Fichas técnicas arrastrables</span>
+                <span class="workbench-tray-hint">Arrastra cada ficha a su ranura correspondiente · Usa «? Ver concepto» para estudiar su analogía</span>
+              </div>
+              <div id="decide-chips-tray" class="workbench-chips-tray"></div>
+            </section>
+
+            <!-- Forzamiento Cognitivo: Diagnóstico obligatorio antes de Aplicar -->
+            <section id="decide-forcing-card" class="decide-forcing-card" aria-label="Verificación de diagnóstico">
               <div class="decide-forcing-main">
                 <div class="decide-forcing-header">
-                  <strong class="decide-forcing-title">¿Qué priorizas con esta configuración?</strong>
-                  <span class="decide-forcing-hint">Selecciona un criterio para habilitar la aplicación</span>
+                  <strong class="decide-forcing-title">Diagnóstico del flujo: ¿qué está ocurriendo en tu diagrama?</strong>
+                  <span id="decide-forcing-hint" class="decide-forcing-hint">Completa las 3 ranuras para habilitar el diagnóstico</span>
                 </div>
-                <div id="decide-justification-list" class="decide-justification-list" role="radiogroup" aria-label="Prioridad de la decisión"></div>
+                <div id="decide-diagnostic-list" class="decide-justification-list" role="radiogroup" aria-label="Diagnóstico del comportamiento del flujo"></div>
+                <div id="decide-socratic-box" class="decide-socratic-box" role="status" aria-live="polite" hidden>
+                  <p id="decide-socratic-text" class="decide-socratic-text"></p>
+                  <button type="button" id="decide-consult-analogy-btn" class="btn btn-secondary btn-sm" hidden>
+                    Consultar analogía en Descubrir
+                  </button>
+                </div>
               </div>
 
               <div class="decide-forcing-actions">
                 <span id="decide-apply-feedback" class="decide-apply-feedback" role="status" aria-live="polite" hidden></span>
                 <button type="button" id="apply-decision-btn" class="btn btn-primary" disabled>
-                  Aplicar decisión al componente
+                  Aplicar arquitectura al componente
                 </button>
               </div>
-            </div>
+            </section>
           </div>
         </section>
 

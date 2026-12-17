@@ -448,358 +448,288 @@
   }
 
   /* ------------------------------------------------------------------------
-     Catálogo de Decisiones Arquitectónicas por Tipo de Fase (Vista Decidir)
+     Catálogo del Banco de Pruebas Gráfico por Tipo de Fase (Vista Decidir)
+     3 ranuras internas + 6 fichas arrastrables (sin etiquetas de ev/s)
      ------------------------------------------------------------------------ */
 
-  const DECIDE_JUSTIFICATIONS = [
-    { id: "low-cost", label: "Menor consumo de recursos" },
-    { id: "max-capacity", label: "Máxima capacidad ante picos de carga" },
-    { id: "balanced", label: "Equilibrio latencia / orden" }
+  const DECIDE_DIAGNOSTICS = [
+    { id: "stable-low", label: "Flujo estable y bajo consumo" },
+    { id: "bottleneck", label: "Cuello de botella / saturación en el flujo" },
+    { id: "high-cost", label: "Soporta la carga pero con alto consumo CPU/RAM" }
   ];
 
-  const DECIDE_CATALOG = {
+  const CHIP_ICON_SVGS = {
+    code: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6.5 6.5L3 10L6.5 13.5M13.5 6.5L17 10L13.5 13.5M11.2 4.5L8.8 15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    binary: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="3.5" width="5.5" height="5.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/><rect x="11.5" y="3.5" width="5.5" height="5.5" rx="1.5" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="11" width="5.5" height="5.5" rx="1.5" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.5"/><rect x="11.5" y="11" width="5.5" height="5.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/></svg>`,
+    box: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 6.5L10 3L16.5 6.5V13.5L10 17L3.5 13.5V6.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M3.5 6.5L10 10L16.5 6.5M10 10V17" stroke="currentColor" stroke-width="1.5"/></svg>`,
+    layers: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 7L10 3.5L17 7L10 10.5L3 7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 10.5L10 14L17 10.5M3 13.8L10 17.3L17 13.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    split: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10H9.5M9.5 10L15.5 5.5M9.5 10L15.5 14.5M13 5.5H16V8.5M13 14.5H16V11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    shield: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.75L16 5.25V9.8C16 13.4 13.45 16.45 10 17.5C6.55 16.45 4 13.4 4 9.8V5.25L10 2.75Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+    clock: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.75" stroke="currentColor" stroke-width="1.5"/><path d="M10 6.5V10L12.75 11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+    bolt: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M11 2.5L4.5 11H9.8L8.8 17.5L15.5 9H10.2L11 2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`
+  };
+
+  const DECIDE_WORKBENCH = {
     Ingesta: {
-      baseCapacity: 2000,
-      baseResource: 10,
-      criteria: [
+      slots: ["1. Serialización", "2. Agrupación", "3. Reparto / Particiones"],
+      chips: [
         {
-          id: "ing-fmt",
-          title: "1. Formato de serialización y empaquetado",
-          options: [
-            {
-              id: "json",
-              name: "JSON estándar",
-              deltaCapacity: 1500,
-              deltaResource: 5,
-              segments: [
-                "Lectura legible con menor compresión vía ",
-                { label: "serialización y esquemas", target: "ing-serializacion" },
-                "."
-              ]
-            },
-            {
-              id: "avro",
-              name: "Binario Avro + esquema",
-              deltaCapacity: 4500,
-              deltaResource: 15,
-              segments: [
-                "Mensajes compactos con ",
-                { label: "validación de esquema", target: "ing-esquemas" },
-                " estricta."
-              ]
-            },
-            {
-              id: "proto",
-              name: "Protobuf + micro-lotes",
-              deltaCapacity: 7000,
-              deltaResource: 25,
-              segments: [
-                "Empaquetado veloz con ",
-                { label: "compresión por lotes", target: "ing-lotes" },
-                " en red."
-              ]
-            }
-          ]
+          id: "ing-json",
+          slotIndex: 0,
+          name: "JSON Plano",
+          icon: "code",
+          keywordTarget: "ing-serializacion",
+          capacity: 2000,
+          resourceCost: 8,
+          symptom: "Cola creciendo: alta sobrecarga de red por mensajes de texto sin comprimir"
         },
         {
-          id: "ing-adm",
-          title: "2. Admisión y control de picos",
-          options: [
-            {
-              id: "direct",
-              name: "Admisión directa",
-              deltaCapacity: 1500,
-              deltaResource: 10,
-              segments: [
-                "Entrada simple por ",
-                { label: "conectores de entrada", target: "ing-conectores" },
-                " sin buffer extra."
-              ]
-            },
-            {
-              id: "buffer",
-              name: "Buffer elástico en memoria",
-              deltaCapacity: 5000,
-              deltaResource: 20,
-              segments: [
-                "Absorbe ráfagas con ",
-                { label: "buffer de entrada", target: "ing-buffer" },
-                " y ",
-                { label: "contrapresión", target: "ing-contrapresion" },
-                "."
-              ]
-            },
-            {
-              id: "resilient",
-              name: "Admisión paralela + DLQ",
-              deltaCapacity: 8000,
-              deltaResource: 35,
-              segments: [
-                "Protege el flujo con ",
-                { label: "políticas de reintento", target: "ing-reintentos" },
-                " y ",
-                { label: "cola de errores (DLQ)", target: "ing-dlq" },
-                "."
-              ]
-            }
-          ]
+          id: "ing-avro",
+          slotIndex: 0,
+          name: "Avro Binario",
+          icon: "binary",
+          keywordTarget: "ing-esquemas",
+          capacity: 5500,
+          resourceCost: 16,
+          symptom: null
+        },
+        {
+          id: "ing-single",
+          slotIndex: 1,
+          name: "Envío individual",
+          icon: "box",
+          keywordTarget: "ing-buffer",
+          capacity: 1500,
+          resourceCost: 7,
+          symptom: "Acumulación en entrada: enviar evento por evento satura los paquetes de red"
+        },
+        {
+          id: "ing-batch",
+          slotIndex: 1,
+          name: "Micro-lotes + Compresión",
+          icon: "layers",
+          keywordTarget: "ing-lotes",
+          capacity: 5500,
+          resourceCost: 18,
+          symptom: null
+        },
+        {
+          id: "ing-1part",
+          slotIndex: 2,
+          name: "1 Partición fija",
+          icon: "bolt",
+          keywordTarget: "ing-conectores",
+          capacity: 1500,
+          resourceCost: 10,
+          symptom: "Embudo en salida: un único carril limita la entrega hacia el siguiente bloque"
+        },
+        {
+          id: "ing-keypart",
+          slotIndex: 2,
+          name: "Clave de reparto",
+          icon: "split",
+          keywordTarget: "ing-contrapresion",
+          capacity: 6000,
+          resourceCost: 32,
+          symptom: null
         }
       ]
     },
 
     Streaming: {
-      baseCapacity: 4000,
-      baseResource: 15,
-      criteria: [
+      slots: ["1. Ventana Temporal", "2. Tolerancia a Fallos", "3. Paralelismo"],
+      chips: [
         {
-          id: "str-part",
-          title: "1. Paralelismo de particiones",
-          options: [
-            {
-              id: "p3",
-              name: "3 particiones base",
-              deltaCapacity: 3500,
-              deltaResource: 15,
-              segments: [
-                "Orden estricto por entidad mediante ",
-                { label: "particionado por clave", target: "str-clave" },
-                "."
-              ]
-            },
-            {
-              id: "p8",
-              name: "8 particiones balanceadas",
-              deltaCapacity: 7500,
-              deltaResource: 30,
-              segments: [
-                "Escala ",
-                { label: "tópicos y particiones", target: "str-particiones" },
-                " evitando ",
-                { label: "particiones calientes", target: "str-hot" },
-                "."
-              ]
-            },
-            {
-              id: "p16",
-              name: "16 particiones + grupo amplio",
-              deltaCapacity: 12000,
-              deltaResource: 45,
-              segments: [
-                "Máxima lectura paralela con ",
-                { label: "grupos de consumidores", target: "str-grupos" },
-                "."
-              ]
-            }
-          ]
+          id: "str-raw-read",
+          slotIndex: 0,
+          name: "Lectura sin control",
+          icon: "clock",
+          keywordTarget: "str-offsets",
+          capacity: 2000,
+          resourceCost: 10,
+          symptom: "Flujo irregular: la ausencia de control de offsets genera retrasos y relecturas"
         },
         {
-          id: "str-rep",
-          title: "2. Replicación y control de lectura",
-          options: [
-            {
-              id: "rf1",
-              name: "Réplica única (RF=1)",
-              deltaCapacity: 2000,
-              deltaResource: 5,
-              segments: [
-                "Menor costo usando ",
-                { label: "offsets de lectura", target: "str-offsets" },
-                " estándar."
-              ]
-            },
-            {
-              id: "rf2",
-              name: "Replicación doble (RF=2)",
-              deltaCapacity: 3500,
-              deltaResource: 15,
-              segments: [
-                "Equilibrio en ",
-                { label: "retención y replicación", target: "str-durabilidad" },
-                " entre nodos."
-              ]
-            },
-            {
-              id: "rf3",
-              name: "Alta disponibilidad (RF=3)",
-              deltaCapacity: 4000,
-              deltaResource: 25,
-              segments: [
-                "Máxima tolerancia con ",
-                { label: "replicación entre brokers", target: "str-replicacion" },
-                "."
-              ]
-            }
-          ]
+          id: "str-offsets",
+          slotIndex: 0,
+          name: "Offsets + Retención",
+          icon: "layers",
+          keywordTarget: "str-durabilidad",
+          capacity: 5500,
+          resourceCost: 16,
+          symptom: null
+        },
+        {
+          id: "str-rf1",
+          slotIndex: 1,
+          name: "Réplica única (RF=1)",
+          icon: "box",
+          keywordTarget: "str-hot",
+          capacity: 2000,
+          resourceCost: 8,
+          symptom: "Saturación de nodo: un único broker concentra todas las escrituras del tópico"
+        },
+        {
+          id: "str-rf3",
+          slotIndex: 1,
+          name: "Replicación ISR (RF=3)",
+          icon: "shield",
+          keywordTarget: "str-replicacion",
+          capacity: 5500,
+          resourceCost: 22,
+          symptom: null
+        },
+        {
+          id: "str-single-cons",
+          slotIndex: 2,
+          name: "Consumidor único",
+          icon: "bolt",
+          keywordTarget: "str-clave",
+          capacity: 1500,
+          resourceCost: 10,
+          symptom: "Cola en aumento: un solo consumidor no logra drenar las particiones a tiempo"
+        },
+        {
+          id: "str-group",
+          slotIndex: 2,
+          name: "Grupo multi-partición",
+          icon: "split",
+          keywordTarget: "str-grupos",
+          capacity: 6500,
+          resourceCost: 30,
+          symptom: null
         }
       ]
     },
 
     Procesamiento: {
-      baseCapacity: 3000,
-      baseResource: 15,
-      criteria: [
+      slots: ["1. Lectura / Caché", "2. Transformación", "3. Ejecución"],
+      chips: [
         {
-          id: "prc-win",
-          title: "1. Estrategia de ventanas temporales",
-          options: [
-            {
-              id: "tumbling",
-              name: "Ventanas fijas",
-              deltaCapacity: 3500,
-              deltaResource: 15,
-              segments: [
-                "Agregación periódica ligera usando ",
-                { label: "ventanas temporales", target: "prc-ventanas" },
-                "."
-              ]
-            },
-            {
-              id: "sliding",
-              name: "Ventanas deslizantes",
-              deltaCapacity: 7000,
-              deltaResource: 30,
-              segments: [
-                "Cálculo continuo con ",
-                { label: "ventanas fijas y deslizantes", target: "prc-sliding" },
-                "."
-              ]
-            },
-            {
-              id: "wm",
-              name: "Paralelo con Watermarks",
-              deltaCapacity: 11500,
-              deltaResource: 45,
-              segments: [
-                "Alto rendimiento con ",
-                { label: "watermarks", target: "prc-watermarks" },
-                " para eventos tardíos."
-              ]
-            }
-          ]
+          id: "prc-rigid",
+          slotIndex: 0,
+          name: "Ventana rígida simple",
+          icon: "clock",
+          keywordTarget: "prc-ventanas",
+          capacity: 2000,
+          resourceCost: 10,
+          symptom: "Retención en entrada: ventanas rígidas bloquean la emisión con datos tardíos"
         },
         {
-          id: "prc-state",
-          title: "2. Manejo de estado y exactitud",
-          options: [
-            {
-              id: "stateless",
-              name: "Sin estado (Stateless)",
-              deltaCapacity: 3500,
-              deltaResource: 15,
-              segments: [
-                "Transformaciones directas con mínimo uso de memoria."
-              ]
-            },
-            {
-              id: "checkpoint",
-              name: "Estado + Checkpoints",
-              deltaCapacity: 4500,
-              deltaResource: 25,
-              segments: [
-                "Asegura ",
-                { label: "procesamiento con estado", target: "prc-estado" },
-                " con ",
-                { label: "checkpoints distribuidos", target: "prc-checkpoints" },
-                "."
-              ]
-            },
-            {
-              id: "exact",
-              name: "Entrega exacta (Exactly-Once)",
-              deltaCapacity: 3500,
-              deltaResource: 35,
-              segments: [
-                "Consistencia estricta sin duplicados vía ",
-                { label: "entrega exacta", target: "prc-exact" },
-                "."
-              ]
-            }
-          ]
+          id: "prc-wm",
+          slotIndex: 0,
+          name: "Watermarks + Caché",
+          icon: "layers",
+          keywordTarget: "prc-watermarks",
+          capacity: 5500,
+          resourceCost: 16,
+          symptom: null
+        },
+        {
+          id: "prc-stateless",
+          slotIndex: 1,
+          name: "Recálculo completo",
+          icon: "code",
+          keywordTarget: "prc-sliding",
+          capacity: 2000,
+          resourceCost: 10,
+          symptom: "Sobrecarga de cómputo: recalcular todo el histórico frena cada ventana"
+        },
+        {
+          id: "prc-stateful",
+          slotIndex: 1,
+          name: "Estado incremental",
+          icon: "binary",
+          keywordTarget: "prc-estado",
+          capacity: 5500,
+          resourceCost: 20,
+          symptom: null
+        },
+        {
+          id: "prc-seq",
+          slotIndex: 2,
+          name: "Hilo secuencial",
+          icon: "bolt",
+          keywordTarget: "prc-checkpoints",
+          capacity: 1500,
+          resourceCost: 10,
+          symptom: "Cuello de botella de CPU: la ejecución en un solo hilo detiene la tubería"
+        },
+        {
+          id: "prc-parallel",
+          slotIndex: 2,
+          name: "Paralelo + Exactly-Once",
+          icon: "split",
+          keywordTarget: "prc-exact",
+          capacity: 6500,
+          resourceCost: 32,
+          symptom: null
         }
       ]
     },
 
     Almacenamiento: {
-      baseCapacity: 2500,
-      baseResource: 10,
-      criteria: [
+      slots: ["1. Formato en Disco", "2. Replicación", "3. Particionado"],
+      chips: [
         {
-          id: "alm-fmt",
-          title: "1. Formato físico y organización",
-          options: [
-            {
-              id: "raw",
-              name: "Filas estándar",
-              deltaCapacity: 2500,
-              deltaResource: 10,
-              segments: [
-                "Persistencia directa sin optimizar ",
-                { label: "formatos columnares", target: "alm-formatos" },
-                "."
-              ]
-            },
-            {
-              id: "parquet",
-              name: "Parquet + particionado",
-              deltaCapacity: 5500,
-              deltaResource: 25,
-              segments: [
-                "Consultas rápidas con ",
-                { label: "particionado físico", target: "alm-particionado" },
-                "."
-              ]
-            },
-            {
-              id: "compact",
-              name: "Parquet + compactación",
-              deltaCapacity: 9500,
-              deltaResource: 40,
-              segments: [
-                "Bloques óptimos de disco mediante ",
-                { label: "compactación de archivos", target: "alm-compactacion" },
-                "."
-              ]
-            }
-          ]
+          id: "alm-rows",
+          slotIndex: 0,
+          name: "Filas sin compactar",
+          icon: "code",
+          keywordTarget: "alm-compactacion",
+          capacity: 2000,
+          resourceCost: 10,
+          symptom: "Disco congestionado: miles de ficheros pequeños saturan las operaciones I/O"
         },
         {
-          id: "alm-write",
-          title: "2. Estrategia de escritura y retención",
-          options: [
-            {
-              id: "single",
-              name: "Escritura continua simple",
-              deltaCapacity: 1500,
-              deltaResource: 10,
-              segments: [
-                "Volcado directo dentro de las ",
-                { label: "estrategias de escritura", target: "alm-escritura" },
-                "."
-              ]
-            },
-            {
-              id: "micro",
-              name: "Micro-lotes balanceados",
-              deltaCapacity: 5000,
-              deltaResource: 20,
-              segments: [
-                "Multiplica ev/s usando ",
-                { label: "escritura en micro-lotes", target: "alm-microlotes" },
-                "."
-              ]
-            },
-            {
-              id: "tiered",
-              name: "Micro-lotes + ciclo de vida",
-              deltaCapacity: 7000,
-              deltaResource: 30,
-              segments: [
-                "Alta escritura con ",
-                { label: "retención y ciclo de vida", target: "alm-retencion" },
-                " por capas."
-              ]
-            }
-          ]
+          id: "alm-parquet",
+          slotIndex: 0,
+          name: "Columnar Parquet",
+          icon: "binary",
+          keywordTarget: "alm-formatos",
+          capacity: 5500,
+          resourceCost: 16,
+          symptom: null
+        },
+        {
+          id: "alm-single",
+          slotIndex: 1,
+          name: "Escritura 1 a 1",
+          icon: "box",
+          keywordTarget: "alm-escritura",
+          capacity: 1500,
+          resourceCost: 8,
+          symptom: "Cola de escritura: confirmar cada registro individual bloquea el almacenamiento"
+        },
+        {
+          id: "alm-micro",
+          slotIndex: 1,
+          name: "Micro-lotes replicados",
+          icon: "shield",
+          keywordTarget: "alm-microlotes",
+          capacity: 5500,
+          resourceCost: 20,
+          symptom: null
+        },
+        {
+          id: "alm-flat",
+          slotIndex: 2,
+          name: "Directorio único plano",
+          icon: "layers",
+          keywordTarget: "alm-retencion",
+          capacity: 1500,
+          resourceCost: 10,
+          symptom: "Contención en disco: todas las escrituras compiten sobre la misma ruta física"
+        },
+        {
+          id: "alm-part",
+          slotIndex: 2,
+          name: "Particionado físico",
+          icon: "split",
+          keywordTarget: "alm-particionado",
+          capacity: 6500,
+          resourceCost: 30,
+          symptom: null
         }
       ]
     }
@@ -828,7 +758,9 @@
     activeNodeUid: "node-1",
     rightView: "discover", // "discover" | "decide" | "chat"
     lastNonChatView: "discover",
-    decideDraftByNode: {}, // { [nodeUid]: { phaseType, selections: { [criterionId]: optionId }, justificationId: string | null } }
+    decideDraftByNode: {}, // { [nodeUid]: { phaseType, slots: [id|null, id|null, id|null], selectedDiagnostic: string|null, diagnosticPassed: boolean } }
+    decideDragSession: null, // Active interact.js drag session for Decidir chips
+    decideConsultTargetCardId: null,
     returnToDecide: null, // null | { nodeUid: string, phaseType: string }
     keywordJumpHighlightCardId: null,
     keywordJumpTimer: null,
@@ -904,10 +836,22 @@
     decideComponentName: document.getElementById("decide-component-name"),
     decideCurrentCap: document.getElementById("decide-current-cap"),
     decideCurrentRes: document.getElementById("decide-current-res"),
-    decideProjectedCap: document.getElementById("decide-projected-cap"),
-    decideProjectedRes: document.getElementById("decide-projected-res"),
-    decideCriteriaList: document.getElementById("decide-criteria-list"),
-    decideJustificationList: document.getElementById("decide-justification-list"),
+    decideTargetLoad: document.getElementById("decide-target-load"),
+    decideSlotsProgress: document.getElementById("decide-slots-progress"),
+    decideDiagram: document.getElementById("decide-diagram"),
+    decideSymptomBar: document.getElementById("decide-symptom-bar"),
+    meterCapValue: document.getElementById("meter-cap-value"),
+    meterCapFill: document.getElementById("meter-cap-fill"),
+    meterCapMarker: document.getElementById("meter-cap-marker"),
+    meterTargetCaption: document.getElementById("meter-target-caption"),
+    meterResValue: document.getElementById("meter-res-value"),
+    meterResFill: document.getElementById("meter-res-fill"),
+    decideChipsTray: document.getElementById("decide-chips-tray"),
+    decideForcingHint: document.getElementById("decide-forcing-hint"),
+    decideDiagnosticList: document.getElementById("decide-diagnostic-list"),
+    decideSocraticBox: document.getElementById("decide-socratic-box"),
+    decideSocraticText: document.getElementById("decide-socratic-text"),
+    decideConsultAnalogyBtn: document.getElementById("decide-consult-analogy-btn"),
     decideApplyFeedback: document.getElementById("decide-apply-feedback"),
     applyDecisionBtn: document.getElementById("apply-decision-btn"),
 
@@ -1601,93 +1545,116 @@
   }
 
   /* ------------------------------------------------------------------------
-     Vista Decidir: Decisiones Arquitectónicas, Forzamiento y Salto a Descubrir
+     Vista Decidir: Mesa Gráfica de 3 Ranuras, Simulación Dinámica y Forzamiento
      ------------------------------------------------------------------------ */
 
   function getOrCreateDecideDraft(node) {
-    const phaseCatalog = DECIDE_CATALOG[node.phaseType];
     const existing = state.decideDraftByNode[node.uid];
     if (existing && existing.phaseType === node.phaseType) {
       return existing;
     }
 
-    const selections = {};
-    if (phaseCatalog) {
-      phaseCatalog.criteria.forEach((criterion) => {
-        selections[criterion.id] = criterion.options[0].id;
-      });
-    }
-
     const draft = {
       phaseType: node.phaseType,
-      selections,
-      justificationId: null
+      slots: [null, null, null],
+      selectedDiagnostic: null,
+      diagnosticPassed: false
     };
     state.decideDraftByNode[node.uid] = draft;
     return draft;
   }
 
-  function computeProjectedDecideMetrics(phaseType, draft) {
-    const phaseCatalog = DECIDE_CATALOG[phaseType];
-    if (!phaseCatalog) {
-      return { capacity: 5000, resourceCost: 25 };
-    }
-
-    let capacity = phaseCatalog.baseCapacity;
-    let resourceCost = phaseCatalog.baseResource;
-
-    phaseCatalog.criteria.forEach((criterion) => {
-      const selectedId = draft.selections[criterion.id];
-      const opt = criterion.options.find((o) => o.id === selectedId) || criterion.options[0];
-      if (opt) {
-        capacity += opt.deltaCapacity;
-        resourceCost += opt.deltaResource;
-      }
-    });
-
-    return { capacity, resourceCost };
+  function findDecideChip(phaseType, chipId) {
+    const wb = DECIDE_WORKBENCH[phaseType];
+    if (!wb || !chipId) return null;
+    return wb.chips.find((c) => c.id === chipId) || null;
   }
 
-  function buildDecideOptionDescription(segments, phaseType) {
-    const p = document.createElement("p");
-    p.className = "decide-option-desc";
+  function evaluateDecideSimulation(phaseType, draft) {
+    const wb = DECIDE_WORKBENCH[phaseType];
+    if (!wb) return null;
 
-    segments.forEach((seg) => {
-      if (typeof seg === "string") {
-        p.appendChild(document.createTextNode(seg));
-      } else {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "keyword-chip";
-        btn.dataset.keywordTarget = seg.target;
-        btn.dataset.decideKeyword = "true";
-        btn.textContent = seg.label;
+    const placedChips = draft.slots.map((id) => findDecideChip(phaseType, id));
+    const filledCount = placedChips.filter(Boolean).length;
+    const ready = filledCount === 3;
 
-        const phaseState = state.discoverByPhase[phaseType];
-        if (
-          phaseState &&
-          (phaseState.canvasCards.some((c) => c.id === seg.target) ||
-            phaseState.storedCardIds.includes(seg.target) ||
-            phaseState.exploredKeywords.includes(seg.target))
-        ) {
-          btn.classList.add("is-explored");
-        }
+    if (!ready) {
+      return {
+        ready: false,
+        filledCount,
+        placedChips
+      };
+    }
 
-        btn.addEventListener("click", (event) => {
-          event.stopPropagation();
-          jumpFromDecideToDiscover(seg.target);
-        });
+    const effectiveCapacity = placedChips.reduce((sum, c) => sum + c.capacity, 0);
+    const resourceCost = placedChips.reduce((sum, c) => sum + c.resourceCost, 0);
+    const targetLoad = state.loadEvs;
+    const isBottleneck = effectiveCapacity < targetLoad;
+    const isHighCost = !isBottleneck && resourceCost > 55;
+    const actualDiagnostic = isBottleneck ? "bottleneck" : isHighCost ? "high-cost" : "stable-low";
 
-        p.appendChild(btn);
+    // Identificar la ranura cuello de botella (menor capacidad o con síntoma activo)
+    let bottleneckSlotIndex = 0;
+    let lowestCap = Infinity;
+    placedChips.forEach((chip, idx) => {
+      if (chip.capacity < lowestCap) {
+        lowestCap = chip.capacity;
+        bottleneckSlotIndex = idx;
       }
     });
 
-    return p;
+    // Identificar la ranura de mayor consumo CPU/RAM
+    let costliestSlotIndex = 0;
+    let highestCost = -1;
+    placedChips.forEach((chip, idx) => {
+      if (chip.resourceCost > highestCost) {
+        highestCost = chip.resourceCost;
+        costliestSlotIndex = idx;
+      }
+    });
+
+    const bottleneckChip = placedChips[bottleneckSlotIndex];
+    const costliestChip = placedChips[costliestSlotIndex];
+
+    let symptomTone = "is-ok";
+    let symptomText =
+      "● Flujo fluido y equilibrado: los paquetes atraviesan las 3 etapas sin colas acumuladas ni sobrecarga.";
+
+    if (isBottleneck) {
+      symptomTone = "is-bottleneck";
+      const physicalSymptom =
+        bottleneckChip.symptom || "Cola creciendo por capacidad insuficiente frente al ritmo de llegada";
+      symptomText = `⚠ [${wb.slots[bottleneckSlotIndex]}] ${physicalSymptom}.`;
+    } else if (isHighCost) {
+      symptomTone = "is-cost";
+      symptomText = `▲ Flujo sin colas a ${formatEvs(targetLoad)}, pero se observa uso intensivo de CPU/RAM en [${wb.slots[costliestSlotIndex]}].`;
+    }
+
+    const resourceLevel = resourceCost <= 35 ? "Ligero" : resourceCost <= 55 ? "Equilibrado" : "Costoso";
+
+    return {
+      ready: true,
+      filledCount,
+      placedChips,
+      effectiveCapacity,
+      resourceCost,
+      resourceLevel,
+      targetLoad,
+      isBottleneck,
+      isHighCost,
+      actualDiagnostic,
+      bottleneckSlotIndex,
+      costliestSlotIndex,
+      bottleneckChip,
+      costliestChip,
+      symptomTone,
+      symptomText
+    };
   }
 
   function renderDecideView() {
     const activeNode = getActiveNode();
-    if (!activeNode || !DECIDE_CATALOG[activeNode.phaseType]) {
+    if (!activeNode || !DECIDE_WORKBENCH[activeNode.phaseType]) {
       els.decideEmptyState.hidden = false;
       els.decideWorkspace.hidden = true;
       return;
@@ -1697,116 +1664,369 @@
     els.decideWorkspace.hidden = false;
 
     const phaseType = activeNode.phaseType;
-    const phaseCatalog = DECIDE_CATALOG[phaseType];
+    const wb = DECIDE_WORKBENCH[phaseType];
     const draft = getOrCreateDecideDraft(activeNode);
-    const projected = computeProjectedDecideMetrics(phaseType, draft);
+    const sim = evaluateDecideSimulation(phaseType, draft);
 
+    // Si cambió el slider ev/s y el diagnóstico previo ya no coincide con el estado real, revalidar
+    if (sim.ready && draft.diagnosticPassed && draft.selectedDiagnostic !== sim.actualDiagnostic) {
+      draft.selectedDiagnostic = null;
+      draft.diagnosticPassed = false;
+    }
+
+    // 1. Cabecera contextual
     els.decidePhaseBadge.textContent = phaseType;
     els.decidePhaseBadge.className = `phase-type-badge ${PHASE_CLASS_MAP[phaseType] || ""}`;
     els.decideComponentName.textContent = activeNode.name;
     els.decideCurrentCap.textContent = formatEvs(activeNode.capacity);
     els.decideCurrentRes.textContent = `${activeNode.resourceCost} CPU/RAM`;
-    els.decideProjectedCap.textContent = formatEvs(projected.capacity);
-    els.decideProjectedRes.textContent = `${projected.resourceCost} CPU/RAM`;
+    els.decideTargetLoad.textContent = formatEvs(state.loadEvs);
+    els.decideSlotsProgress.textContent = `${sim.filledCount} / 3 ranuras`;
 
-    // Render criteria cards
-    els.decideCriteriaList.innerHTML = "";
-    phaseCatalog.criteria.forEach((criterion, idx) => {
-      const criterionEl = document.createElement("section");
-      criterionEl.className = "decide-criterion-card";
-      criterionEl.dataset.criterionId = criterion.id;
+    // 2. Diagrama de 3 ranuras conectadas con animación de flujo
+    els.decideDiagram.innerHTML = "";
+    wb.slots.forEach((slotLabel, idx) => {
+      const chip = sim.placedChips[idx];
+      const slotEl = document.createElement("div");
+      slotEl.className = "workbench-slot";
+      slotEl.dataset.slotIndex = String(idx);
+
+      if (chip) {
+        slotEl.classList.add("is-filled");
+        if (sim.ready) {
+          if (sim.isBottleneck && idx === sim.bottleneckSlotIndex) {
+            slotEl.classList.add("is-sim-bottleneck");
+          } else if (sim.isHighCost && idx === sim.costliestSlotIndex) {
+            slotEl.classList.add("is-sim-cost");
+          } else if (!sim.isBottleneck) {
+            slotEl.classList.add("is-sim-ok");
+          }
+        }
+      }
 
       const header = document.createElement("div");
-      header.className = "decide-criterion-header";
-      header.innerHTML = `
-        <h4 class="decide-criterion-title">${escapeHtml(criterion.title)}</h4>
-        <span class="decide-criterion-step">Criterio ${idx + 1} de ${phaseCatalog.criteria.length}</span>
-      `;
-      criterionEl.appendChild(header);
+      header.className = "slot-header";
+      header.innerHTML = `<span class="slot-label">${escapeHtml(slotLabel)}</span>`;
 
-      const grid = document.createElement("div");
-      grid.className = "decide-options-grid";
-
-      criterion.options.forEach((opt) => {
-        const isSelected = draft.selections[criterion.id] === opt.id;
-        const card = document.createElement("div");
-        card.className = "decide-option-card";
-        if (isSelected) card.classList.add("is-selected");
-        card.dataset.criterionId = criterion.id;
-        card.dataset.optionId = opt.id;
-        card.setAttribute("role", "radio");
-        card.setAttribute("aria-checked", String(isSelected));
-        card.setAttribute("tabindex", "0");
-
-        const top = document.createElement("div");
-        top.className = "decide-option-top";
-        top.innerHTML = `
-          <span class="decide-option-name">${escapeHtml(opt.name)}</span>
-          <span class="decide-option-check" aria-hidden="true">✓</span>
-        `;
-
-        const desc = buildDecideOptionDescription(opt.segments, phaseType);
-
-        const impacts = document.createElement("div");
-        impacts.className = "decide-option-impacts";
-        impacts.innerHTML = `
-          <span class="impact-badge is-cap">+${Number(opt.deltaCapacity).toLocaleString("en-US")} ev/s</span>
-          <span class="impact-badge is-res">+${opt.deltaResource} CPU/RAM</span>
-        `;
-
-        card.appendChild(top);
-        card.appendChild(desc);
-        card.appendChild(impacts);
-
-        const selectOption = () => {
-          draft.selections[criterion.id] = opt.id;
+      if (chip) {
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "slot-remove-btn";
+        removeBtn.title = "Retirar ficha de esta ranura";
+        removeBtn.setAttribute("aria-label", `Retirar ${chip.name}`);
+        removeBtn.textContent = "✕";
+        removeBtn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          draft.slots[idx] = null;
+          draft.selectedDiagnostic = null;
+          draft.diagnosticPassed = false;
           els.decideApplyFeedback.hidden = true;
           renderDecideView();
-        };
-
-        card.addEventListener("click", (event) => {
-          if (event.target.closest(".keyword-chip")) return;
-          selectOption();
         });
+        header.appendChild(removeBtn);
+      }
 
-        card.addEventListener("keydown", (event) => {
-          if (event.target.closest(".keyword-chip")) return;
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            selectOption();
+      slotEl.appendChild(header);
+
+      if (!chip) {
+        const placeholder = document.createElement("div");
+        placeholder.className = "slot-placeholder";
+        placeholder.textContent = "Arrastra una ficha aquí";
+        slotEl.appendChild(placeholder);
+      } else {
+        const body = document.createElement("div");
+        body.className = "slot-placed-chip";
+        body.innerHTML = `
+          <div class="slot-chip-row">
+            <span class="chip-icon-wrap">${CHIP_ICON_SVGS[chip.icon] || CHIP_ICON_SVGS.box}</span>
+            <span class="slot-chip-name">${escapeHtml(chip.name)}</span>
+          </div>
+        `;
+
+        if (sim.ready && sim.isBottleneck && idx === sim.bottleneckSlotIndex) {
+          const cong = document.createElement("div");
+          cong.className = "slot-congestion-wrap";
+          cong.innerHTML = `
+            <span class="slot-congestion-label">Cola saturada</span>
+            <div class="slot-congestion-track"><div class="slot-congestion-fill"></div></div>
+          `;
+          body.appendChild(cong);
+        }
+
+        const conceptBtn = document.createElement("button");
+        conceptBtn.type = "button";
+        conceptBtn.className = "concept-link-btn";
+        conceptBtn.dataset.keywordTarget = chip.keywordTarget;
+        conceptBtn.textContent = "? Ver concepto";
+        conceptBtn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          jumpFromDecideToDiscover(chip.keywordTarget);
+        });
+        body.appendChild(conceptBtn);
+
+        slotEl.appendChild(body);
+      }
+
+      els.decideDiagram.appendChild(slotEl);
+
+      // Conector animado entre ranura idx y ranura idx+1
+      if (idx < wb.slots.length - 1) {
+        const connEl = document.createElement("div");
+        connEl.className = "workbench-connector";
+        connEl.dataset.connectorIndex = String(idx);
+
+        if (sim.ready) {
+          if (sim.isBottleneck && (idx === sim.bottleneckSlotIndex - 1 || idx === sim.bottleneckSlotIndex)) {
+            connEl.classList.add("is-congested");
+          } else if (sim.isHighCost) {
+            connEl.classList.add("is-cost-flow");
+          } else {
+            connEl.classList.add("is-flowing");
           }
-        });
+        }
 
-        grid.appendChild(card);
-      });
-
-      criterionEl.appendChild(grid);
-      els.decideCriteriaList.appendChild(criterionEl);
+        connEl.innerHTML = `
+          <div class="wb-conn-track">
+            <div class="wb-conn-line"></div>
+            <span class="wb-packet p1" aria-hidden="true"></span>
+            <span class="wb-packet p2" aria-hidden="true"></span>
+            <span class="wb-packet p3" aria-hidden="true"></span>
+            <span class="wb-conn-arrow" aria-hidden="true">▸</span>
+          </div>
+        `;
+        els.decideDiagram.appendChild(connEl);
+      }
     });
 
-    // Render brief cognitive forcing justification selector
-    els.decideJustificationList.innerHTML = "";
-    DECIDE_JUSTIFICATIONS.forEach((item) => {
-      const isSelected = draft.justificationId === item.id;
+    // Barra de síntoma físico observable
+    if (!sim.ready) {
+      els.decideSymptomBar.className = "workbench-symptom-bar is-idle";
+      els.decideSymptomBar.textContent =
+        "Completa las 3 ranuras arrastrando fichas desde la bandeja inferior para iniciar la simulación de flujo.";
+    } else {
+      els.decideSymptomBar.className = `workbench-symptom-bar ${sim.symptomTone}`;
+      els.decideSymptomBar.textContent = sim.symptomText;
+    }
+
+    // 3. Medidores gráficos de Trade-off en vivo
+    const markerPct = Math.min(100, Math.max(4, Math.round((state.loadEvs / 20000) * 100)));
+    els.meterCapMarker.style.left = `${markerPct}%`;
+    els.meterTargetCaption.textContent = `Objetivo: ${formatEvs(state.loadEvs)}`;
+
+    if (!sim.ready) {
+      els.meterCapValue.textContent = "Pendiente";
+      els.meterCapFill.style.width = "0%";
+      els.meterCapFill.className = "tradeoff-bar-fill";
+      els.meterResValue.textContent = "Pendiente";
+      els.meterResFill.style.width = "0%";
+      els.meterResFill.className = "tradeoff-bar-fill is-res";
+    } else {
+      const capPct = Math.min(100, Math.round((sim.effectiveCapacity / 20000) * 100));
+      els.meterCapValue.textContent = formatEvs(sim.effectiveCapacity);
+      els.meterCapFill.style.width = `${capPct}%`;
+      els.meterCapFill.className = `tradeoff-bar-fill ${sim.isBottleneck ? "tone-fail" : "tone-pass"}`;
+
+      const resPct = Math.min(100, Math.round((sim.resourceCost / 80) * 100));
+      els.meterResValue.textContent = `${sim.resourceLevel} (${sim.resourceCost} CPU/RAM)`;
+      els.meterResFill.style.width = `${resPct}%`;
+      els.meterResFill.className = `tradeoff-bar-fill is-res ${
+        sim.resourceCost <= 35 ? "tone-pass" : sim.resourceCost <= 55 ? "tone-warn" : "tone-fail"
+      }`;
+    }
+
+    // 4. Bandeja de 6 fichas técnicas arrastrables (sin valores numéricos de ev/s ni CPU/RAM)
+    els.decideChipsTray.innerHTML = "";
+    wb.chips.forEach((chip) => {
+      const isPlaced = draft.slots[chip.slotIndex] === chip.id;
+      const chipEl = document.createElement("div");
+      chipEl.className = "decide-chip";
+      if (isPlaced) chipEl.classList.add("is-placed");
+      chipEl.dataset.chipId = chip.id;
+      chipEl.dataset.slotIndex = String(chip.slotIndex);
+      chipEl.setAttribute("role", "button");
+      chipEl.setAttribute("tabindex", "0");
+      chipEl.setAttribute(
+        "aria-label",
+        `${chip.name} para ${wb.slots[chip.slotIndex]}. Arrastra hacia la ranura ${chip.slotIndex + 1}.`
+      );
+
+      chipEl.innerHTML = `
+        <div class="decide-chip-head">
+          <span class="chip-icon-wrap">${CHIP_ICON_SVGS[chip.icon] || CHIP_ICON_SVGS.box}</span>
+          <div class="decide-chip-title-wrap">
+            <span class="decide-chip-slot-tag">${escapeHtml(wb.slots[chip.slotIndex])}</span>
+            <span class="decide-chip-name">${escapeHtml(chip.name)}</span>
+          </div>
+        </div>
+        <div class="decide-chip-footer">
+          <span class="drag-grip" aria-hidden="true">⋮⋮ Arrastrar</span>
+          <button type="button" class="concept-link-btn" data-keyword-target="${escapeHtml(chip.keywordTarget)}">
+            ? Ver concepto
+          </button>
+        </div>
+      `;
+
+      const conceptBtn = chipEl.querySelector(".concept-link-btn");
+      conceptBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        jumpFromDecideToDiscover(chip.keywordTarget);
+      });
+
+      els.decideChipsTray.appendChild(chipEl);
+    });
+
+    // 5. Forzamiento Cognitivo: Diagnóstico obligatorio antes de Aplicar
+    els.decideForcingHint.textContent = sim.ready
+      ? "Acierta el diagnóstico de tu simulación para desbloquear la aplicación"
+      : "Completa las 3 ranuras para habilitar el diagnóstico";
+
+    els.decideDiagnosticList.innerHTML = "";
+    DECIDE_DIAGNOSTICS.forEach((diag) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "decide-justification-btn";
-      if (isSelected) btn.classList.add("is-selected");
-      btn.dataset.justificationId = item.id;
+      btn.dataset.diagnosticId = diag.id;
+      btn.disabled = !sim.ready;
       btn.setAttribute("role", "radio");
-      btn.setAttribute("aria-checked", String(isSelected));
-      btn.textContent = item.label;
+      btn.setAttribute("aria-checked", String(draft.selectedDiagnostic === diag.id));
+      btn.textContent = diag.label;
+
+      if (sim.ready && draft.selectedDiagnostic === diag.id) {
+        btn.classList.add(draft.diagnosticPassed ? "is-correct" : "is-wrong");
+      }
 
       btn.addEventListener("click", () => {
-        draft.justificationId = item.id;
+        if (!sim.ready) return;
+        draft.selectedDiagnostic = diag.id;
+        draft.diagnosticPassed = diag.id === sim.actualDiagnostic;
         els.decideApplyFeedback.hidden = true;
         renderDecideView();
       });
 
-      els.decideJustificationList.appendChild(btn);
+      els.decideDiagnosticList.appendChild(btn);
     });
 
-    els.applyDecisionBtn.disabled = !draft.justificationId;
+    // Validación pedagógica / Guía socrática
+    if (sim.ready && draft.selectedDiagnostic) {
+      els.decideSocraticBox.hidden = false;
+      if (draft.diagnosticPassed) {
+        els.decideSocraticBox.className = "decide-socratic-box is-success";
+        els.decideSocraticText.textContent =
+          "✓ Diagnóstico correcto. Ya puedes aplicar esta arquitectura al componente del panel izquierdo.";
+        els.decideConsultAnalogyBtn.hidden = true;
+        state.decideConsultTargetCardId = null;
+      } else {
+        els.decideSocraticBox.className = "decide-socratic-box";
+        if (sim.actualDiagnostic === "bottleneck") {
+          els.decideSocraticText.textContent = `Revisa la animación en [${wb.slots[sim.bottleneckSlotIndex]}]: los paquetes se están acumulando porque la capacidad no alcanza los ${formatEvs(sim.targetLoad)}. ¿Qué ocurre realmente con el flujo?`;
+          state.decideConsultTargetCardId = sim.bottleneckChip.keywordTarget;
+        } else if (sim.actualDiagnostic === "high-cost") {
+          els.decideSocraticText.textContent = `El flujo no muestra colas a ${formatEvs(sim.targetLoad)}, pero observa la barra de consumo CPU/RAM en [${wb.slots[sim.costliestSlotIndex]}]. ¿Qué trade-off refleja esta combinación?`;
+          state.decideConsultTargetCardId = sim.costliestChip.keywordTarget;
+        } else {
+          els.decideSocraticText.textContent = `Observa ambos medidores: no hay congestión frente a ${formatEvs(sim.targetLoad)} y el consumo CPU/RAM se mantiene contenido. Reevalúa tu diagnóstico.`;
+          state.decideConsultTargetCardId = sim.placedChips[0].keywordTarget;
+        }
+        els.decideConsultAnalogyBtn.hidden = false;
+      }
+    } else {
+      els.decideSocraticBox.hidden = true;
+      els.decideConsultAnalogyBtn.hidden = true;
+      state.decideConsultTargetCardId = null;
+    }
+
+    els.applyDecisionBtn.disabled = !(sim.ready && draft.diagnosticPassed);
+  }
+
+  function setupDecideWorkbenchInteractions() {
+    if (typeof window.interact !== "function") return;
+
+    window.interact(".decide-chip").draggable({
+      ignoreFrom: ".concept-link-btn, button",
+      inertia: false,
+      listeners: {
+        start(event) {
+          const originEl = event.target;
+          const chipId = originEl.dataset.chipId;
+          const slotIndex = parseInt(originEl.dataset.slotIndex, 10);
+          const rect = originEl.getBoundingClientRect();
+
+          const proxyEl = originEl.cloneNode(true);
+          proxyEl.removeAttribute("id");
+          proxyEl.classList.remove("is-dragging");
+          proxyEl.classList.add("decide-drag-proxy");
+          proxyEl.style.width = `${rect.width}px`;
+          proxyEl.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
+          document.body.appendChild(proxyEl);
+
+          originEl.classList.add("is-dragging");
+
+          const targetSlot = els.decideDiagram.querySelector(`.workbench-slot[data-slot-index="${slotIndex}"]`);
+          if (targetSlot) {
+            targetSlot.classList.add("is-compatible-hint");
+          }
+
+          state.decideDragSession = {
+            chipId,
+            slotIndex,
+            originEl,
+            proxyEl,
+            baseX: rect.left,
+            baseY: rect.top,
+            dx: 0,
+            dy: 0
+          };
+        },
+
+        move(event) {
+          const session = state.decideDragSession;
+          if (!session) return;
+
+          session.dx += event.dx;
+          session.dy += event.dy;
+          session.proxyEl.style.transform = `translate(${session.baseX + session.dx}px, ${session.baseY + session.dy}px)`;
+
+          const targetSlot = els.decideDiagram.querySelector(`.workbench-slot[data-slot-index="${session.slotIndex}"]`);
+          if (targetSlot) {
+            const proxyRect = session.proxyEl.getBoundingClientRect();
+            const overSlot = isPointerOrRectInZone(targetSlot, event.clientX, event.clientY, proxyRect, 14);
+            targetSlot.classList.toggle("is-drop-hover", overSlot);
+          }
+        },
+
+        end(event) {
+          const session = state.decideDragSession;
+          if (!session) return;
+
+          const targetSlot = els.decideDiagram.querySelector(`.workbench-slot[data-slot-index="${session.slotIndex}"]`);
+          const proxyRect = session.proxyEl.getBoundingClientRect();
+          const droppedOnSlot =
+            targetSlot && isPointerOrRectInZone(targetSlot, event.clientX, event.clientY, proxyRect, 14);
+
+          if (session.proxyEl && session.proxyEl.parentNode) {
+            session.proxyEl.parentNode.removeChild(session.proxyEl);
+          }
+          session.originEl.classList.remove("is-dragging");
+          if (targetSlot) {
+            targetSlot.classList.remove("is-compatible-hint", "is-drop-hover");
+          }
+
+          const { chipId, slotIndex } = session;
+          state.decideDragSession = null;
+
+          if (droppedOnSlot) {
+            const activeNode = getActiveNode();
+            if (!activeNode) return;
+            const draft = getOrCreateDecideDraft(activeNode);
+            draft.slots[slotIndex] = chipId;
+            draft.selectedDiagnostic = null;
+            draft.diagnosticPassed = false;
+            els.decideApplyFeedback.hidden = true;
+            renderDecideView();
+          }
+        }
+      }
+    });
   }
 
   function applyDecisionToActiveNode() {
@@ -1814,17 +2034,17 @@
     if (!activeNode) return;
 
     const draft = getOrCreateDecideDraft(activeNode);
-    if (!draft.justificationId) return;
+    const sim = evaluateDecideSimulation(activeNode.phaseType, draft);
+    if (!sim || !sim.ready || !draft.diagnosticPassed) return;
 
-    const projected = computeProjectedDecideMetrics(activeNode.phaseType, draft);
-    activeNode.capacity = projected.capacity;
-    activeNode.resourceCost = projected.resourceCost;
+    activeNode.capacity = sim.effectiveCapacity;
+    activeNode.resourceCost = sim.resourceCost;
 
     resetStressResults();
     renderPipeline();
     renderRightWorkspace();
 
-    els.decideApplyFeedback.textContent = `✓ Aplicado: ${formatEvs(projected.capacity)} · ${projected.resourceCost} CPU/RAM`;
+    els.decideApplyFeedback.textContent = `✓ Aplicado: ${formatEvs(sim.effectiveCapacity)} · ${sim.resourceCost} CPU/RAM`;
     els.decideApplyFeedback.hidden = false;
 
     if (state.decideApplyFeedbackTimer) {
@@ -1838,7 +2058,7 @@
 
   function jumpFromDecideToDiscover(targetCardId) {
     const activeNode = getActiveNode();
-    if (!activeNode) return;
+    if (!activeNode || !targetCardId) return;
 
     state.returnToDecide = {
       nodeUid: activeNode.uid,
@@ -3425,6 +3645,10 @@
       state.loadEvs = parseInt(els.loadSlider.value, 10);
       renderLoadControl();
 
+      if (state.rightView === "decide") {
+        renderDecideView();
+      }
+
       if (state.lastTestedLoad !== null && state.lastTestedLoad !== state.loadEvs && !state.stressRunning) {
         showStressMessage(
           `Carga cambiada a ${formatEvs(state.loadEvs)}. Pulsa "Ejecutar prueba de estrés" para reevaluar.`,
@@ -3475,6 +3699,12 @@
 
     els.applyDecisionBtn.addEventListener("click", applyDecisionToActiveNode);
 
+    els.decideConsultAnalogyBtn.addEventListener("click", () => {
+      if (state.decideConsultTargetCardId) {
+        jumpFromDecideToDiscover(state.decideConsultTargetCardId);
+      }
+    });
+
     // Alternar Chat general / definición desde la barra central
     els.toggleChatBtn.addEventListener("click", () => {
       if (state.rightView === "chat") {
@@ -3522,6 +3752,7 @@
     setupDragZones();
     setupLeftPanelInteractions();
     setupDiscoverInteractions();
+    setupDecideWorkbenchInteractions();
     bindEvents();
   }
 
