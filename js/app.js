@@ -874,14 +874,12 @@
     warehouseCount: document.getElementById("warehouse-count"),
     warehouseList: document.getElementById("warehouse-list"),
     warehouseEmptyHint: document.getElementById("warehouse-empty-hint"),
-    warehouseDefineBtn: document.getElementById("warehouse-define-btn"),
 
     navDiscoverBtn: document.getElementById("nav-discover-btn"),
     navDecisionsBtn: document.getElementById("nav-decisions-btn"),
 
     workspaceTitle: document.getElementById("workspace-title"),
     workspaceSubtitle: document.getElementById("workspace-subtitle"),
-    defineComponentBtn: document.getElementById("define-component-btn"),
     toggleChatBtn: document.getElementById("toggle-chat-btn"),
 
     discoverView: document.getElementById("discover-view"),
@@ -1442,9 +1440,12 @@
   function renderDeleteZone() {
     if (!state.pendingDelete) {
       els.deleteZone.classList.remove("is-confirming");
+      const draggingPipeline = Boolean(state.leftDragSession && state.leftDragSession.source === "pipeline");
+      els.deleteZone.classList.toggle("is-visible", draggingPipeline);
+      els.deleteZone.setAttribute("aria-hidden", String(!draggingPipeline));
       els.deleteIdleView.hidden = false;
       els.deleteConfirmBox.hidden = true;
-      els.deleteHelperText.textContent = "Arrastra aquí un componente para eliminarlo";
+      els.deleteHelperText.textContent = "Suelta aquí el componente";
       return;
     }
 
@@ -1460,7 +1461,8 @@
       return;
     }
 
-    els.deleteZone.classList.add("is-confirming");
+    els.deleteZone.classList.add("is-visible", "is-confirming");
+    els.deleteZone.setAttribute("aria-hidden", "false");
     els.deleteIdleView.hidden = true;
     els.deleteConfirmBox.hidden = false;
     els.deleteConfirmText.textContent =
@@ -1569,12 +1571,10 @@
     els.navDecisionsBtn.classList.toggle("is-active", isDecide);
     els.navDecisionsBtn.setAttribute("aria-pressed", String(isDecide));
 
-    els.toggleChatBtn.textContent = isChat
-      ? state.lastNonChatView === "decide"
-        ? "Volver a Decidir"
-        : "Volver a Descubrir"
-      : "Chat de definición";
+    els.toggleChatBtn.classList.toggle("is-active", isChat);
     els.toggleChatBtn.setAttribute("aria-expanded", String(isChat));
+    els.toggleChatBtn.setAttribute("aria-pressed", String(isChat));
+    els.toggleChatBtn.title = isChat ? "Volver a la vista anterior" : "Chat general / definición";
 
     if (isDiscover) {
       if (activeNode) {
@@ -2658,6 +2658,11 @@
             totalDist: 0,
             dropIndex: null
           };
+
+          if (source === "pipeline") {
+            els.deleteZone.classList.add("is-visible");
+            els.deleteZone.setAttribute("aria-hidden", "false");
+          }
         },
 
         move(event) {
@@ -2673,7 +2678,9 @@
           session.proxyEl.style.transform = `translate(${nextX}px, ${nextY}px)`;
 
           const proxyRect = session.proxyEl.getBoundingClientRect();
-          const overDelete = isPointerOrRectInZone(els.deleteZone, event.clientX, event.clientY, proxyRect, 6);
+          const overDelete =
+            session.source === "pipeline" &&
+            isPointerOrRectInZone(els.deleteZone, event.clientX, event.clientY, proxyRect, 6);
           const overWarehouse =
             !overDelete && isPointerOrRectInZone(els.warehouseZone, event.clientX, event.clientY, proxyRect, 6);
           const overPipeline =
@@ -2685,8 +2692,8 @@
           session.proxyEl.classList.toggle("is-delete-preview", overDelete);
           if (!state.pendingDelete) {
             els.deleteHelperText.textContent = overDelete
-              ? "Suelta para confirmar la eliminación"
-              : "Arrastra aquí un componente para eliminarlo";
+              ? "Suelta para confirmar"
+              : "Suelta aquí el componente";
           }
 
           els.warehouseZone.classList.toggle("is-drop-active", overWarehouse);
@@ -2710,7 +2717,9 @@
           if (!session) return;
 
           const proxyRect = session.proxyEl.getBoundingClientRect();
-          const overDelete = isPointerOrRectInZone(els.deleteZone, event.clientX, event.clientY, proxyRect, 6);
+          const overDelete =
+            session.source === "pipeline" &&
+            isPointerOrRectInZone(els.deleteZone, event.clientX, event.clientY, proxyRect, 6);
           const overWarehouse =
             !overDelete && isPointerOrRectInZone(els.warehouseZone, event.clientX, event.clientY, proxyRect, 6);
           const overPipeline =
@@ -2729,12 +2738,13 @@
           els.warehouseZone.classList.remove("is-drop-active");
           els.pipelineTrack.classList.remove("is-drag-over");
           removeDropIndicator();
-          if (!state.pendingDelete) {
-            els.deleteHelperText.textContent = "Arrastra aquí un componente para eliminarlo";
-          }
           state.leftDragSession = null;
 
           if (totalDist < 6) {
+            if (!state.pendingDelete) {
+              els.deleteZone.classList.remove("is-visible");
+              els.deleteZone.setAttribute("aria-hidden", "true");
+            }
             return;
           }
 
@@ -2745,6 +2755,12 @@
             renderDeleteZone();
             els.confirmDeleteBtn.focus();
             return;
+          }
+
+          if (!state.pendingDelete) {
+            els.deleteZone.classList.remove("is-visible");
+            els.deleteZone.setAttribute("aria-hidden", "true");
+            els.deleteHelperText.textContent = "Suelta aquí el componente";
           }
 
           if (overWarehouse) {
@@ -3459,10 +3475,7 @@
 
     els.applyDecisionBtn.addEventListener("click", applyDecisionToActiveNode);
 
-    // Alternar Chat de Definición / Abrir formulario de nuevo componente
-    els.defineComponentBtn.addEventListener("click", () => openCreateForm());
-    els.warehouseDefineBtn.addEventListener("click", () => openCreateForm());
-
+    // Alternar Chat general / definición desde la barra central
     els.toggleChatBtn.addEventListener("click", () => {
       if (state.rightView === "chat") {
         state.rightView = state.lastNonChatView || "discover";

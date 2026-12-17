@@ -57,9 +57,35 @@
         </div>
         <p class="block-hint">Haz clic en una etapa para explorarla en Descubrir. Arrastra libremente para reordenar, guardar o eliminar.</p>
 
-        <div id="pipeline-track" class="pipeline-track" aria-label="Secuencia lineal del pipeline">
-          <div id="pipeline-flow-packet" class="pipeline-flow-packet" aria-hidden="true" hidden></div>
-          <div id="pipeline-list" class="pipeline-list"></div>
+        <div class="pipeline-stage-wrap">
+          <!-- Zona dinámica de eliminación: oculta en reposo, aparece en el costado izquierdo al arrastrar del pipeline -->
+          <div
+            id="delete-zone"
+            class="delete-zone delete-zone-dynamic"
+            aria-label="Soltar para eliminar componente"
+            aria-hidden="true"
+          >
+            <div id="delete-idle-view" class="delete-idle-view">
+              <svg class="delete-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M3.5 5.5H16.5M7.5 5.5V4C7.5 3.44772 7.94772 3 8.5 3H11.5C12.0523 3 12.5 3.44772 12.5 4V5.5M5.5 5.5L6.2 15.6C6.24 16.38 6.89 17 7.68 17H12.32C13.11 17 13.76 16.38 13.8 15.6L14.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <strong class="delete-title">Soltar para eliminar</strong>
+              <span id="delete-helper-text" class="delete-helper">Suelta aquí el componente</span>
+            </div>
+
+            <div id="delete-confirm-box" class="delete-confirm-box" role="alertdialog" aria-labelledby="delete-confirm-text" hidden>
+              <p id="delete-confirm-text" class="delete-confirm-text"></p>
+              <div class="delete-confirm-actions">
+                <button type="button" id="confirm-delete-btn" class="btn btn-danger btn-sm">Confirmar</button>
+                <button type="button" id="cancel-delete-btn" class="btn btn-secondary btn-sm">Cancelar</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="pipeline-track" class="pipeline-track" aria-label="Secuencia lineal del pipeline">
+            <div id="pipeline-flow-packet" class="pipeline-flow-packet" aria-hidden="true" hidden></div>
+            <div id="pipeline-list" class="pipeline-list"></div>
+          </div>
         </div>
       </section>
 
@@ -67,10 +93,7 @@
       <section id="warehouse-zone" class="panel-block warehouse-block" aria-labelledby="warehouse-section-title">
         <div class="block-header">
           <h2 id="warehouse-section-title" class="block-title">Almacén de componentes</h2>
-          <div class="block-header-right">
-            <span id="warehouse-count" class="count-pill">4</span>
-            <button type="button" id="warehouse-define-btn" class="btn-link" title="Abrir chat para definir un nuevo componente">+ Nuevo</button>
-          </div>
+          <span id="warehouse-count" class="count-pill">4</span>
         </div>
         <p class="block-hint">Arrastra un componente hacia el flujo para crear una copia (el original permanece aquí). Haz clic para configurar.</p>
         <div id="warehouse-list" class="warehouse-list" aria-label="Componentes guardados y de ejemplo para arrastrar"></div>
@@ -78,35 +101,11 @@
           Arrastra aquí cualquier componente del flujo para aparcarlo temporalmente
         </div>
       </section>
-
-      <!-- Bloque 4: Zona de Eliminación con Confirmación -->
-      <section class="panel-block delete-block" aria-labelledby="delete-section-title">
-        <h2 id="delete-section-title" class="sr-only">Zona de eliminación de componentes</h2>
-        <div id="delete-zone" class="delete-zone" aria-label="Eliminar componente arrastrándolo aquí">
-          <div id="delete-idle-view" class="delete-idle-view">
-            <svg class="delete-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M3.5 5.5H16.5M7.5 5.5V4C7.5 3.44772 7.94772 3 8.5 3H11.5C12.0523 3 12.5 3.44772 12.5 4V5.5M5.5 5.5L6.2 15.6C6.24 16.38 6.89 17 7.68 17H12.32C13.11 17 13.76 16.38 13.8 15.6L14.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <div class="delete-copy">
-              <strong class="delete-title">Eliminar componente</strong>
-              <span id="delete-helper-text" class="delete-helper">Arrastra aquí un componente para eliminarlo</span>
-            </div>
-          </div>
-
-          <div id="delete-confirm-box" class="delete-confirm-box" role="alertdialog" aria-labelledby="delete-confirm-text" hidden>
-            <p id="delete-confirm-text" class="delete-confirm-text"></p>
-            <div class="delete-confirm-actions">
-              <button type="button" id="confirm-delete-btn" class="btn btn-danger btn-sm">Confirmar</button>
-              <button type="button" id="cancel-delete-btn" class="btn btn-secondary btn-sm">Cancelar</button>
-            </div>
-          </div>
-        </div>
-      </section>
     </aside>
 
     <!-- DIVISOR VERTICAL CENTRAL: LADO IZQUIERDO (CONTROLES PANEL) | LÍNEA VERTICAL | LADO DERECHO (3 BOTONES DE VISTA) -->
     <nav class="center-divider" aria-label="Controles del panel izquierdo y navegación del espacio derecho">
-      <!-- Lado izquierdo de la línea vertical: controles propios del panel izquierdo -->
+      <!-- Lado izquierdo de la línea vertical: colapsar, definir componente y chat general/definición -->
       <div class="divider-side divider-side-left" aria-label="Controles del panel izquierdo">
         <button
           type="button"
@@ -128,11 +127,27 @@
           type="button"
           id="divider-add-component-btn"
           class="divider-control-btn divider-add-btn"
-          title="Añadir nuevo componente"
-          aria-label="Añadir nuevo componente"
+          title="Definir componente"
+          aria-label="Definir componente"
         >
           <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="toggle-chat-btn"
+          class="divider-control-btn"
+          title="Chat general / definición"
+          aria-label="Chat general / definición"
+          aria-controls="chat-overlay"
+          aria-expanded="false"
+          aria-pressed="false"
+        >
+          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4.75 6.75C4.75 5.64543 5.64543 4.75 6.75 4.75H17.25C18.3546 4.75 19.25 5.64543 19.25 6.75V14.25C19.25 15.3546 18.3546 16.25 17.25 16.25H10.25L6.25 19.25V16.25H6.75C5.64543 16.25 4.75 15.3546 4.75 14.25V6.75Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M8.5 9.5H15.5M8.5 12.5H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
         </button>
       </div>
@@ -194,14 +209,6 @@
         <div class="workspace-heading">
           <h2 id="workspace-title" class="workspace-title">Descubrir · Ingesta</h2>
           <p id="workspace-subtitle" class="workspace-subtitle">Explora y organiza los conceptos clave de la fase seleccionada</p>
-        </div>
-        <div class="workspace-actions">
-          <button type="button" id="define-component-btn" class="btn btn-primary">
-            + Definir componente
-          </button>
-          <button type="button" id="toggle-chat-btn" class="btn btn-secondary" aria-expanded="false" aria-controls="chat-overlay">
-            Chat de definición
-          </button>
         </div>
       </header>
 
