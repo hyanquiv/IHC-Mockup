@@ -849,9 +849,9 @@
   // Referencias DOM
   const els = {
     appShell: document.getElementById("app-shell"),
+    leftRail: document.getElementById("left-rail"),
     leftPanel: document.getElementById("left-panel"),
     centerDivider: document.getElementById("center-divider"),
-    dividerRightNav: document.getElementById("divider-right-nav"),
     rightPanel: document.getElementById("right-panel"),
     toggleLeftPanelBtn: document.getElementById("toggle-left-panel-btn"),
     dividerAddComponentBtn: document.getElementById("divider-add-component-btn"),
@@ -1701,11 +1701,9 @@
     els.specifyView.hidden = !isSpecify;
     els.chatOverlay.hidden = !isChat;
 
-    // Ocultar los 3 botones derechos de la barra central cuando se abre el chat general o definir componente
-    if (els.dividerRightNav) {
-      els.dividerRightNav.hidden = isChat;
-    }
+    // Ocultar la barra de vistas de componente (Descubrir / Decidir / Especificar) en modo chat sin dejar huecos
     if (els.centerDivider) {
+      els.centerDivider.hidden = isChat;
       els.centerDivider.classList.toggle("is-chat-mode", isChat);
     }
     if (els.exitChatBtn) {

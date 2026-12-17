@@ -157,55 +157,42 @@ body {
   color: var(--left-text);
 }
 
-/* Central Vertical Divider: Enlarged Fitts's Law Targets | Vertical Line | Right Navigation */
+/* Left-Edge Control Rail (Fixed, Always Visible) & Component View Rail (Between Pipeline and Right Panel) */
+
+.left-rail {
+  position: relative;
+  width: 62px;
+  flex: 0 0 62px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 6px;
+  background: var(--left-bg);
+  border-right: 1px solid var(--left-border-strong);
+  z-index: 9;
+}
 
 .center-divider {
   position: relative;
-  width: 118px;
-  flex: 0 0 118px;
+  width: 62px;
+  flex: 0 0 62px;
   height: 100vh;
-  display: grid;
-  grid-template-columns: 1fr 2px 1fr;
-  align-items: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 6px;
   background: var(--bg-subtle);
   border-right: 1px solid var(--border-subtle);
   z-index: 8;
-  transition: width 180ms ease, flex-basis 180ms ease;
 }
 
 .center-divider.is-chat-mode {
-  width: 62px;
-  flex: 0 0 62px;
-  grid-template-columns: 1fr;
-}
-
-.center-divider.is-chat-mode .divider-vertical-line,
-.center-divider.is-chat-mode .divider-side-right {
   display: none;
-}
-
-.divider-side {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 6px 20px;
-}
-
-.divider-side-left {
-  background: var(--left-bg);
-  justify-content: flex-start;
-}
-
-.divider-side-right {
-  background: var(--bg-subtle);
-  justify-content: flex-end;
-}
-
-.divider-vertical-line {
-  width: 2px;
-  height: 100%;
-  background: #94a3b8;
 }
 
 .divider-control-btn {
@@ -4175,31 +4162,18 @@ body {
     border-bottom-width: 0;
   }
 
-  .center-divider,
-  .center-divider.is-chat-mode {
+  .left-rail,
+  .center-divider {
     width: 100%;
     height: 64px;
     flex: none;
-    grid-template-columns: 1fr 2px 1fr;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 0 12px;
     border-right: none;
     border-bottom: 1px solid var(--border-strong);
-  }
-
-  .center-divider.is-chat-mode {
-    grid-template-columns: 1fr;
-  }
-
-  .divider-side {
-    flex-direction: row;
-    padding: 0 12px;
-  }
-
-  .divider-side-left {
-    justify-content: flex-start;
-  }
-
-  .divider-side-right {
-    justify-content: flex-end;
   }
 
   .divider-btn.is-active::after,

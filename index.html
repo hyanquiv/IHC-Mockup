@@ -8,7 +8,54 @@
 </head>
 <body>
   <div id="app-shell" class="app-shell">
-    <!-- PANEL IZQUIERDO (30% en escritorio, colapsable) -->
+    <!-- BARRA EXTREMA IZQUIERDA (fija, siempre visible): Colapsar/Expandir, + Definir componente y Chat general -->
+    <nav id="left-rail" class="left-rail" aria-label="Controles del panel izquierdo y chat">
+      <button
+        type="button"
+        id="toggle-left-panel-btn"
+        class="divider-control-btn"
+        title="Colapsar panel izquierdo"
+        aria-label="Colapsar panel izquierdo"
+        aria-controls="left-panel"
+        aria-expanded="true"
+      >
+        <svg class="divider-icon collapse-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+          <line x1="9.5" y1="4.5" x2="9.5" y2="19.5" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M15.5 9.5L13 12L15.5 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="divider-add-component-btn"
+        class="divider-control-btn divider-add-btn"
+        title="Definir componente"
+        aria-label="Definir componente"
+      >
+        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="toggle-chat-btn"
+        class="divider-control-btn"
+        title="Chat general / definición"
+        aria-label="Chat general / definición"
+        aria-controls="chat-overlay"
+        aria-expanded="false"
+        aria-pressed="false"
+      >
+        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4.75 6.75C4.75 5.64543 5.64543 4.75 6.75 4.75H17.25C18.3546 4.75 19.25 5.64543 19.25 6.75V14.25C19.25 15.3546 18.3546 16.25 17.25 16.25H10.25L6.25 19.25V16.25H6.75C5.64543 16.25 4.75 15.3546 4.75 14.25V6.75Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M8.5 9.5H15.5M8.5 12.5H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </nav>
+
+    <!-- PANEL IZQUIERDO (~30% en escritorio, colapsable) -->
     <aside id="left-panel" class="left-panel" aria-label="DATAFORGE: Control de carga, línea de pipeline, almacén de componentes y eliminación">
       <header class="brand-header">
         <h1 class="brand-title">DATAFORGE</h1>
@@ -103,105 +150,52 @@
       </section>
     </aside>
 
-    <!-- DIVISOR VERTICAL CENTRAL: LADO IZQUIERDO (CONTROLES PANEL) | LÍNEA VERTICAL | LADO DERECHO (3 BOTONES DE VISTA) -->
-    <nav id="center-divider" class="center-divider" aria-label="Controles del panel izquierdo y navegación del espacio derecho">
-      <!-- Lado izquierdo de la línea vertical: colapsar, definir componente y chat general/definición -->
-      <div class="divider-side divider-side-left" aria-label="Controles del panel izquierdo">
-        <button
-          type="button"
-          id="toggle-left-panel-btn"
-          class="divider-control-btn"
-          title="Colapsar panel izquierdo"
-          aria-label="Colapsar panel izquierdo"
-          aria-controls="left-panel"
-          aria-expanded="true"
-        >
-          <svg class="divider-icon collapse-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
-            <line x1="9.5" y1="4.5" x2="9.5" y2="19.5" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M15.5 9.5L13 12L15.5 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
+    <!-- BARRA DE VISTA DE COMPONENTE (entre pipeline y panel derecho): Descubrir, Decidir, Especificar -->
+    <nav id="center-divider" class="center-divider" aria-label="Navegación de vistas del componente">
+      <button
+        type="button"
+        id="nav-discover-btn"
+        class="divider-btn is-active"
+        title="Descubrir"
+        aria-label="Descubrir"
+        aria-pressed="true"
+      >
+        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.75" stroke="currentColor" stroke-width="1.8"/>
+          <polygon points="15.7,8.3 13.7,13.7 8.3,15.7 10.3,10.3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18"/>
+        </svg>
+      </button>
 
-        <button
-          type="button"
-          id="divider-add-component-btn"
-          class="divider-control-btn divider-add-btn"
-          title="Definir componente"
-          aria-label="Definir componente"
-        >
-          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-          </svg>
-        </button>
+      <button
+        type="button"
+        id="nav-decisions-btn"
+        class="divider-btn"
+        title="Decidir"
+        aria-label="Decidir"
+        aria-pressed="false"
+      >
+        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4.5 7.5H19.5M4.5 12H19.5M4.5 16.5H19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="9" cy="7.5" r="2.1" fill="currentColor"/>
+          <circle cx="15" cy="12" r="2.1" fill="currentColor"/>
+          <circle cx="11" cy="16.5" r="2.1" fill="currentColor"/>
+        </svg>
+      </button>
 
-        <button
-          type="button"
-          id="toggle-chat-btn"
-          class="divider-control-btn"
-          title="Chat general / definición"
-          aria-label="Chat general / definición"
-          aria-controls="chat-overlay"
-          aria-expanded="false"
-          aria-pressed="false"
-        >
-          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M4.75 6.75C4.75 5.64543 5.64543 4.75 6.75 4.75H17.25C18.3546 4.75 19.25 5.64543 19.25 6.75V14.25C19.25 15.3546 18.3546 16.25 17.25 16.25H10.25L6.25 19.25V16.25H6.75C5.64543 16.25 4.75 15.3546 4.75 14.25V6.75Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M8.5 9.5H15.5M8.5 12.5H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Línea divisoria vertical clara entre controles del panel izquierdo y controles del panel derecho -->
-      <div id="divider-vertical-line" class="divider-vertical-line" aria-hidden="true"></div>
-
-      <!-- Lado derecho de la línea vertical: 3 botones de navegación del espacio derecho -->
-      <div id="divider-right-nav" class="divider-side divider-side-right" aria-label="Navegación del espacio derecho">
-        <button
-          type="button"
-          id="nav-discover-btn"
-          class="divider-btn is-active"
-          title="Descubrir"
-          aria-label="Descubrir"
-          aria-pressed="true"
-        >
-          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.75" stroke="currentColor" stroke-width="1.8"/>
-            <polygon points="15.7,8.3 13.7,13.7 8.3,15.7 10.3,10.3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18"/>
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          id="nav-decisions-btn"
-          class="divider-btn"
-          title="Decidir"
-          aria-label="Decidir"
-          aria-pressed="false"
-        >
-          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M4.5 7.5H19.5M4.5 12H19.5M4.5 16.5H19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            <circle cx="9" cy="7.5" r="2.1" fill="currentColor"/>
-            <circle cx="15" cy="12" r="2.1" fill="currentColor"/>
-            <circle cx="11" cy="16.5" r="2.1" fill="currentColor"/>
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          id="nav-code-btn"
-          class="divider-btn"
-          title="Especificar"
-          aria-label="Especificar"
-          aria-pressed="false"
-        >
-          <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6.5 3.75H14.5L18.5 7.75V19.25C18.5 19.94 17.94 20.5 17.25 20.5H6.5C5.81 20.5 5.25 19.94 5.25 19.25V5C5.25 4.31 5.81 3.75 6.5 3.75Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M14.25 3.75V8H18.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M8.5 12.25L10.35 14.1L14.75 9.7M8.5 17H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-      </div>
+      <button
+        type="button"
+        id="nav-code-btn"
+        class="divider-btn"
+        title="Especificar"
+        aria-label="Especificar"
+        aria-pressed="false"
+      >
+        <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M6.5 3.75H14.5L18.5 7.75V19.25C18.5 19.94 17.94 20.5 17.25 20.5H6.5C5.81 20.5 5.25 19.94 5.25 19.25V5C5.25 4.31 5.81 3.75 6.5 3.75Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M14.25 3.75V8H18.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M8.5 12.25L10.35 14.1L14.75 9.7M8.5 17H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </nav>
 
     <!-- PANEL DERECHO (70%): Lienzo Descubrir + Chat de Definición accesible -->
