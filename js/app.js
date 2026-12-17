@@ -831,8 +831,10 @@
     keywordJumpTimer: null,
     decideApplyFeedbackTimer: null,
     specCopyTimer: null,
-    formOpen: false,
-    editTarget: null, // null (create) | { type: "pipeline" | "warehouse", id: string }
+    chatDraftFocusMode: false,
+    chatDraftsById: {},
+    lastChatDraftId: null,
+    pendingAmbiguousPhrase: null,
     pendingDelete: null, // null | { source: "pipeline" | "warehouse", id: string }
     dragState: null, // HTML5 fallback for chat cards
     leftDragSession: null, // Active interact.js Point & Drag session in left panel
@@ -958,19 +960,7 @@
 
     chatOverlay: document.getElementById("chat-overlay"),
     chatMessages: document.getElementById("chat-messages"),
-
-    componentFormPanel: document.getElementById("component-form-panel"),
-    formModeBadge: document.getElementById("form-mode-badge"),
-    closeFormBtn: document.getElementById("close-form-btn"),
-    componentForm: document.getElementById("component-form"),
-    compName: document.getElementById("comp-name"),
-    compRole: document.getElementById("comp-role"),
-    compCapacity: document.getElementById("comp-capacity"),
-    compResource: document.getElementById("comp-resource"),
-    compFormError: document.getElementById("comp-form-error"),
-    compSubmitBtn: document.getElementById("comp-submit-btn"),
-    compCancelBtn: document.getElementById("comp-cancel-btn"),
-
+    chatIntentBar: document.getElementById("chat-intent-bar"),
     chatForm: document.getElementById("chat-form"),
     chatInput: document.getElementById("chat-input")
   };
@@ -1210,27 +1200,8 @@
     article.appendChild(meta);
     article.appendChild(bubble);
     els.chatMessages.appendChild(article);
-
-    bubble.querySelectorAll(".chat-component-card").forEach((card) => {
-      const templateId = card.dataset.templateId;
-      card.addEventListener("dragstart", (event) => {
-        startDrag(event, { source: "warehouse", id: templateId }, card);
-      });
-      card.addEventListener("dragend", endDrag);
-      card.addEventListener("click", (event) => {
-        if (event.target.closest("button")) return;
-        openEditForm("warehouse", templateId);
-      });
-
-      const addBtn = card.querySelector("[data-add-template]");
-      if (addBtn) {
-        addBtn.addEventListener("click", () => {
-          addWarehouseItemToPipeline(templateId);
-        });
-      }
-    });
-
     els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+    return article;
   }
 
   function renderInitialConversation() {
@@ -1242,41 +1213,23 @@
       htmlContent: `
         ${buildRequirementsSvg()}
         <p>
-          Necesitamos diseñar un pipeline de procesamiento de eventos capaz de recibir tráfico de sensores y transacciones con picos entre <strong>10,000 y 15,000 ev/s</strong>. El flujo debe cubrir ingesta, streaming de mensajería, procesamiento en tiempo real y almacenamiento final sin generar cuellos de botella. Adjunto el esquema técnico para definir los componentes y probar su capacidad.
+          Necesitamos diseñar un pipeline de procesamiento de eventos capaz de recibir tráfico de sensores y transacciones con picos entre <strong>10,000 y 15,000 ev/s</strong>. El flujo debe cubrir ingesta, streaming de mensajería, procesamiento en tiempo real y almacenamiento final sin generar cuellos de botella.
         </p>
       `
     });
 
     appendChatMessage({
       sender: "assistant",
-      label: "Asistente · Listo para definir componentes",
+      label: "Asistente · Borradores en lenguaje natural",
       htmlContent: `
         <p>
-          ¡Entendido! Ya tengo el esquema de requerimientos y el objetivo de <strong>10,000 – 15,000 ev/s</strong>.
+          ¡Entendido! Cuéntame con tus propias palabras <strong>qué necesita hacer la etapa</strong> (o describe varias acciones seguidas, como <em>«recibir datos de sensores, filtrarlos y guardarlos»</em>).
         </p>
         <p>
-          Pulsa <strong>+ Definir componente</strong> (o escríbeme aquí directamente) para crear o configurar cualquier etapa con su nombre, tipo de fase y capacidad máxima en <strong>ev/s</strong>.
+          Generaré un <strong>borrador inicial</strong> sin pedirte cifras técnicas ahora: su capacidad real (<strong>ev/s</strong>) y consumo se calibrarán después en <strong>Decidir</strong>. También puedes pulsar una de las ideas rápidas de abajo.
         </p>
       `
     });
-  }
-
-  function buildChatComponentCardHtml(item) {
-    const accent = getCardAccent(item.colorKey);
-    const styleAttr = `--card-accent:${accent.accent};--card-accent-soft:${accent.soft};--card-accent-border:${accent.border};`;
-    return `
-      <div class="chat-component-card" draggable="true" data-template-id="${escapeHtml(item.id)}" style="${styleAttr}" title="Arrastra a la línea del pipeline o haz clic para editar">
-        <div class="chat-component-info">
-          <span class="chat-component-name"><span class="card-accent-dot" aria-hidden="true"></span>⋮⋮ ${escapeHtml(item.name)}</span>
-          <span class="chat-component-sub">${escapeHtml(item.phaseType)} · ${formatEvs(item.capacity)} · ${formatResourceCost(item.resourceCost)}</span>
-        </div>
-        <div class="chat-component-actions">
-          <button type="button" class="btn btn-secondary btn-sm" data-add-template="${escapeHtml(item.id)}">
-            Añadir a línea
-          </button>
-        </div>
-      </div>
-    `;
   }
 
   /* ------------------------------------------------------------------------
@@ -1321,7 +1274,7 @@
     if (state.returnToSpecify && state.returnToSpecify.nodeUid !== target.uid) {
       state.returnToSpecify = null;
     }
-    closeComponentFormSilent();
+    state.chatDraftFocusMode = false;
     renderPipeline();
     renderRightWorkspace();
   }
@@ -1431,6 +1384,7 @@
         const congestionHtml = state.stressActive && node.status === "fail" ? buildCongestionBarHtml() : "";
 
         const activeIndicatorHtml = isActive ? `<span class="active-pill">● Activa</span>` : "";
+        const uncalibratedHtml = node.isUncalibrated ? `<span class="uncalibrated-pill">Sin calibrar</span>` : "";
         const nodeSpec = state.specDraftByNode[node.uid];
         let specSealHtml = "";
         if (nodeSpec && nodeSpec.isBalanced) {
@@ -1438,6 +1392,7 @@
         } else if (nodeSpec && nodeSpec.hasTensions) {
           specSealHtml = `<span class="spec-stale-pill">Tensión</span>`;
         }
+        const capText = node.isUncalibrated ? `Base: ${formatEvs(node.capacity)}` : formatEvs(node.capacity);
 
         card.innerHTML = `
           <div class="node-top-row">
@@ -1447,15 +1402,18 @@
               <span class="node-name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</span>
             </div>
             <div class="node-right-controls">
-              <button type="button" class="node-edit-btn" title="Configurar componente en el chat" aria-label="Configurar ${escapeHtml(node.name)}">
+              <button type="button" class="node-edit-btn" title="Calibrar arquitectura en Decidir" aria-label="Calibrar ${escapeHtml(node.name)} en Decidir">
                 <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <path d="M13.8 3.6L16.4 6.2L7.2 15.4L4 16L4.6 12.8L13.8 3.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                  <path d="M4 6.5H16M4 10H16M4 13.5H16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <circle cx="8" cy="6.5" r="1.7" fill="currentColor"/>
+                  <circle cx="12.5" cy="10" r="1.7" fill="currentColor"/>
+                  <circle cx="9.5" cy="13.5" r="1.7" fill="currentColor"/>
                 </svg>
               </button>
             </div>
           </div>
           <div class="node-metrics-row">
-            <span class="node-capacity">${formatEvs(node.capacity)}</span>
+            <span class="node-capacity">${capText}</span>
             <span class="node-resource">${formatResourceCost(node.resourceCost)}</span>
           </div>
           ${congestionHtml}
@@ -1463,6 +1421,7 @@
             <div class="node-meta-left">
               <span class="phase-type-badge ${phaseClass}">${escapeHtml(node.phaseType)}</span>
               ${activeIndicatorHtml}
+              ${uncalibratedHtml}
               ${specSealHtml}
             </div>
             ${statusHtml}
@@ -1490,7 +1449,11 @@
         const editBtn = card.querySelector(".node-edit-btn");
         editBtn.addEventListener("click", (event) => {
           event.stopPropagation();
-          openEditForm("pipeline", node.uid);
+          state.activeNodeUid = node.uid;
+          state.rightView = "decide";
+          state.chatDraftFocusMode = false;
+          renderPipeline();
+          renderRightWorkspace();
         });
 
         gridEl.appendChild(card);
@@ -1628,9 +1591,6 @@
       card.className = "warehouse-item";
       if (item.origin === "chat") card.classList.add("is-from-chat");
       if (item.origin === "parked") card.classList.add("is-parked");
-      if (state.editTarget && state.editTarget.type === "warehouse" && state.editTarget.id === item.id) {
-        card.classList.add("is-selected");
-      }
       if (state.pendingDelete && state.pendingDelete.source === "warehouse" && state.pendingDelete.id === item.id) {
         card.classList.add("is-pending-delete");
       }
@@ -1642,15 +1602,19 @@
       card.setAttribute("tabindex", "0");
       card.setAttribute(
         "aria-label",
-        `${item.name}, fase ${item.phaseType}, capacidad ${formatEvs(item.capacity)}. Arrastra libremente al flujo o haz clic para configurar.`
+        `${item.name}, fase ${item.phaseType}, capacidad ${formatEvs(item.capacity)}. Arrastra libremente al flujo o haz clic para añadir al flujo.`
       );
 
       let badgeHtml = "";
-      if (item.origin === "chat") {
+      if (item.isUncalibrated) {
+        badgeHtml = `<span class="origin-badge is-uncalibrated-badge">Sin calibrar</span>`;
+      } else if (item.origin === "chat") {
         badgeHtml = `<span class="origin-badge">Chat</span>`;
       } else if (item.origin === "parked") {
         badgeHtml = `<span class="origin-badge is-parked-badge">Guardado</span>`;
       }
+
+      const capLabel = item.isUncalibrated ? `Base: ${formatEvs(item.capacity)}` : formatEvs(item.capacity);
 
       card.innerHTML = `
         <div class="warehouse-meta">
@@ -1666,7 +1630,7 @@
             </div>
           </div>
         </div>
-        <span class="warehouse-capacity">${formatEvs(item.capacity)}</span>
+        <span class="warehouse-capacity">${capLabel}</span>
       `;
 
       card.addEventListener("click", () => {
@@ -1675,13 +1639,13 @@
           card.dataset.lastDragDist = "0";
           return;
         }
-        openEditForm("warehouse", item.id);
+        addWarehouseItemToPipeline(item.id);
       });
 
       card.addEventListener("keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          openEditForm("warehouse", item.id);
+          addWarehouseItemToPipeline(item.id);
         }
       });
 
@@ -1757,13 +1721,13 @@
     els.navSpecifyBtn.classList.toggle("is-active", isSpecify);
     els.navSpecifyBtn.setAttribute("aria-pressed", String(isSpecify));
 
-    els.toggleChatBtn.classList.toggle("is-active", isChat && !state.formOpen);
+    els.toggleChatBtn.classList.toggle("is-active", isChat && !state.chatDraftFocusMode);
     els.toggleChatBtn.setAttribute("aria-expanded", String(isChat));
     els.toggleChatBtn.setAttribute("aria-pressed", String(isChat));
     els.toggleChatBtn.title = isChat ? "Volver a la vista anterior" : "Chat general / definición";
 
     if (els.dividerAddComponentBtn) {
-      els.dividerAddComponentBtn.classList.toggle("is-active", isChat && state.formOpen);
+      els.dividerAddComponentBtn.classList.toggle("is-active", isChat && state.chatDraftFocusMode);
     }
 
     updateRightPanelIllumination(activeNode, isChat);
@@ -1797,7 +1761,7 @@
       renderSpecifyView();
     } else {
       els.workspaceTitle.textContent = "Chat de Definición de Componentes";
-      els.workspaceSubtitle.textContent = "Define nombre, tipo de fase, capacidad en ev/s y consumo";
+      els.workspaceSubtitle.textContent = "Describe qué necesita hacer la etapa y genera su borrador inicial";
     }
   }
 
@@ -2312,6 +2276,7 @@
 
     activeNode.capacity = sim.effectiveCapacity;
     activeNode.resourceCost = sim.resourceCost;
+    activeNode.isUncalibrated = false;
     state.appliedDecideByNode[activeNode.uid] = {
       phaseType: activeNode.phaseType,
       chipIds: nextChipIds,
@@ -2350,7 +2315,6 @@
       phaseType: activeNode.phaseType
     };
     state.rightView = "discover";
-    closeComponentFormSilent();
     renderRightWorkspace();
     openKeywordConceptCard(targetCardId, null, { jumpHighlight: true });
   }
@@ -2395,7 +2359,6 @@
       phaseType: activeNode.phaseType
     };
     state.rightView = "discover";
-    closeComponentFormSilent();
     renderRightWorkspace();
     openKeywordConceptCard(targetCardId, null, { jumpHighlight: true });
   }
@@ -3939,6 +3902,7 @@
       capacity: tpl.capacity,
       resourceCost: Number.isFinite(tpl.resourceCost) ? tpl.resourceCost : estimateDefaultResourceCost(tpl.capacity),
       colorKey: assignedColorKey,
+      isUncalibrated: Boolean(tpl.isUncalibrated),
       status: null
     };
 
@@ -3964,9 +3928,6 @@
     if (state.pendingDelete && state.pendingDelete.source === "pipeline" && state.pendingDelete.id === nodeUid) {
       state.pendingDelete = null;
     }
-    if (state.editTarget && state.editTarget.type === "pipeline" && state.editTarget.id === nodeUid) {
-      closeComponentFormSilent();
-    }
 
     const parkedItem = {
       id: `tpl-parked-${nextUid++}`,
@@ -3977,6 +3938,7 @@
         ? removed.resourceCost
         : estimateDefaultResourceCost(removed.capacity),
       colorKey: removed.colorKey || pickNextDistinctColorKey(state.warehouse.map((w) => w.colorKey)),
+      isUncalibrated: Boolean(removed.isUncalibrated),
       origin: "parked"
     };
 
@@ -4334,10 +4296,6 @@
         const removed = state.pipeline.find((n) => n.uid === id);
         state.pipeline = state.pipeline.filter((n) => n.uid !== id);
 
-        if (state.editTarget && state.editTarget.type === "pipeline" && state.editTarget.id === id) {
-          closeComponentForm();
-        }
-
         ensureActiveNodeValid();
         resetStressResults();
         renderPipeline();
@@ -4352,10 +4310,6 @@
 
       const removedItem = state.warehouse.find((w) => w.id === id);
       state.warehouse = state.warehouse.filter((w) => w.id !== id);
-
-      if (state.editTarget && state.editTarget.type === "warehouse" && state.editTarget.id === id) {
-        closeComponentForm();
-      }
 
       renderWarehouse();
       renderDeleteZone();
@@ -4546,329 +4500,587 @@
     const total = state.pipeline.length;
     const passedCount = state.pipeline.filter((n) => n.status === "pass").length;
     const failedCount = total - passedCount;
+    const uncalCount = state.pipeline.filter((n) => n.isUncalibrated).length;
+    const uncalNote =
+      uncalCount > 0
+        ? ` · ${uncalCount} ${uncalCount === 1 ? "borrador sin calibrar (ajústalo en Decidir)" : "borradores sin calibrar (ajústalos en Decidir)"}.`
+        : "";
 
     if (failedCount === 0) {
       showStressMessage(
-        `✓ Aprobado a ${formatEvs(testedLoad)}: ${passedCount}/${total} componentes soportan la carga.`,
+        `✓ Aprobado a ${formatEvs(testedLoad)}: ${passedCount}/${total} componentes soportan la carga.${uncalNote}`,
         "summary-pass"
       );
     } else {
       showStressMessage(
-        `✕ Sobrecarga a ${formatEvs(testedLoad)}: ${passedCount} soportan · ${failedCount} en sobrecarga.`,
+        `✕ Sobrecarga a ${formatEvs(testedLoad)}: ${passedCount} soportan · ${failedCount} en sobrecarga.${uncalNote}`,
         "summary-fail"
       );
     }
   }
 
   /* ------------------------------------------------------------------------
-     Definición y Edición de Componentes en el Chat
+     Definición de Componentes en Lenguaje Natural (Borradores Semilla)
      ------------------------------------------------------------------------ */
 
-  function openChatView() {
+  const PHASE_ICON_SVGS = {
+    Ingesta: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 5.5H10.5M3.5 10H10.5M3.5 14.5H10.5M10.5 10H16.5M14 7.5L16.5 10L14 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    Streaming: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="4.5" width="14" height="3.2" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="8.6" width="14" height="3.2" rx="1.2" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="12.7" width="14" height="3.2" rx="1.2" stroke="currentColor" stroke-width="1.5"/></svg>`,
+    Procesamiento: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M11 2.5L4.5 11H9.8L8.8 17.5L15.5 9H10.2L11 2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+    Almacenamiento: `<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><ellipse cx="10" cy="5.5" rx="6" ry="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M4 5.5V14.5C4 15.7 6.7 16.7 10 16.7C13.3 16.7 16 15.7 16 14.5V5.5" stroke="currentColor" stroke-width="1.5"/><path d="M4 10C4 11.2 6.7 12.2 10 12.2C13.3 12.2 16 11.2 16 10" stroke="currentColor" stroke-width="1.5"/></svg>`
+  };
+
+  const DRAFT_BASE_CAPACITY = 5000;
+  const DRAFT_BASE_RESOURCE = 30;
+
+  function stripAccents(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function openChatView(focusMode) {
+    state.chatDraftFocusMode = Boolean(focusMode);
     if (state.rightView !== "chat") {
+      state.lastNonChatView = state.rightView;
       state.rightView = "chat";
-      renderRightWorkspace();
     }
+    renderRightWorkspace();
   }
 
-  function triggerFormHighlight() {
-    els.componentFormPanel.classList.remove("is-highlighted");
-    void els.componentFormPanel.offsetWidth;
-    els.componentFormPanel.classList.add("is-highlighted");
+  function triggerIntentBarPulse() {
+    if (!els.chatIntentBar) return;
+    els.chatIntentBar.classList.remove("is-highlighted");
+    void els.chatIntentBar.offsetWidth;
+    els.chatIntentBar.classList.add("is-highlighted");
   }
 
-  function openCreateForm(prefill) {
-    state.formOpen = true;
-    state.editTarget = null;
-    openChatView();
-    if (state.rightView === "chat") {
-      renderRightWorkspace();
-    }
-
-    els.componentFormPanel.hidden = false;
-    els.formModeBadge.textContent = "Nuevo componente";
-    els.formModeBadge.classList.remove("is-editing");
-    els.compSubmitBtn.textContent = "Crear componente";
-    els.compFormError.hidden = true;
-
-    els.compName.value = prefill && prefill.name ? prefill.name : "";
-    els.compRole.value = prefill && prefill.phaseType ? normalizePhaseType(prefill.phaseType) : "Ingesta";
-    els.compCapacity.value = prefill && prefill.capacity ? String(prefill.capacity) : "";
-    els.compResource.value =
-      prefill && prefill.resourceCost
-        ? String(prefill.resourceCost)
-        : String(estimateDefaultResourceCost(prefill && prefill.capacity ? prefill.capacity : 10000));
-
-    renderWarehouse();
-    triggerFormHighlight();
-
-    if (prefill && prefill.name && !prefill.capacity) {
-      els.compCapacity.focus();
-    } else {
-      els.compName.focus();
-    }
-  }
-
-  function openEditForm(type, id) {
-    const item =
-      type === "pipeline"
-        ? state.pipeline.find((n) => n.uid === id)
-        : state.warehouse.find((w) => w.id === id);
-
-    if (!item) return;
-
-    state.formOpen = true;
-    state.editTarget = { type, id };
-    openChatView();
-    if (state.rightView === "chat") {
-      renderRightWorkspace();
-    }
-
-    els.componentFormPanel.hidden = false;
-    els.formModeBadge.textContent =
-      type === "pipeline"
-        ? `Editando en línea: ${item.name}`
-        : `Editando almacén: ${item.name}`;
-    els.formModeBadge.classList.add("is-editing");
-    els.compSubmitBtn.textContent = "Guardar cambios";
-    els.compFormError.hidden = true;
-
-    els.compName.value = item.name;
-    els.compRole.value = normalizePhaseType(item.phaseType);
-    els.compCapacity.value = String(item.capacity);
-    els.compResource.value = String(
-      Number.isFinite(item.resourceCost) ? item.resourceCost : estimateDefaultResourceCost(item.capacity)
-    );
-
-    renderWarehouse();
-    triggerFormHighlight();
-    els.compName.focus();
-    els.compName.select();
-  }
-
-  function closeComponentFormSilent() {
-    state.formOpen = false;
-    state.editTarget = null;
-    els.componentFormPanel.hidden = true;
-    els.compFormError.hidden = true;
-  }
-
-  function closeComponentForm() {
-    closeComponentFormSilent();
-    renderWarehouse();
-    if (state.rightView === "chat") {
-      renderRightWorkspace();
+  function openNaturalComponentComposer() {
+    openChatView(true);
+    triggerIntentBarPulse();
+    if (els.chatInput) {
+      els.chatInput.focus();
     }
   }
 
   function exitChatToWorkspace() {
+    state.chatDraftFocusMode = false;
     state.rightView = state.lastNonChatView || "discover";
-    closeComponentFormSilent();
     renderWarehouse();
     renderRightWorkspace();
   }
 
-  function createWarehouseComponent({ name, phaseType, capacity, resourceCost, fromText }) {
-    const normalizedPhase = normalizePhaseType(phaseType);
-    const normalizedResource = Number.isFinite(resourceCost)
-      ? resourceCost
-      : estimateDefaultResourceCost(capacity);
+  const NL_PHASE_RULES = {
+    Ingesta: [
+      { re: /\bsensores?\b/i, w: 2.2 },
+      { re: /\biot\b/i, w: 2.4 },
+      { re: /\bapis?\b/i, w: 2.0 },
+      { re: /\bwebhooks?\b/i, w: 2.4 },
+      { re: /\brecib\w*/i, w: 2.0 },
+      { re: /\bcaptur\w*/i, w: 2.2 },
+      { re: /\brecolect\w*/i, w: 2.2 },
+      { re: /\bcolector\w*/i, w: 2.0 },
+      { re: /\borigen\w*/i, w: 1.6 },
+      { re: /\bentrada\w*/i, w: 1.6 },
+      { re: /\blogs?\b/i, w: 2.0 },
+      { re: /\bemit\w*/i, w: 1.5 },
+      { re: /\bingest\w*/i, w: 2.6 },
+      { re: /\bdispositivos?\b/i, w: 1.8 },
+      { re: /\beventos?\b/i, w: 0.6 }
+    ],
+    Streaming: [
+      { re: /\bcolas?\b/i, w: 2.4 },
+      { re: /\bbuffers?\b/i, w: 2.4 },
+      { re: /\bkafka\b/i, w: 2.8 },
+      { re: /\bbrokers?\b/i, w: 2.4 },
+      { re: /\bpicos?\b/i, w: 1.8 },
+      { re: /\bamortigu\w*/i, w: 2.4 },
+      { re: /\bmensajer\w*/i, w: 2.4 },
+      { re: /\bmensajes?\b/i, w: 1.2 },
+      { re: /\btransport\w*/i, w: 2.0 },
+      { re: /\bdesacopl\w*/i, w: 2.4 },
+      { re: /\bretener\b|\bretencion\b/i, w: 2.0 },
+      { re: /\bstreaming\b/i, w: 2.5 },
+      { re: /\bno perder\b/i, w: 1.4 }
+    ],
+    Procesamiento: [
+      { re: /\bfiltr\w*/i, w: 2.5 },
+      { re: /\btransform\w*/i, w: 2.4 },
+      { re: /\blimpi\w*/i, w: 2.2 },
+      { re: /\bagreg\w*/i, w: 2.0 },
+      { re: /\bdetect\w*/i, w: 2.2 },
+      { re: /\banomali\w*/i, w: 2.6 },
+      { re: /\benriquec\w*/i, w: 2.4 },
+      { re: /\breglas?\b/i, w: 2.0 },
+      { re: /\bventanas?\b/i, w: 2.0 },
+      { re: /\bproces\w*/i, w: 2.4 },
+      { re: /\bstream\b/i, w: 1.5 },
+      { re: /\btiempo real\b/i, w: 1.8 }
+    ],
+    Almacenamiento: [
+      { re: /\bguard\w*/i, w: 2.4 },
+      { re: /\bpersist\w*/i, w: 2.4 },
+      { re: /\bdiscos?\b/i, w: 2.0 },
+      { re: /\bbase(?:s)? de datos\b|\bbd\b/i, w: 2.5 },
+      { re: /\bhistoric\w*/i, w: 2.3 },
+      { re: /\bconsult\w*/i, w: 2.0 },
+      { re: /\banalitic\w*/i, w: 2.2 },
+      { re: /\bdata\s*lake\b|\blake\b/i, w: 2.5 },
+      { re: /\barchiv\w*/i, w: 1.8 },
+      { re: /\bhdfs\b/i, w: 2.6 },
+      { re: /\bparquet\b/i, w: 2.6 },
+      { re: /\balmacen\w*/i, w: 2.6 }
+    ]
+  };
+
+  function scoreClausePhases(clauseText) {
+    const clean = stripAccents(clauseText).toLowerCase();
+    const scores = {};
+    PHASE_TYPES.forEach((phase) => {
+      let total = 0;
+      NL_PHASE_RULES[phase].forEach((rule) => {
+        if (rule.re.test(clean)) total += rule.w;
+      });
+      scores[phase] = total;
+    });
+    return scores;
+  }
+
+  function detectPhaseFromClause(clauseText) {
+    const scores = scoreClausePhases(clauseText);
+    let bestPhase = null;
+    let bestScore = 0;
+    PHASE_TYPES.forEach((phase) => {
+      if (scores[phase] > bestScore) {
+        bestScore = scores[phase];
+        bestPhase = phase;
+      }
+    });
+    return bestScore >= 1.5 ? { phaseType: bestPhase, score: bestScore } : null;
+  }
+
+  function buildSuggestedSeedName(phaseType, clauseText) {
+    const clean = stripAccents(clauseText).toLowerCase();
+
+    if (phaseType === "Ingesta") {
+      if (/\biot\b/.test(clean) && /\bsensor/.test(clean)) return "Ingesta Sensores IoT";
+      if (/\biot\b/.test(clean)) return "Ingesta IoT";
+      if (/\bsensor/.test(clean)) return "Ingesta de Sensores";
+      if (/\bwebhook/.test(clean)) return "Receptor de Webhooks";
+      if (/\bapi/.test(clean)) return "Ingesta de API";
+      if (/\blog/.test(clean)) return "Ingesta de Logs";
+      if (/\bdispositivo/.test(clean)) return "Colector de Dispositivos";
+      return "Ingesta de Eventos";
+    }
+
+    if (phaseType === "Streaming") {
+      if (/\bkafka\b/.test(clean)) return "Cola Kafka";
+      if (/\bpico/.test(clean) || /\bamortigu/.test(clean)) return "Buffer de Picos";
+      if (/\bcola/.test(clean) || /\bmensaj/.test(clean)) return "Cola de Mensajes";
+      if (/\bbroker/.test(clean)) return "Broker Streaming";
+      if (/\bdesacopl/.test(clean)) return "Bus de Desacople";
+      return "Cola de Streaming";
+    }
+
+    if (phaseType === "Procesamiento") {
+      if (/\banomali/.test(clean)) return "Filtro de Anomalías";
+      if (/\bfiltr/.test(clean)) return "Filtro en Tiempo Real";
+      if (/\blimpi/.test(clean)) return "Limpiador de Datos";
+      if (/\benriquec/.test(clean)) return "Enriquecedor Stream";
+      if (/\bagreg|\bventana/.test(clean)) return "Agregador de Ventanas";
+      if (/\bregla/.test(clean)) return "Motor de Reglas";
+      if (/\btransform/.test(clean)) return "Transformador Stream";
+      return "Procesador en Tiempo Real";
+    }
+
+    if (phaseType === "Almacenamiento") {
+      if (/\bhistoric/.test(clean)) return "Almacén Histórico";
+      if (/\bdata\s*lake|\blake/.test(clean)) return "Data Lake Analítico";
+      if (/\bparquet|\bhdfs/.test(clean)) return "Almacén Parquet / HDFS";
+      if (/\bbase(?:s)? de datos|\bbd\b/.test(clean)) return "Base de Datos";
+      if (/\bconsult|\banalitic/.test(clean)) return "Almacén de Consultas";
+      return "Almacén de Datos";
+    }
+
+    return "Etapa de Pipeline";
+  }
+
+  function buildSeedRationale(phaseType) {
+    switch (phaseType) {
+      case "Ingesta":
+        return "Corresponde a Ingesta porque captura y valida eventos desde fuentes externas hacia el flujo.";
+      case "Streaming":
+        return "Corresponde a Streaming porque amortigua picos, desacopla etapas y transporta mensajes sin pérdida.";
+      case "Procesamiento":
+        return "Corresponde a Procesamiento porque filtra, transforma o evalúa reglas sobre el flujo de eventos.";
+      case "Almacenamiento":
+        return "Corresponde a Almacenamiento porque persiste los datos para consulta histórica o analítica posterior.";
+      default:
+        return "Borrador inicial generado según la intención descrita.";
+    }
+  }
+
+  function splitNaturalClauses(text) {
+    const rough = text
+      .split(/\s*(?:,|;|->|→|\by luego\b|\bluego\b|\bdespu[eé]s\b|\by finalmente\b|\bfinalmente\b)\s*/i)
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    const refined = [];
+    rough.forEach((segment) => {
+      const yParts = segment.split(/\s+\by\b\s+/i).map((p) => p.trim()).filter(Boolean);
+      if (yParts.length > 1) {
+        const detected = yParts.map((p) => detectPhaseFromClause(p));
+        const validPhases = new Set(detected.filter(Boolean).map((d) => d.phaseType));
+        if (validPhases.size >= 2) {
+          yParts.forEach((p) => refined.push(p));
+          return;
+        }
+      }
+      refined.push(segment);
+    });
+
+    return refined.length > 0 ? refined : [text];
+  }
+
+  function parseRefinementCommand(text) {
+    const lastDraft = state.lastChatDraftId ? state.chatDraftsById[state.lastChatDraftId] : null;
+    if (!lastDraft) return null;
+
+    const clean = stripAccents(text).trim();
+
+    // 1. Renombrar último borrador ("llámalo Colector Central", "renómbralo ...", "ponle ...")
+    const renameMatch = text.match(
+      /^(?:mejor\s+)?(?:ll[aá]mal[oa]|ren[oó]mbral[oa]|ponle(?:\s+de\s+nombre)?|n[oó]mbral[oa]|cambia(?:r)?(?:\s+el)?\s+nombre\s+a|que\s+se\s+llame)\s+["«'“]?([^"»'”\n.!?]{2,44})["»'”]?[.!?]*$/i
+    );
+    if (renameMatch) {
+      const newName = renameMatch[1].trim();
+      if (newName.length >= 2) {
+        return { type: "rename", draftId: lastDraft.id, newName };
+      }
+    }
+
+    // 2. Cambiar fase del último borrador ("cámbialo a almacenamiento", "pásalo a streaming", "que sea procesamiento")
+    const phaseChangeMatch = clean.match(
+      /^(?:mejor\s+)?(?:cambial[oa]\s+a|pasal[oa]\s+a|muevel[oa]\s+a|que\s+sea(?:\s+de)?|cambial[oa]\s+de\s+fase\s+a|fase(?:\s+de)?)\s+(?:la\s+fase\s+(?:de\s+)?)?(ingesta|streaming|procesamiento|almacenamiento|cola|almacen)\b/i
+    );
+    if (phaseChangeMatch) {
+      const rawPhase = phaseChangeMatch[1].toLowerCase();
+      let targetPhase = "Ingesta";
+      if (rawPhase.startsWith("stream") || rawPhase === "cola") targetPhase = "Streaming";
+      else if (rawPhase.startsWith("proces")) targetPhase = "Procesamiento";
+      else if (rawPhase.startsWith("almacen")) targetPhase = "Almacenamiento";
+      return { type: "rephase", draftId: lastDraft.id, newPhase: targetPhase };
+    }
+
+    return null;
+  }
+
+  function parseNaturalIntent(text) {
+    const refinement = parseRefinementCommand(text);
+    if (refinement) return refinement;
+
+    const clauses = splitNaturalClauses(text);
+    const detected = [];
+
+    clauses.forEach((clause) => {
+      const hit = detectPhaseFromClause(clause);
+      if (!hit) return;
+      const prev = detected[detected.length - 1];
+      if (prev && prev.phaseType === hit.phaseType) return;
+      detected.push({
+        phaseType: hit.phaseType,
+        clause,
+        name: buildSuggestedSeedName(hit.phaseType, clause),
+        rationale: buildSeedRationale(hit.phaseType)
+      });
+    });
+
+    if (detected.length === 0) {
+      return { type: "ambiguous", rawText: text };
+    }
+
+    return { type: "drafts", items: detected };
+  }
+
+  function createDraftObject({ name, phaseType, rationale, usedColors }) {
+    const colorKey = pickNextDistinctColorKey([
+      ...state.pipeline.map((n) => n.colorKey),
+      ...state.warehouse.map((w) => w.colorKey),
+      ...(usedColors || [])
+    ]);
+    const draft = {
+      id: `draft-${nextUid++}`,
+      name,
+      phaseType,
+      rationale: rationale || buildSeedRationale(phaseType),
+      colorKey,
+      addedPipelineUid: null,
+      savedWarehouseId: null
+    };
+    state.chatDraftsById[draft.id] = draft;
+    state.lastChatDraftId = draft.id;
+    return draft;
+  }
+
+  function buildSeedDraftCardHtml(draft) {
+    const accent = getCardAccent(draft.colorKey);
+    const phaseClass = PHASE_CLASS_MAP[draft.phaseType] || "phase-ingesta";
+    const phaseIcon = PHASE_ICON_SVGS[draft.phaseType] || PHASE_ICON_SVGS.Ingesta;
+    const styleAttr = `--card-accent:${accent.accent};--card-accent-soft:${accent.soft};--card-accent-border:${accent.border};`;
+    const isAdded = Boolean(draft.addedPipelineUid);
+    const isSaved = Boolean(draft.savedWarehouseId);
+
+    return `
+      <div class="seed-draft-card ${isAdded ? "is-confirmed" : ""}" data-draft-id="${escapeHtml(draft.id)}" style="${styleAttr}">
+        <div class="seed-draft-top">
+          <div class="seed-draft-identity">
+            <span class="seed-phase-icon" aria-hidden="true">${phaseIcon}</span>
+            <strong class="seed-draft-name">${escapeHtml(draft.name)}</strong>
+          </div>
+          <span class="phase-type-badge ${phaseClass}">${escapeHtml(draft.phaseType)}</span>
+        </div>
+
+        <p class="seed-draft-rationale">${escapeHtml(draft.rationale)}</p>
+
+        <div class="seed-draft-status-row">
+          <span class="seed-draft-badge">Borrador base · sin calibrar</span>
+          <span class="seed-draft-note">Su capacidad real (ev/s) y consumo se definirán al ensamblarla en Decidir.</span>
+        </div>
+
+        <div class="seed-draft-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-add-draft-pipeline="${escapeHtml(draft.id)}" ${isAdded ? "disabled" : ""}>
+            ${isAdded ? "Añadido ✓" : "Añadir al pipeline"}
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-save-draft-warehouse="${escapeHtml(draft.id)}" ${isSaved ? "disabled" : ""}>
+            ${isSaved ? "Guardado ✓" : "Guardar en almacén"}
+          </button>
+        </div>
+
+        <div class="seed-draft-jump-row" ${isAdded ? "" : "hidden"}>
+          <button type="button" class="btn-link seed-jump-link" data-jump-draft-discover="${escapeHtml(draft.id)}">
+            Explorar en Descubrir →
+          </button>
+          <button type="button" class="btn-link seed-jump-link" data-jump-draft-decide="${escapeHtml(draft.id)}">
+            Ir a Decidir →
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function addDraftToPipeline(draftId) {
+    const draft = state.chatDraftsById[draftId];
+    if (!draft || draft.addedPipelineUid) return null;
+
+    resetStressResults();
+
+    const newNode = {
+      uid: `node-${nextUid++}`,
+      templateId: draft.id,
+      name: draft.name,
+      phaseType: draft.phaseType,
+      capacity: DRAFT_BASE_CAPACITY,
+      resourceCost: DRAFT_BASE_RESOURCE,
+      colorKey: draft.colorKey,
+      isUncalibrated: true,
+      status: null
+    };
+
+    state.pipeline.push(newNode);
+    state.activeNodeUid = newNode.uid;
+    draft.addedPipelineUid = newNode.uid;
+
+    renderPipeline();
+    updateSeedDraftCardDom(draft);
+    updateBatchButtonForDraft(draft.id);
+    showStressMessage(
+      `Borrador "${newNode.name}" añadido al pipeline (sin calibrar · ajústalo en Decidir).`,
+      "summary-info"
+    );
+    return newNode;
+  }
+
+  function saveDraftToWarehouse(draftId) {
+    const draft = state.chatDraftsById[draftId];
+    if (!draft || draft.savedWarehouseId) return null;
+
     const newItem = {
       id: `tpl-chat-${nextUid++}`,
-      name,
-      phaseType: normalizedPhase,
-      capacity,
-      resourceCost: normalizedResource,
-      colorKey: pickNextDistinctColorKey([
-        ...state.warehouse.map((w) => w.colorKey),
-        ...state.pipeline.map((n) => n.colorKey)
-      ]),
+      name: draft.name,
+      phaseType: draft.phaseType,
+      capacity: DRAFT_BASE_CAPACITY,
+      resourceCost: DRAFT_BASE_RESOURCE,
+      colorKey: draft.colorKey,
+      isUncalibrated: true,
       origin: "chat"
     };
 
     state.warehouse.unshift(newItem);
+    draft.savedWarehouseId = newItem.id;
+
     renderWarehouse();
-
-    appendChatMessage({
-      sender: "user",
-      label: "Tú",
-      htmlContent: `<p>${escapeHtml(
-        fromText ||
-          `Definir componente "${name}" (${normalizedPhase}) con capacidad máxima de ${formatEvs(capacity)} y ${formatResourceCost(normalizedResource)}.`
-      )}</p>`
-    });
-
-    appendChatMessage({
-      sender: "assistant",
-      label: "Asistente",
-      htmlContent: `
-        <p>
-          Componente <strong>${escapeHtml(name)}</strong> (${escapeHtml(normalizedPhase)}) creado y disponible en el almacén del panel izquierdo. Arrástralo a la línea de pipeline para probarlo y compartir su vista <strong>Descubrir</strong>:
-        </p>
-        ${buildChatComponentCardHtml(newItem)}
-      `
-    });
-
+    updateSeedDraftCardDom(draft);
     return newItem;
   }
 
-  function handleComponentFormSubmit(event) {
-    event.preventDefault();
-
-    const name = els.compName.value.trim();
-    const phaseType = normalizePhaseType(els.compRole.value);
-    const capacity = parseInt(els.compCapacity.value, 10);
-    const resourceCost = parseInt(els.compResource.value, 10);
-
-    if (!name) {
-      els.compFormError.textContent = "Ingresa un nombre para el componente.";
-      els.compFormError.hidden = false;
-      els.compName.focus();
-      return;
-    }
-
-    if (!Number.isFinite(capacity) || capacity < 500 || capacity > 100000) {
-      els.compFormError.textContent = "Ingresa una capacidad válida entre 500 y 100,000 ev/s.";
-      els.compFormError.hidden = false;
-      els.compCapacity.focus();
-      return;
-    }
-
-    if (!Number.isFinite(resourceCost) || resourceCost < 5 || resourceCost > 500) {
-      els.compFormError.textContent = "Ingresa un consumo válido entre 5 y 500 CPU/RAM.";
-      els.compFormError.hidden = false;
-      els.compResource.focus();
-      return;
-    }
-
-    els.compFormError.hidden = true;
-
-    if (!state.editTarget) {
-      createWarehouseComponent({ name, phaseType, capacity, resourceCost });
-      closeComponentForm();
-      return;
-    }
-
-    if (state.editTarget.type === "pipeline") {
-      const node = state.pipeline.find((n) => n.uid === state.editTarget.id);
-      if (node) {
-        const previousName = node.name;
-        node.name = name;
-        node.phaseType = phaseType;
-        node.capacity = capacity;
-        node.resourceCost = resourceCost;
-        resetStressResults();
-        renderPipeline();
-
-        appendChatMessage({
-          sender: "user",
-          label: "Tú",
-          htmlContent: `<p>Actualizar etapa "${escapeHtml(previousName)}" en la línea a <strong>${escapeHtml(name)}</strong> (${escapeHtml(phaseType)} · ${formatEvs(capacity)} · ${formatResourceCost(resourceCost)}).</p>`
-        });
-
-        appendChatMessage({
-          sender: "assistant",
-          label: "Asistente",
-          htmlContent: `<p>Listo. Actualicé <strong>${escapeHtml(name)}</strong> en la línea (${escapeHtml(phaseType)} · <strong>${formatEvs(capacity)}</strong> · ${formatResourceCost(resourceCost)}).</p>`
-        });
-      }
-      closeComponentForm();
-      return;
-    }
-
-    if (state.editTarget.type === "warehouse") {
-      const item = state.warehouse.find((w) => w.id === state.editTarget.id);
-      if (item) {
-        const previousName = item.name;
-        item.name = name;
-        item.phaseType = phaseType;
-        item.capacity = capacity;
-        item.resourceCost = resourceCost;
-        renderWarehouse();
-
-        appendChatMessage({
-          sender: "user",
-          label: "Tú",
-          htmlContent: `<p>Configurar "${escapeHtml(previousName)}" del almacén como <strong>${escapeHtml(name)}</strong> (${escapeHtml(phaseType)} · ${formatEvs(capacity)} · ${formatResourceCost(resourceCost)}).</p>`
-        });
-
-        appendChatMessage({
-          sender: "assistant",
-          label: "Asistente",
-          htmlContent: `
-            <p>Actualicé <strong>${escapeHtml(name)}</strong> en el almacén (${escapeHtml(phaseType)} · <strong>${formatEvs(capacity)}</strong> · ${formatResourceCost(resourceCost)}):</p>
-            ${buildChatComponentCardHtml(item)}
-          `
-        });
-      }
-      closeComponentForm();
-    }
-  }
-
-  /* ------------------------------------------------------------------------
-     Parser Conversacional Ligero en el Chat
-     ------------------------------------------------------------------------ */
-
-  function parseNaturalComponentText(text) {
-    let capacity = null;
-    const capMatch =
-      text.match(/(\d+(?:[.,]\d{3})+|\d+(?:\.\d+)?)\s*(k)?\s*(?:ev\/s|evs|eventos)/i) ||
-      text.match(/(\d{4,6})\b/);
-
-    if (capMatch) {
-      const rawNum = capMatch[1];
-      if (capMatch[2]) {
-        capacity = Math.round(parseFloat(rawNum.replace(",", ".")) * 1000);
-      } else {
-        capacity = parseInt(rawNum.replace(/[.,]/g, ""), 10);
-      }
-    }
-
-    const explicitRole = text.match(/(?:rol|fase)(?:\s+de)?\s*:?\s*([a-záéíóúñ\s/]{3,28}?)(?:,|\bcon\b|\by\b|\d|$)/i);
-    const phaseType = explicitRole ? normalizePhaseType(explicitRole[1]) : normalizePhaseType(text);
-
-    let candidateName = text
-      .replace(/^(?:crea|crear|define|definir|agrega|agregar|añade|añadir|nuevo)\s+(?:un\s+|una\s+)?(?:componente\s+)?/i, "")
-      .replace(/(?:\bcon\s+)?(?:rol|fase)(?:\s+de)?\s*:?\s*[a-záéíóúñ\s/]+?(?=,|\bcon\b|\by\b|\d|$)/i, "")
-      .replace(/(?:con\s+)?(?:capacidad\s+(?:m[aá]xima\s+)?(?:de\s+)?)?(\d+(?:[.,]\d{3})+|\d+(?:\.\d+)?)\s*k?\s*(?:ev\/s|evs|eventos)?/gi, "")
-      .replace(/[,:;-]+/g, " ")
-      .replace(/\s+/g, " ")
-      .replace(/\b(?:con|de|para|y)\s*$/i, "")
-      .trim();
-
-    if (candidateName.length > 42) {
-      candidateName = candidateName.slice(0, 42).trim();
-    }
-
-    const resMatch = text.match(/(?:consumo(?:\s+de)?\s*:?\s*(\d{1,3})|(\d{1,3})\s*(?:cpu\/ram|cpu|ram))/i);
-    const parsedResource = resMatch ? parseInt(resMatch[1] || resMatch[2], 10) : null;
-
-    return {
-      name: candidateName || null,
-      phaseType,
-      capacity: capacity && capacity >= 500 && capacity <= 100000 ? capacity : null,
-      resourceCost: parsedResource && parsedResource >= 5 && parsedResource <= 500 ? parsedResource : null
-    };
-  }
-
-  function handleChatSubmit(event) {
-    event.preventDefault();
-    const message = els.chatInput.value.trim();
-    if (!message) return;
-
-    els.chatInput.value = "";
-    const parsed = parseNaturalComponentText(message);
-
-    if (parsed.name && parsed.capacity) {
-      createWarehouseComponent({
-        name: parsed.name,
-        phaseType: parsed.phaseType,
-        capacity: parsed.capacity,
-        resourceCost: parsed.resourceCost || estimateDefaultResourceCost(parsed.capacity),
-        fromText: message
+  function bindSeedDraftCardEvents(containerEl) {
+    containerEl.querySelectorAll("[data-add-draft-pipeline]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        addDraftToPipeline(btn.dataset.addDraftPipeline);
       });
-      return;
+    });
+
+    containerEl.querySelectorAll("[data-save-draft-warehouse]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        saveDraftToWarehouse(btn.dataset.saveDraftWarehouse);
+      });
+    });
+
+    containerEl.querySelectorAll("[data-jump-draft-discover]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const draft = state.chatDraftsById[btn.dataset.jumpDraftDiscover];
+        if (draft && draft.addedPipelineUid) {
+          state.activeNodeUid = draft.addedPipelineUid;
+        }
+        state.chatDraftFocusMode = false;
+        state.rightView = "discover";
+        renderPipeline();
+        renderRightWorkspace();
+      });
+    });
+
+    containerEl.querySelectorAll("[data-jump-draft-decide]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const draft = state.chatDraftsById[btn.dataset.jumpDraftDecide];
+        if (draft && draft.addedPipelineUid) {
+          state.activeNodeUid = draft.addedPipelineUid;
+        }
+        state.chatDraftFocusMode = false;
+        state.rightView = "decide";
+        renderPipeline();
+        renderRightWorkspace();
+      });
+    });
+  }
+
+  function updateSeedDraftCardDom(draft) {
+    const existingCard = els.chatMessages.querySelector(`.seed-draft-card[data-draft-id="${draft.id}"]`);
+    if (!existingCard) return;
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = buildSeedDraftCardHtml(draft);
+    const nextCard = wrapper.firstElementChild;
+    existingCard.replaceWith(nextCard);
+    bindSeedDraftCardEvents(nextCard);
+  }
+
+  function updateBatchButtonForDraft(draftId) {
+    const card = els.chatMessages.querySelector(`.seed-draft-card[data-draft-id="${draftId}"]`);
+    if (!card) return;
+    const bubble = card.closest(".msg-bubble");
+    if (!bubble) return;
+    const batchBtn = bubble.querySelector("[data-add-all-drafts]");
+    if (!batchBtn) return;
+    const ids = (batchBtn.dataset.addAllDrafts || "").split(",").filter(Boolean);
+    const allAdded = ids.every((id) => state.chatDraftsById[id] && state.chatDraftsById[id].addedPipelineUid);
+    if (allAdded) {
+      batchBtn.disabled = true;
+      batchBtn.textContent = "Todas añadidas ✓";
     }
+  }
+
+  function appendSeedDraftProposalMessage(drafts, introHtml) {
+    const batchBtnHtml =
+      drafts.length > 1
+        ? `
+          <div class="seed-batch-bar">
+            <button type="button" class="btn btn-primary btn-sm" data-add-all-drafts="${escapeHtml(drafts.map((d) => d.id).join(","))}">
+              Añadir todas al pipeline (${drafts.length})
+            </button>
+          </div>
+        `
+        : "";
+
+    const msgEl = appendChatMessage({
+      sender: "assistant",
+      label: drafts.length > 1 ? `Asistente · ${drafts.length} borradores propuestos` : "Asistente · Borrador propuesto",
+      htmlContent: `
+        <p>${introHtml}</p>
+        <div class="seed-draft-list">
+          ${drafts.map((d) => buildSeedDraftCardHtml(d)).join("")}
+        </div>
+        ${batchBtnHtml}
+      `
+    });
+
+    bindSeedDraftCardEvents(msgEl);
+
+    const batchBtn = msgEl.querySelector("[data-add-all-drafts]");
+    if (batchBtn) {
+      batchBtn.addEventListener("click", () => {
+        const ids = (batchBtn.dataset.addAllDrafts || "").split(",").filter(Boolean);
+        ids.forEach((id) => addDraftToPipeline(id));
+        batchBtn.disabled = true;
+        batchBtn.textContent = "Todas añadidas ✓";
+      });
+    }
+  }
+
+  function appendAmbiguousClarificationMessage(rawText) {
+    state.pendingAmbiguousPhrase = rawText;
+
+    const phaseChipsHtml = PHASE_TYPES.map((phase) => {
+      const phaseClass = PHASE_CLASS_MAP[phase] || "";
+      return `
+        <button type="button" class="clarify-phase-chip ${phaseClass}" data-clarify-phase="${escapeHtml(phase)}">
+          <span class="clarify-chip-icon" aria-hidden="true">${PHASE_ICON_SVGS[phase] || ""}</span>
+          <span>${escapeHtml(phase)}</span>
+        </button>
+      `;
+    }).join("");
+
+    const msgEl = appendChatMessage({
+      sender: "assistant",
+      label: "Asistente · Aclaración breve",
+      htmlContent: `
+        <p>
+          Necesito un poco más de detalle para proponer la etapa correcta: <strong>¿qué acción principal realizará sobre los datos?</strong> Elige una fase o descríbelo brevemente:
+        </p>
+        <div class="clarify-chips-row">
+          ${phaseChipsHtml}
+        </div>
+      `
+    });
+
+    msgEl.querySelectorAll("[data-clarify-phase]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chosenPhase = btn.dataset.clarifyPhase;
+        const contextText = state.pendingAmbiguousPhrase || chosenPhase;
+        state.pendingAmbiguousPhrase = null;
+
+        appendChatMessage({
+          sender: "user",
+          label: "Tú",
+          htmlContent: `<p>Enfocarlo como fase de <strong>${escapeHtml(chosenPhase)}</strong>.</p>`
+        });
+
+        const draft = createDraftObject({
+          name: buildSuggestedSeedName(chosenPhase, contextText),
+          phaseType: chosenPhase,
+          rationale: buildSeedRationale(chosenPhase)
+        });
+
+        appendSeedDraftProposalMessage(
+          [draft],
+          `Perfecto, preparé este borrador inicial de <strong>${escapeHtml(chosenPhase)}</strong>. Si quieres cambiarle el nombre, solo dímelo (ej. <em>«llámalo Colector Central»</em>).`
+        );
+      });
+    });
+  }
+
+  function processNaturalChatInput(rawMessage) {
+    const message = String(rawMessage || "").trim();
+    if (!message) return;
 
     appendChatMessage({
       sender: "user",
@@ -4876,21 +5088,103 @@
       htmlContent: `<p>${escapeHtml(message)}</p>`
     });
 
-    appendChatMessage({
-      sender: "assistant",
-      label: "Asistente",
-      htmlContent: `
-        <p>
-          Abrí el formulario de definición para completar el <strong>nombre</strong>, <strong>tipo de fase</strong> y <strong>capacidad máxima en ev/s</strong> del componente.
-        </p>
-      `
+    const parsed = parseNaturalIntent(message);
+
+    if (parsed.type === "rename") {
+      const draft = state.chatDraftsById[parsed.draftId];
+      if (draft) {
+        const previousName = draft.name;
+        draft.name = parsed.newName;
+        updateSeedDraftCardDom(draft);
+
+        if (draft.addedPipelineUid) {
+          const node = state.pipeline.find((n) => n.uid === draft.addedPipelineUid);
+          if (node) {
+            node.name = draft.name;
+            renderPipeline();
+          }
+        }
+        if (draft.savedWarehouseId) {
+          const wh = state.warehouse.find((w) => w.id === draft.savedWarehouseId);
+          if (wh) {
+            wh.name = draft.name;
+            renderWarehouse();
+          }
+        }
+
+        appendChatMessage({
+          sender: "assistant",
+          label: "Asistente · Borrador actualizado",
+          htmlContent: `<p>Listo, renombré el último borrador de <strong>${escapeHtml(previousName)}</strong> a <strong>${escapeHtml(draft.name)}</strong>.</p>`
+        });
+        return;
+      }
+    }
+
+    if (parsed.type === "rephase") {
+      const draft = state.chatDraftsById[parsed.draftId];
+      if (draft) {
+        const previousPhase = draft.phaseType;
+        draft.phaseType = parsed.newPhase;
+        draft.rationale = buildSeedRationale(parsed.newPhase);
+        updateSeedDraftCardDom(draft);
+
+        if (draft.addedPipelineUid) {
+          const node = state.pipeline.find((n) => n.uid === draft.addedPipelineUid);
+          if (node) {
+            node.phaseType = draft.phaseType;
+            resetStressResults();
+            renderPipeline();
+          }
+        }
+        if (draft.savedWarehouseId) {
+          const wh = state.warehouse.find((w) => w.id === draft.savedWarehouseId);
+          if (wh) {
+            wh.phaseType = draft.phaseType;
+            renderWarehouse();
+          }
+        }
+
+        appendChatMessage({
+          sender: "assistant",
+          label: "Asistente · Fase actualizada",
+          htmlContent: `<p>Actualicé <strong>${escapeHtml(draft.name)}</strong> de <strong>${escapeHtml(previousPhase)}</strong> a <strong>${escapeHtml(draft.phaseType)}</strong>.</p>`
+        });
+        return;
+      }
+    }
+
+    if (parsed.type === "ambiguous") {
+      appendAmbiguousClarificationMessage(parsed.rawText);
+      return;
+    }
+
+    const usedColors = [];
+    const drafts = parsed.items.map((item) => {
+      const d = createDraftObject({
+        name: item.name,
+        phaseType: item.phaseType,
+        rationale: item.rationale,
+        usedColors
+      });
+      usedColors.push(d.colorKey);
+      return d;
     });
 
-    openCreateForm({
-      name: parsed.name || "",
-      phaseType: parsed.phaseType || "Ingesta",
-      capacity: parsed.capacity || ""
-    });
+    const introHtml =
+      drafts.length > 1
+        ? `Detecté <strong>${drafts.length} etapas en secuencia</strong>. Revisa los borradores propuestos y añádelos al pipeline o al almacén:`
+        : `Propongo este borrador inicial según lo que describiste. Puedes añadirlo directo al pipeline o decirme cómo renombrarlo:`;
+
+    appendSeedDraftProposalMessage(drafts, introHtml);
+  }
+
+  function handleChatSubmit(event) {
+    event.preventDefault();
+    const message = els.chatInput.value.trim();
+    if (!message) return;
+    els.chatInput.value = "";
+    processNaturalChatInput(message);
   }
 
   /* ------------------------------------------------------------------------
@@ -4941,31 +5235,31 @@
     });
 
     els.dividerAddComponentBtn.addEventListener("click", () => {
-      openCreateForm();
+      openNaturalComponentComposer();
     });
 
     // Botones de navegación del espacio derecho (Descubrir / Decidir / Especificar)
     els.navDiscoverBtn.addEventListener("click", () => {
       state.rightView = "discover";
+      state.chatDraftFocusMode = false;
       state.returnToDecide = null;
       state.returnToSpecify = null;
-      closeComponentFormSilent();
       renderRightWorkspace();
     });
 
     els.navDecisionsBtn.addEventListener("click", () => {
       state.rightView = "decide";
+      state.chatDraftFocusMode = false;
       state.returnToDecide = null;
       state.returnToSpecify = null;
-      closeComponentFormSilent();
       renderRightWorkspace();
     });
 
     els.navSpecifyBtn.addEventListener("click", () => {
       state.rightView = "specify";
+      state.chatDraftFocusMode = false;
       state.returnToDecide = null;
       state.returnToSpecify = null;
-      closeComponentFormSilent();
       renderRightWorkspace();
     });
 
@@ -4983,7 +5277,6 @@
       }
       state.returnToDecide = null;
       state.rightView = "decide";
-      closeComponentFormSilent();
       renderPipeline();
       renderRightWorkspace();
     });
@@ -4997,7 +5290,6 @@
       }
       state.returnToSpecify = null;
       state.rightView = "specify";
-      closeComponentFormSilent();
       renderPipeline();
       renderRightWorkspace();
     });
@@ -5035,9 +5327,7 @@
       if (state.rightView === "chat") {
         exitChatToWorkspace();
       } else {
-        state.lastNonChatView = state.rightView;
-        state.rightView = "chat";
-        renderRightWorkspace();
+        openChatView(false);
       }
     });
 
@@ -5045,9 +5335,16 @@
       els.exitChatBtn.addEventListener("click", exitChatToWorkspace);
     }
 
-    els.componentForm.addEventListener("submit", handleComponentFormSubmit);
-    els.compCancelBtn.addEventListener("click", closeComponentForm);
-    els.closeFormBtn.addEventListener("click", closeComponentForm);
+    if (els.chatIntentBar) {
+      els.chatIntentBar.querySelectorAll(".intent-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const phrase = chip.dataset.intent || chip.textContent.trim();
+          if (els.chatInput) els.chatInput.value = "";
+          processNaturalChatInput(phrase);
+          if (els.chatInput) els.chatInput.focus();
+        });
+      });
+    }
 
     els.chatForm.addEventListener("submit", handleChatSubmit);
 
@@ -5066,8 +5363,6 @@
         renderPipeline();
         renderWarehouse();
         renderDeleteZone();
-      } else if (state.formOpen) {
-        closeComponentForm();
       } else if (state.rightView === "chat") {
         exitChatToWorkspace();
       }

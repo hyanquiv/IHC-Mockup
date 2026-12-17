@@ -95,7 +95,7 @@
           <h2 id="warehouse-section-title" class="block-title">Almacén de componentes</h2>
           <span id="warehouse-count" class="count-pill">4</span>
         </div>
-        <p class="block-hint">Arrastra un componente hacia el flujo para crear una copia (el original permanece aquí). Haz clic para configurar.</p>
+        <p class="block-hint">Arrastra un componente hacia el flujo para crear una copia (el original permanece aquí). Haz clic para añadir al flujo.</p>
         <div id="warehouse-list" class="warehouse-list" aria-label="Componentes guardados y de ejemplo para arrastrar"></div>
         <div id="warehouse-empty-hint" class="warehouse-empty-hint" hidden>
           Arrastra aquí cualquier componente del flujo para aparcarlo temporalmente
@@ -507,92 +507,37 @@
           </div>
         </section>
 
-        <!-- CHAT DE DEFINICIÓN DE COMPONENTES (conservado y accesible bajo demanda) -->
-        <section id="chat-overlay" class="chat-overlay" aria-label="Conversación de definición de componentes" hidden>
+        <!-- CHAT DE DEFINICIÓN DE COMPONENTES EN LENGUAJE NATURAL -->
+        <section id="chat-overlay" class="chat-overlay" aria-label="Conversación de definición de componentes en lenguaje natural" hidden>
           <div id="chat-messages" class="chat-messages" role="log" aria-live="polite"></div>
 
-          <!-- Formulario de Definición / Configuración bajo demanda dentro del chat -->
-          <div id="component-form-panel" class="component-form-panel" hidden>
-            <div class="form-mode-bar">
-              <span id="form-mode-badge" class="form-mode-badge">Nuevo componente</span>
-              <button type="button" id="close-form-btn" class="btn-icon-only" aria-label="Cerrar panel de configuración">
-                ✕
+          <!-- Chips rápidos de intención (Reconocimiento sobre recuerdo) -->
+          <div id="chat-intent-bar" class="chat-intent-bar" aria-label="Sugerencias rápidas de intención">
+            <span class="chat-intent-label">Ideas rápidas:</span>
+            <div class="chat-intent-chips">
+              <button type="button" class="intent-chip" data-intent="Capturar lecturas de sensores IoT">
+                Capturar lecturas de sensores IoT
+              </button>
+              <button type="button" class="intent-chip" data-intent="Amortiguar picos de mensajes en cola">
+                Amortiguar picos de mensajes en cola
+              </button>
+              <button type="button" class="intent-chip" data-intent="Filtrar anomalías en tiempo real">
+                Filtrar anomalías en tiempo real
+              </button>
+              <button type="button" class="intent-chip" data-intent="Guardar datos para consulta posterior">
+                Guardar datos para consulta posterior
               </button>
             </div>
-
-            <form id="component-form" class="component-form" novalidate>
-              <div class="form-grid">
-                <div class="form-field">
-                  <label for="comp-name" class="form-label">Nombre</label>
-                  <input
-                    type="text"
-                    id="comp-name"
-                    name="name"
-                    class="form-input"
-                    placeholder="Ej. Ingesta Distribuida"
-                    maxlength="48"
-                    required
-                  >
-                </div>
-
-                <div class="form-field">
-                  <label for="comp-role" class="form-label">Tipo de fase</label>
-                  <select id="comp-role" name="role" class="form-input" required>
-                    <option value="Ingesta">Ingesta</option>
-                    <option value="Streaming">Streaming</option>
-                    <option value="Procesamiento">Procesamiento</option>
-                    <option value="Almacenamiento">Almacenamiento</option>
-                  </select>
-                </div>
-
-                <div class="form-field">
-                  <label for="comp-capacity" class="form-label">Capacidad máxima (ev/s)</label>
-                  <input
-                    type="number"
-                    id="comp-capacity"
-                    name="capacity"
-                    class="form-input"
-                    placeholder="Ej. 15000"
-                    min="500"
-                    max="100000"
-                    step="500"
-                    required
-                  >
-                </div>
-
-                <div class="form-field">
-                  <label for="comp-resource" class="form-label">Consumo (CPU/RAM)</label>
-                  <input
-                    type="number"
-                    id="comp-resource"
-                    name="resourceCost"
-                    class="form-input"
-                    placeholder="Ej. 40"
-                    min="5"
-                    max="500"
-                    step="5"
-                    required
-                  >
-                </div>
-              </div>
-
-              <p id="comp-form-error" class="form-error" role="alert" hidden></p>
-
-              <div class="form-actions">
-                <button type="submit" id="comp-submit-btn" class="btn btn-primary btn-sm">Crear componente</button>
-                <button type="button" id="comp-cancel-btn" class="btn btn-secondary btn-sm">Cancelar</button>
-              </div>
-            </form>
           </div>
 
-          <!-- Compositor de mensajes del chat -->
+          <!-- Compositor de mensajes del chat en lenguaje natural -->
           <form id="chat-form" class="chat-composer" autocomplete="off">
-            <label for="chat-input" class="sr-only">Escribe un mensaje para definir o ajustar un componente</label>
+            <label for="chat-input" class="sr-only">Describe la etapa que necesitas en lenguaje natural</label>
             <input
               type="text"
               id="chat-input"
               class="chat-input"
-              placeholder="Escribe para definir un componente (ej. Ingesta Alta, rol Ingesta, 16000 ev/s)..."
+              placeholder="Describe la etapa que necesitas (ej. recibir lecturas de sensores IoT sin perder orden)..."
             >
             <button type="submit" class="btn btn-primary">Enviar</button>
           </form>
