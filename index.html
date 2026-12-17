@@ -160,9 +160,9 @@
           type="button"
           id="nav-decisions-btn"
           class="divider-btn"
-          title="Decisiones y ajustes (próximo paso)"
-          aria-label="Decisiones y ajustes (próximo paso)"
-          disabled
+          title="Decidir"
+          aria-label="Decidir"
+          aria-pressed="false"
         >
           <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M4.5 7.5H19.5M4.5 12H19.5M4.5 16.5H19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -214,7 +214,12 @@
                 <span id="discover-phase-badge" class="phase-type-badge phase-ingesta">Ingesta</span>
                 <span id="discover-shared-note" class="discover-shared-note">Estado compartido para todas las etapas de Ingesta</span>
               </div>
-              <span id="discover-stats" class="discover-stats">2 tarjetas en lienzo · 0 guardadas</span>
+              <div class="discover-intro-right">
+                <button type="button" id="return-to-decide-btn" class="btn btn-primary btn-sm return-decide-btn" hidden>
+                  ← Volver a Decidir
+                </button>
+                <span id="discover-stats" class="discover-stats">2 tarjetas en lienzo · 0 guardadas</span>
+              </div>
             </div>
             <p id="discover-intro-text" class="discover-intro-text"></p>
           </div>
@@ -247,6 +252,69 @@
                 Suelta aquí tarjetas para guardarlas de forma compacta
               </div>
             </aside>
+          </div>
+        </section>
+
+        <!-- VISTA 2: DECIDIR (Criterios arquitectónicos con impacto en ev/s y consumo + salto a Descubrir) -->
+        <section id="decide-view" class="decide-view" aria-label="Vista Decidir" hidden>
+          <div id="decide-empty-state" class="discover-empty-state" hidden>
+            <p class="discover-empty-copy">
+              No hay ningún componente seleccionado en el flujo izquierdo. Haz clic en una etapa del panel izquierdo para configurar sus decisiones en <strong>Decidir</strong>.
+            </p>
+          </div>
+
+          <div id="decide-workspace" class="decide-workspace">
+            <!-- Cabecera contextual del componente activo -->
+            <div class="decide-header-card">
+              <div class="decide-header-identity">
+                <div class="decide-title-row">
+                  <span id="decide-phase-badge" class="phase-type-badge phase-ingesta">Ingesta</span>
+                  <h3 id="decide-component-name" class="decide-component-name">Ingesta Básica</h3>
+                </div>
+                <p class="decide-header-hint">
+                  Elige una opción por criterio para ajustar este componente. Haz clic en cualquier palabra clave para consultar su tarjeta en <strong>Descubrir</strong>.
+                </p>
+              </div>
+
+              <div class="decide-metrics-compare">
+                <div class="decide-metric-box">
+                  <span class="decide-metric-label">Actual en flujo</span>
+                  <div class="decide-metric-values">
+                    <span id="decide-current-cap" class="decide-pill-cap">5,000 ev/s</span>
+                    <span id="decide-current-res" class="decide-pill-res">25 CPU/RAM</span>
+                  </div>
+                </div>
+                <span class="decide-metric-arrow" aria-hidden="true">→</span>
+                <div class="decide-metric-box is-projected">
+                  <span class="decide-metric-label">Con esta decisión</span>
+                  <div class="decide-metric-values">
+                    <span id="decide-projected-cap" class="decide-pill-cap is-projected">5,000 ev/s</span>
+                    <span id="decide-projected-res" class="decide-pill-res is-projected">25 CPU/RAM</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Criterios arquitectónicos de la fase -->
+            <div id="decide-criteria-list" class="decide-criteria-list"></div>
+
+            <!-- Forzamiento cognitivo breve + Botón Aplicar -->
+            <div class="decide-forcing-card">
+              <div class="decide-forcing-main">
+                <div class="decide-forcing-header">
+                  <strong class="decide-forcing-title">¿Qué priorizas con esta configuración?</strong>
+                  <span class="decide-forcing-hint">Selecciona un criterio para habilitar la aplicación</span>
+                </div>
+                <div id="decide-justification-list" class="decide-justification-list" role="radiogroup" aria-label="Prioridad de la decisión"></div>
+              </div>
+
+              <div class="decide-forcing-actions">
+                <span id="decide-apply-feedback" class="decide-apply-feedback" role="status" aria-live="polite" hidden></span>
+                <button type="button" id="apply-decision-btn" class="btn btn-primary" disabled>
+                  Aplicar decisión al componente
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 

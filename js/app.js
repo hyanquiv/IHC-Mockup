@@ -447,6 +447,364 @@
     };
   }
 
+  /* ------------------------------------------------------------------------
+     Catálogo de Decisiones Arquitectónicas por Tipo de Fase (Vista Decidir)
+     ------------------------------------------------------------------------ */
+
+  const DECIDE_JUSTIFICATIONS = [
+    { id: "low-cost", label: "Menor consumo de recursos" },
+    { id: "max-capacity", label: "Máxima capacidad ante picos de carga" },
+    { id: "balanced", label: "Equilibrio latencia / orden" }
+  ];
+
+  const DECIDE_CATALOG = {
+    Ingesta: {
+      baseCapacity: 2000,
+      baseResource: 10,
+      criteria: [
+        {
+          id: "ing-fmt",
+          title: "1. Formato de serialización y empaquetado",
+          options: [
+            {
+              id: "json",
+              name: "JSON estándar",
+              deltaCapacity: 1500,
+              deltaResource: 5,
+              segments: [
+                "Lectura legible con menor compresión vía ",
+                { label: "serialización y esquemas", target: "ing-serializacion" },
+                "."
+              ]
+            },
+            {
+              id: "avro",
+              name: "Binario Avro + esquema",
+              deltaCapacity: 4500,
+              deltaResource: 15,
+              segments: [
+                "Mensajes compactos con ",
+                { label: "validación de esquema", target: "ing-esquemas" },
+                " estricta."
+              ]
+            },
+            {
+              id: "proto",
+              name: "Protobuf + micro-lotes",
+              deltaCapacity: 7000,
+              deltaResource: 25,
+              segments: [
+                "Empaquetado veloz con ",
+                { label: "compresión por lotes", target: "ing-lotes" },
+                " en red."
+              ]
+            }
+          ]
+        },
+        {
+          id: "ing-adm",
+          title: "2. Admisión y control de picos",
+          options: [
+            {
+              id: "direct",
+              name: "Admisión directa",
+              deltaCapacity: 1500,
+              deltaResource: 10,
+              segments: [
+                "Entrada simple por ",
+                { label: "conectores de entrada", target: "ing-conectores" },
+                " sin buffer extra."
+              ]
+            },
+            {
+              id: "buffer",
+              name: "Buffer elástico en memoria",
+              deltaCapacity: 5000,
+              deltaResource: 20,
+              segments: [
+                "Absorbe ráfagas con ",
+                { label: "buffer de entrada", target: "ing-buffer" },
+                " y ",
+                { label: "contrapresión", target: "ing-contrapresion" },
+                "."
+              ]
+            },
+            {
+              id: "resilient",
+              name: "Admisión paralela + DLQ",
+              deltaCapacity: 8000,
+              deltaResource: 35,
+              segments: [
+                "Protege el flujo con ",
+                { label: "políticas de reintento", target: "ing-reintentos" },
+                " y ",
+                { label: "cola de errores (DLQ)", target: "ing-dlq" },
+                "."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+
+    Streaming: {
+      baseCapacity: 4000,
+      baseResource: 15,
+      criteria: [
+        {
+          id: "str-part",
+          title: "1. Paralelismo de particiones",
+          options: [
+            {
+              id: "p3",
+              name: "3 particiones base",
+              deltaCapacity: 3500,
+              deltaResource: 15,
+              segments: [
+                "Orden estricto por entidad mediante ",
+                { label: "particionado por clave", target: "str-clave" },
+                "."
+              ]
+            },
+            {
+              id: "p8",
+              name: "8 particiones balanceadas",
+              deltaCapacity: 7500,
+              deltaResource: 30,
+              segments: [
+                "Escala ",
+                { label: "tópicos y particiones", target: "str-particiones" },
+                " evitando ",
+                { label: "particiones calientes", target: "str-hot" },
+                "."
+              ]
+            },
+            {
+              id: "p16",
+              name: "16 particiones + grupo amplio",
+              deltaCapacity: 12000,
+              deltaResource: 45,
+              segments: [
+                "Máxima lectura paralela con ",
+                { label: "grupos de consumidores", target: "str-grupos" },
+                "."
+              ]
+            }
+          ]
+        },
+        {
+          id: "str-rep",
+          title: "2. Replicación y control de lectura",
+          options: [
+            {
+              id: "rf1",
+              name: "Réplica única (RF=1)",
+              deltaCapacity: 2000,
+              deltaResource: 5,
+              segments: [
+                "Menor costo usando ",
+                { label: "offsets de lectura", target: "str-offsets" },
+                " estándar."
+              ]
+            },
+            {
+              id: "rf2",
+              name: "Replicación doble (RF=2)",
+              deltaCapacity: 3500,
+              deltaResource: 15,
+              segments: [
+                "Equilibrio en ",
+                { label: "retención y replicación", target: "str-durabilidad" },
+                " entre nodos."
+              ]
+            },
+            {
+              id: "rf3",
+              name: "Alta disponibilidad (RF=3)",
+              deltaCapacity: 4000,
+              deltaResource: 25,
+              segments: [
+                "Máxima tolerancia con ",
+                { label: "replicación entre brokers", target: "str-replicacion" },
+                "."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+
+    Procesamiento: {
+      baseCapacity: 3000,
+      baseResource: 15,
+      criteria: [
+        {
+          id: "prc-win",
+          title: "1. Estrategia de ventanas temporales",
+          options: [
+            {
+              id: "tumbling",
+              name: "Ventanas fijas",
+              deltaCapacity: 3500,
+              deltaResource: 15,
+              segments: [
+                "Agregación periódica ligera usando ",
+                { label: "ventanas temporales", target: "prc-ventanas" },
+                "."
+              ]
+            },
+            {
+              id: "sliding",
+              name: "Ventanas deslizantes",
+              deltaCapacity: 7000,
+              deltaResource: 30,
+              segments: [
+                "Cálculo continuo con ",
+                { label: "ventanas fijas y deslizantes", target: "prc-sliding" },
+                "."
+              ]
+            },
+            {
+              id: "wm",
+              name: "Paralelo con Watermarks",
+              deltaCapacity: 11500,
+              deltaResource: 45,
+              segments: [
+                "Alto rendimiento con ",
+                { label: "watermarks", target: "prc-watermarks" },
+                " para eventos tardíos."
+              ]
+            }
+          ]
+        },
+        {
+          id: "prc-state",
+          title: "2. Manejo de estado y exactitud",
+          options: [
+            {
+              id: "stateless",
+              name: "Sin estado (Stateless)",
+              deltaCapacity: 3500,
+              deltaResource: 15,
+              segments: [
+                "Transformaciones directas con mínimo uso de memoria."
+              ]
+            },
+            {
+              id: "checkpoint",
+              name: "Estado + Checkpoints",
+              deltaCapacity: 4500,
+              deltaResource: 25,
+              segments: [
+                "Asegura ",
+                { label: "procesamiento con estado", target: "prc-estado" },
+                " con ",
+                { label: "checkpoints distribuidos", target: "prc-checkpoints" },
+                "."
+              ]
+            },
+            {
+              id: "exact",
+              name: "Entrega exacta (Exactly-Once)",
+              deltaCapacity: 3500,
+              deltaResource: 35,
+              segments: [
+                "Consistencia estricta sin duplicados vía ",
+                { label: "entrega exacta", target: "prc-exact" },
+                "."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+
+    Almacenamiento: {
+      baseCapacity: 2500,
+      baseResource: 10,
+      criteria: [
+        {
+          id: "alm-fmt",
+          title: "1. Formato físico y organización",
+          options: [
+            {
+              id: "raw",
+              name: "Filas estándar",
+              deltaCapacity: 2500,
+              deltaResource: 10,
+              segments: [
+                "Persistencia directa sin optimizar ",
+                { label: "formatos columnares", target: "alm-formatos" },
+                "."
+              ]
+            },
+            {
+              id: "parquet",
+              name: "Parquet + particionado",
+              deltaCapacity: 5500,
+              deltaResource: 25,
+              segments: [
+                "Consultas rápidas con ",
+                { label: "particionado físico", target: "alm-particionado" },
+                "."
+              ]
+            },
+            {
+              id: "compact",
+              name: "Parquet + compactación",
+              deltaCapacity: 9500,
+              deltaResource: 40,
+              segments: [
+                "Bloques óptimos de disco mediante ",
+                { label: "compactación de archivos", target: "alm-compactacion" },
+                "."
+              ]
+            }
+          ]
+        },
+        {
+          id: "alm-write",
+          title: "2. Estrategia de escritura y retención",
+          options: [
+            {
+              id: "single",
+              name: "Escritura continua simple",
+              deltaCapacity: 1500,
+              deltaResource: 10,
+              segments: [
+                "Volcado directo dentro de las ",
+                { label: "estrategias de escritura", target: "alm-escritura" },
+                "."
+              ]
+            },
+            {
+              id: "micro",
+              name: "Micro-lotes balanceados",
+              deltaCapacity: 5000,
+              deltaResource: 20,
+              segments: [
+                "Multiplica ev/s usando ",
+                { label: "escritura en micro-lotes", target: "alm-microlotes" },
+                "."
+              ]
+            },
+            {
+              id: "tiered",
+              name: "Micro-lotes + ciclo de vida",
+              deltaCapacity: 7000,
+              deltaResource: 30,
+              segments: [
+                "Alta escritura con ",
+                { label: "retención y ciclo de vida", target: "alm-retencion" },
+                " por capas."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  };
+
   function createAllPhaseStates() {
     const map = {};
     PHASE_TYPES.forEach((phaseType) => {
@@ -468,7 +826,13 @@
       { uid: "node-2", templateId: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, resourceCost: 60, status: null }
     ],
     activeNodeUid: "node-1",
-    rightView: "discover", // "discover" | "chat"
+    rightView: "discover", // "discover" | "decide" | "chat"
+    lastNonChatView: "discover",
+    decideDraftByNode: {}, // { [nodeUid]: { phaseType, selections: { [criterionId]: optionId }, justificationId: string | null } }
+    returnToDecide: null, // null | { nodeUid: string, phaseType: string }
+    keywordJumpHighlightCardId: null,
+    keywordJumpTimer: null,
+    decideApplyFeedbackTimer: null,
     formOpen: false,
     editTarget: null, // null (create) | { type: "pipeline" | "warehouse", id: string }
     pendingDelete: null, // null | { source: "pipeline" | "warehouse", id: string }
@@ -513,6 +877,7 @@
     warehouseDefineBtn: document.getElementById("warehouse-define-btn"),
 
     navDiscoverBtn: document.getElementById("nav-discover-btn"),
+    navDecisionsBtn: document.getElementById("nav-decisions-btn"),
 
     workspaceTitle: document.getElementById("workspace-title"),
     workspaceSubtitle: document.getElementById("workspace-subtitle"),
@@ -522,6 +887,7 @@
     discoverView: document.getElementById("discover-view"),
     discoverPhaseBadge: document.getElementById("discover-phase-badge"),
     discoverSharedNote: document.getElementById("discover-shared-note"),
+    returnToDecideBtn: document.getElementById("return-to-decide-btn"),
     discoverStats: document.getElementById("discover-stats"),
     discoverIntroText: document.getElementById("discover-intro-text"),
     discoverEmptyState: document.getElementById("discover-empty-state"),
@@ -532,6 +898,20 @@
     discoverStorageList: document.getElementById("discover-storage-list"),
     storageCount: document.getElementById("storage-count"),
     storageEmptyHint: document.getElementById("storage-empty-hint"),
+
+    decideView: document.getElementById("decide-view"),
+    decideEmptyState: document.getElementById("decide-empty-state"),
+    decideWorkspace: document.getElementById("decide-workspace"),
+    decidePhaseBadge: document.getElementById("decide-phase-badge"),
+    decideComponentName: document.getElementById("decide-component-name"),
+    decideCurrentCap: document.getElementById("decide-current-cap"),
+    decideCurrentRes: document.getElementById("decide-current-res"),
+    decideProjectedCap: document.getElementById("decide-projected-cap"),
+    decideProjectedRes: document.getElementById("decide-projected-res"),
+    decideCriteriaList: document.getElementById("decide-criteria-list"),
+    decideJustificationList: document.getElementById("decide-justification-list"),
+    decideApplyFeedback: document.getElementById("decide-apply-feedback"),
+    applyDecisionBtn: document.getElementById("apply-decision-btn"),
 
     chatOverlay: document.getElementById("chat-overlay"),
     chatMessages: document.getElementById("chat-messages"),
@@ -856,7 +1236,12 @@
     if (!target) return;
 
     state.activeNodeUid = target.uid;
-    state.rightView = "discover";
+    if (state.rightView === "chat") {
+      state.rightView = state.lastNonChatView || "discover";
+    }
+    if (state.returnToDecide && state.returnToDecide.nodeUid !== target.uid) {
+      state.returnToDecide = null;
+    }
     closeComponentFormSilent();
     renderPipeline();
     renderRightWorkspace();
@@ -1165,35 +1550,315 @@
 
   function renderRightWorkspace() {
     const isDiscover = state.rightView === "discover";
+    const isDecide = state.rightView === "decide";
+    const isChat = state.rightView === "chat";
     const activeNode = getActiveNode();
     const activePhaseType = activeNode ? activeNode.phaseType : null;
 
+    if (!isChat) {
+      state.lastNonChatView = state.rightView;
+    }
+
     els.discoverView.hidden = !isDiscover;
-    els.chatOverlay.hidden = isDiscover;
+    els.decideView.hidden = !isDecide;
+    els.chatOverlay.hidden = !isChat;
 
     els.navDiscoverBtn.classList.toggle("is-active", isDiscover);
     els.navDiscoverBtn.setAttribute("aria-pressed", String(isDiscover));
 
-    els.toggleChatBtn.textContent = isDiscover ? "Chat de definición" : "Volver a Descubrir";
-    els.toggleChatBtn.setAttribute("aria-expanded", String(!isDiscover));
+    els.navDecisionsBtn.classList.toggle("is-active", isDecide);
+    els.navDecisionsBtn.setAttribute("aria-pressed", String(isDecide));
+
+    els.toggleChatBtn.textContent = isChat
+      ? state.lastNonChatView === "decide"
+        ? "Volver a Decidir"
+        : "Volver a Descubrir"
+      : "Chat de definición";
+    els.toggleChatBtn.setAttribute("aria-expanded", String(isChat));
 
     if (isDiscover) {
       if (activeNode) {
         els.workspaceTitle.textContent = `Descubrir · ${activePhaseType}`;
-        els.workspaceSubtitle.textContent = `Etapa seleccionada: ${activeNode.name} (${formatEvs(activeNode.capacity)})`;
+        els.workspaceSubtitle.textContent = `Etapa seleccionada: ${activeNode.name} (${formatEvs(activeNode.capacity)} · ${formatResourceCost(activeNode.resourceCost)})`;
       } else {
         els.workspaceTitle.textContent = "Descubrir";
         els.workspaceSubtitle.textContent = "Selecciona una etapa de la línea para explorar su contenido";
       }
       renderDiscoverView();
+    } else if (isDecide) {
+      if (activeNode) {
+        els.workspaceTitle.textContent = `Decidir · ${activePhaseType}`;
+        els.workspaceSubtitle.textContent = `Configura "${activeNode.name}" con criterios arquitectónicos de impacto real`;
+      } else {
+        els.workspaceTitle.textContent = "Decidir";
+        els.workspaceSubtitle.textContent = "Selecciona un componente del flujo izquierdo para configurarlo";
+      }
+      renderDecideView();
     } else {
       els.workspaceTitle.textContent = "Chat de Definición de Componentes";
-      els.workspaceSubtitle.textContent = "Define nombre, tipo de fase y capacidad máxima en ev/s";
+      els.workspaceSubtitle.textContent = "Define nombre, tipo de fase, capacidad en ev/s y consumo";
     }
+  }
+
+  /* ------------------------------------------------------------------------
+     Vista Decidir: Decisiones Arquitectónicas, Forzamiento y Salto a Descubrir
+     ------------------------------------------------------------------------ */
+
+  function getOrCreateDecideDraft(node) {
+    const phaseCatalog = DECIDE_CATALOG[node.phaseType];
+    const existing = state.decideDraftByNode[node.uid];
+    if (existing && existing.phaseType === node.phaseType) {
+      return existing;
+    }
+
+    const selections = {};
+    if (phaseCatalog) {
+      phaseCatalog.criteria.forEach((criterion) => {
+        selections[criterion.id] = criterion.options[0].id;
+      });
+    }
+
+    const draft = {
+      phaseType: node.phaseType,
+      selections,
+      justificationId: null
+    };
+    state.decideDraftByNode[node.uid] = draft;
+    return draft;
+  }
+
+  function computeProjectedDecideMetrics(phaseType, draft) {
+    const phaseCatalog = DECIDE_CATALOG[phaseType];
+    if (!phaseCatalog) {
+      return { capacity: 5000, resourceCost: 25 };
+    }
+
+    let capacity = phaseCatalog.baseCapacity;
+    let resourceCost = phaseCatalog.baseResource;
+
+    phaseCatalog.criteria.forEach((criterion) => {
+      const selectedId = draft.selections[criterion.id];
+      const opt = criterion.options.find((o) => o.id === selectedId) || criterion.options[0];
+      if (opt) {
+        capacity += opt.deltaCapacity;
+        resourceCost += opt.deltaResource;
+      }
+    });
+
+    return { capacity, resourceCost };
+  }
+
+  function buildDecideOptionDescription(segments, phaseType) {
+    const p = document.createElement("p");
+    p.className = "decide-option-desc";
+
+    segments.forEach((seg) => {
+      if (typeof seg === "string") {
+        p.appendChild(document.createTextNode(seg));
+      } else {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "keyword-chip";
+        btn.dataset.keywordTarget = seg.target;
+        btn.dataset.decideKeyword = "true";
+        btn.textContent = seg.label;
+
+        const phaseState = state.discoverByPhase[phaseType];
+        if (
+          phaseState &&
+          (phaseState.canvasCards.some((c) => c.id === seg.target) ||
+            phaseState.storedCardIds.includes(seg.target) ||
+            phaseState.exploredKeywords.includes(seg.target))
+        ) {
+          btn.classList.add("is-explored");
+        }
+
+        btn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          jumpFromDecideToDiscover(seg.target);
+        });
+
+        p.appendChild(btn);
+      }
+    });
+
+    return p;
+  }
+
+  function renderDecideView() {
+    const activeNode = getActiveNode();
+    if (!activeNode || !DECIDE_CATALOG[activeNode.phaseType]) {
+      els.decideEmptyState.hidden = false;
+      els.decideWorkspace.hidden = true;
+      return;
+    }
+
+    els.decideEmptyState.hidden = true;
+    els.decideWorkspace.hidden = false;
+
+    const phaseType = activeNode.phaseType;
+    const phaseCatalog = DECIDE_CATALOG[phaseType];
+    const draft = getOrCreateDecideDraft(activeNode);
+    const projected = computeProjectedDecideMetrics(phaseType, draft);
+
+    els.decidePhaseBadge.textContent = phaseType;
+    els.decidePhaseBadge.className = `phase-type-badge ${PHASE_CLASS_MAP[phaseType] || ""}`;
+    els.decideComponentName.textContent = activeNode.name;
+    els.decideCurrentCap.textContent = formatEvs(activeNode.capacity);
+    els.decideCurrentRes.textContent = `${activeNode.resourceCost} CPU/RAM`;
+    els.decideProjectedCap.textContent = formatEvs(projected.capacity);
+    els.decideProjectedRes.textContent = `${projected.resourceCost} CPU/RAM`;
+
+    // Render criteria cards
+    els.decideCriteriaList.innerHTML = "";
+    phaseCatalog.criteria.forEach((criterion, idx) => {
+      const criterionEl = document.createElement("section");
+      criterionEl.className = "decide-criterion-card";
+      criterionEl.dataset.criterionId = criterion.id;
+
+      const header = document.createElement("div");
+      header.className = "decide-criterion-header";
+      header.innerHTML = `
+        <h4 class="decide-criterion-title">${escapeHtml(criterion.title)}</h4>
+        <span class="decide-criterion-step">Criterio ${idx + 1} de ${phaseCatalog.criteria.length}</span>
+      `;
+      criterionEl.appendChild(header);
+
+      const grid = document.createElement("div");
+      grid.className = "decide-options-grid";
+
+      criterion.options.forEach((opt) => {
+        const isSelected = draft.selections[criterion.id] === opt.id;
+        const card = document.createElement("div");
+        card.className = "decide-option-card";
+        if (isSelected) card.classList.add("is-selected");
+        card.dataset.criterionId = criterion.id;
+        card.dataset.optionId = opt.id;
+        card.setAttribute("role", "radio");
+        card.setAttribute("aria-checked", String(isSelected));
+        card.setAttribute("tabindex", "0");
+
+        const top = document.createElement("div");
+        top.className = "decide-option-top";
+        top.innerHTML = `
+          <span class="decide-option-name">${escapeHtml(opt.name)}</span>
+          <span class="decide-option-check" aria-hidden="true">✓</span>
+        `;
+
+        const desc = buildDecideOptionDescription(opt.segments, phaseType);
+
+        const impacts = document.createElement("div");
+        impacts.className = "decide-option-impacts";
+        impacts.innerHTML = `
+          <span class="impact-badge is-cap">+${Number(opt.deltaCapacity).toLocaleString("en-US")} ev/s</span>
+          <span class="impact-badge is-res">+${opt.deltaResource} CPU/RAM</span>
+        `;
+
+        card.appendChild(top);
+        card.appendChild(desc);
+        card.appendChild(impacts);
+
+        const selectOption = () => {
+          draft.selections[criterion.id] = opt.id;
+          els.decideApplyFeedback.hidden = true;
+          renderDecideView();
+        };
+
+        card.addEventListener("click", (event) => {
+          if (event.target.closest(".keyword-chip")) return;
+          selectOption();
+        });
+
+        card.addEventListener("keydown", (event) => {
+          if (event.target.closest(".keyword-chip")) return;
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectOption();
+          }
+        });
+
+        grid.appendChild(card);
+      });
+
+      criterionEl.appendChild(grid);
+      els.decideCriteriaList.appendChild(criterionEl);
+    });
+
+    // Render brief cognitive forcing justification selector
+    els.decideJustificationList.innerHTML = "";
+    DECIDE_JUSTIFICATIONS.forEach((item) => {
+      const isSelected = draft.justificationId === item.id;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "decide-justification-btn";
+      if (isSelected) btn.classList.add("is-selected");
+      btn.dataset.justificationId = item.id;
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", String(isSelected));
+      btn.textContent = item.label;
+
+      btn.addEventListener("click", () => {
+        draft.justificationId = item.id;
+        els.decideApplyFeedback.hidden = true;
+        renderDecideView();
+      });
+
+      els.decideJustificationList.appendChild(btn);
+    });
+
+    els.applyDecisionBtn.disabled = !draft.justificationId;
+  }
+
+  function applyDecisionToActiveNode() {
+    const activeNode = getActiveNode();
+    if (!activeNode) return;
+
+    const draft = getOrCreateDecideDraft(activeNode);
+    if (!draft.justificationId) return;
+
+    const projected = computeProjectedDecideMetrics(activeNode.phaseType, draft);
+    activeNode.capacity = projected.capacity;
+    activeNode.resourceCost = projected.resourceCost;
+
+    resetStressResults();
+    renderPipeline();
+    renderRightWorkspace();
+
+    els.decideApplyFeedback.textContent = `✓ Aplicado: ${formatEvs(projected.capacity)} · ${projected.resourceCost} CPU/RAM`;
+    els.decideApplyFeedback.hidden = false;
+
+    if (state.decideApplyFeedbackTimer) {
+      clearTimeout(state.decideApplyFeedbackTimer);
+    }
+    state.decideApplyFeedbackTimer = setTimeout(() => {
+      els.decideApplyFeedback.hidden = true;
+      state.decideApplyFeedbackTimer = null;
+    }, 3200);
+  }
+
+  function jumpFromDecideToDiscover(targetCardId) {
+    const activeNode = getActiveNode();
+    if (!activeNode) return;
+
+    state.returnToDecide = {
+      nodeUid: activeNode.uid,
+      phaseType: activeNode.phaseType
+    };
+    state.rightView = "discover";
+    closeComponentFormSilent();
+    renderRightWorkspace();
+    openKeywordConceptCard(targetCardId, null, { jumpHighlight: true });
   }
 
   function renderDiscoverView(highlightCardId, isNewlyCreated) {
     const phaseType = getActivePhaseType();
+    const activeNode = getActiveNode();
+    const showReturnBtn = Boolean(
+      state.returnToDecide && activeNode && state.returnToDecide.phaseType === activeNode.phaseType
+    );
+    if (els.returnToDecideBtn) {
+      els.returnToDecideBtn.hidden = !showReturnBtn;
+    }
 
     if (!phaseType || !DISCOVER_CATALOG[phaseType]) {
       els.discoverPhaseBadge.textContent = "Sin fase activa";
@@ -1296,7 +1961,9 @@
       card.style.transform = `translate(${entry.x}px, ${entry.y}px)`;
       card.style.zIndex = String(entry.zIndex || 2);
 
-      if (highlightCardId === entry.id) {
+      if (state.keywordJumpHighlightCardId === entry.id) {
+        card.classList.add("is-keyword-jump-highlight");
+      } else if (highlightCardId === entry.id) {
         card.classList.add(isNewlyCreated ? "is-new-card" : "is-focused-pulse");
       }
 
@@ -1419,13 +2086,39 @@
     return { x: Math.round(x), y: Math.round(y) };
   }
 
-  function openKeywordConceptCard(targetCardId, sourceCardEl) {
+  function triggerTemporaryJumpHighlight(cardId) {
+    state.keywordJumpHighlightCardId = cardId;
+    if (state.keywordJumpTimer) {
+      clearTimeout(state.keywordJumpTimer);
+    }
+
+    const targetEl = els.discoverCanvas.querySelector(`.discover-card[data-card-id="${cardId}"]`);
+    if (targetEl) {
+      targetEl.classList.add("is-keyword-jump-highlight");
+    }
+
+    state.keywordJumpTimer = setTimeout(() => {
+      state.keywordJumpHighlightCardId = null;
+      state.keywordJumpTimer = null;
+      const currentEl = els.discoverCanvas.querySelector(`.discover-card[data-card-id="${cardId}"]`);
+      if (currentEl) {
+        currentEl.classList.remove("is-keyword-jump-highlight");
+      }
+    }, 2000);
+  }
+
+  function openKeywordConceptCard(targetCardId, sourceCardEl, options) {
     const phaseType = getActivePhaseType();
     if (!phaseType) return;
 
     const catalog = DISCOVER_CATALOG[phaseType];
     const phaseState = state.discoverByPhase[phaseType];
     if (!catalog || !catalog.cards[targetCardId]) return;
+
+    const jumpHighlight = Boolean(options && options.jumpHighlight);
+    if (jumpHighlight) {
+      state.keywordJumpHighlightCardId = targetCardId;
+    }
 
     if (!phaseState.exploredKeywords.includes(targetCardId)) {
       phaseState.exploredKeywords.push(targetCardId);
@@ -1437,12 +2130,14 @@
       phaseState.zCounter += 1;
       existingOnCanvas.zIndex = phaseState.zCounter;
       renderDiscoverView(targetCardId, false);
+      if (jumpHighlight) triggerTemporaryJumpHighlight(targetCardId);
       return;
     }
 
     // Si está guardada en la zona de almacenaje, restaurarla sin duplicar
     if (phaseState.storedCardIds.includes(targetCardId)) {
       restoreCardFromStorage(phaseType, targetCardId);
+      if (jumpHighlight) triggerTemporaryJumpHighlight(targetCardId);
       return;
     }
 
@@ -1458,6 +2153,7 @@
     phaseState.lastPositions[targetCardId] = { x: pos.x, y: pos.y };
 
     renderDiscoverView(targetCardId, true);
+    if (jumpHighlight) triggerTemporaryJumpHighlight(targetCardId);
   }
 
   function moveCardToStorage(phaseType, cardId, insertIndex) {
@@ -2732,21 +3428,48 @@
       openCreateForm();
     });
 
-    // Botón Descubrir del divisor central
+    // Botones de navegación del espacio derecho (Descubrir / Decidir)
     els.navDiscoverBtn.addEventListener("click", () => {
       state.rightView = "discover";
+      state.returnToDecide = null;
       closeComponentFormSilent();
       renderRightWorkspace();
     });
+
+    els.navDecisionsBtn.addEventListener("click", () => {
+      state.rightView = "decide";
+      state.returnToDecide = null;
+      closeComponentFormSilent();
+      renderRightWorkspace();
+    });
+
+    els.returnToDecideBtn.addEventListener("click", () => {
+      if (state.returnToDecide && state.returnToDecide.nodeUid) {
+        const exists = state.pipeline.some((n) => n.uid === state.returnToDecide.nodeUid);
+        if (exists) {
+          state.activeNodeUid = state.returnToDecide.nodeUid;
+        }
+      }
+      state.returnToDecide = null;
+      state.rightView = "decide";
+      closeComponentFormSilent();
+      renderPipeline();
+      renderRightWorkspace();
+    });
+
+    els.applyDecisionBtn.addEventListener("click", applyDecisionToActiveNode);
 
     // Alternar Chat de Definición / Abrir formulario de nuevo componente
     els.defineComponentBtn.addEventListener("click", () => openCreateForm());
     els.warehouseDefineBtn.addEventListener("click", () => openCreateForm());
 
     els.toggleChatBtn.addEventListener("click", () => {
-      state.rightView = state.rightView === "discover" ? "chat" : "discover";
-      if (state.rightView === "discover") {
+      if (state.rightView === "chat") {
+        state.rightView = state.lastNonChatView || "discover";
         closeComponentFormSilent();
+      } else {
+        state.lastNonChatView = state.rightView;
+        state.rightView = "chat";
       }
       renderRightWorkspace();
     });
