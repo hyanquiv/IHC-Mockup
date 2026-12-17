@@ -849,12 +849,13 @@
   // Referencias DOM
   const els = {
     appShell: document.getElementById("app-shell"),
-    leftRail: document.getElementById("left-rail"),
+    collapsedLeftDock: document.getElementById("collapsed-left-dock"),
+    expandLeftPanelBtn: document.getElementById("expand-left-panel-btn"),
+    collapsedChatBtn: document.getElementById("collapsed-chat-btn"),
     leftPanel: document.getElementById("left-panel"),
     centerDivider: document.getElementById("center-divider"),
     rightPanel: document.getElementById("right-panel"),
     toggleLeftPanelBtn: document.getElementById("toggle-left-panel-btn"),
-    dividerAddComponentBtn: document.getElementById("divider-add-component-btn"),
 
     loadSlider: document.getElementById("load-slider"),
     loadDisplay: document.getElementById("load-display"),
@@ -1241,6 +1242,13 @@
     els.appShell.classList.toggle("is-left-collapsed", state.leftCollapsed);
     els.leftPanel.setAttribute("aria-hidden", String(state.leftCollapsed));
 
+    if (els.collapsedLeftDock) {
+      els.collapsedLeftDock.hidden = !state.leftCollapsed;
+    }
+    if (els.expandLeftPanelBtn) {
+      els.expandLeftPanelBtn.setAttribute("aria-expanded", String(!state.leftCollapsed));
+    }
+
     const label = state.leftCollapsed ? "Expandir panel izquierdo" : "Colapsar panel izquierdo";
     els.toggleLeftPanelBtn.setAttribute("aria-expanded", String(!state.leftCollapsed));
     els.toggleLeftPanelBtn.setAttribute("aria-label", label);
@@ -1279,6 +1287,40 @@
     renderRightWorkspace();
   }
 
+  function buildPipelineAddNode(isEmpty) {
+    const wrap = document.createElement("div");
+    wrap.className = "pipeline-add-node";
+    if (isEmpty) wrap.classList.add("is-empty-state");
+
+    const isAddActive = state.rightView === "chat" && state.chatDraftFocusMode;
+    const labelText = isEmpty ? "Añadir primera etapa" : "Añadir etapa";
+
+    wrap.innerHTML = `
+      <div class="pipeline-add-stem" aria-hidden="true"></div>
+      <button
+        type="button"
+        id="pipeline-add-component-btn"
+        class="pipeline-add-btn ${isAddActive ? "is-active" : ""}"
+        title="Definir componente en lenguaje natural"
+        aria-label="${labelText} (Definir componente)"
+      >
+        <span class="pipeline-add-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none">
+            <path d="M10 4.5V15.5M4.5 10H15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="pipeline-add-label">${labelText}</span>
+      </button>
+    `;
+
+    const btn = wrap.querySelector("#pipeline-add-component-btn");
+    btn.addEventListener("click", () => {
+      openNaturalComponentComposer();
+    });
+
+    return wrap;
+  }
+
   function renderPipeline() {
     ensureActiveNodeValid();
 
@@ -1289,7 +1331,8 @@
     if (count === 0) {
       const empty = document.createElement("div");
       empty.className = "pipeline-empty";
-      empty.textContent = "Arrastra componentes desde el almacén o desde el chat para armar la línea.";
+      empty.innerHTML = `<p class="pipeline-empty-text">Arrastra componentes desde el almacén o describe tu primera etapa en el chat.</p>`;
+      empty.appendChild(buildPipelineAddNode(true));
       els.pipelineList.appendChild(empty);
       return;
     }
@@ -1506,6 +1549,9 @@
         els.pipelineList.appendChild(connector);
       }
     });
+
+    // Continuidad en el eje vertical del pipeline: botón "+" para definir la siguiente etapa
+    els.pipelineList.appendChild(buildPipelineAddNode(false));
   }
 
   function updateDropIndicator(targetIndex) {
@@ -1525,7 +1571,12 @@
     if (targetIndex <= 0) {
       els.pipelineList.insertBefore(dropIndicatorEl, levelEls[0]);
     } else if (targetIndex >= nodes.length) {
-      els.pipelineList.appendChild(dropIndicatorEl);
+      const addNode = els.pipelineList.querySelector(".pipeline-add-node");
+      if (addNode && addNode.parentNode === els.pipelineList) {
+        els.pipelineList.insertBefore(dropIndicatorEl, addNode);
+      } else {
+        els.pipelineList.appendChild(dropIndicatorEl);
+      }
     } else {
       const targetLevel = nodes[targetIndex].closest(".pipeline-level");
       if (targetLevel && targetLevel.parentNode === els.pipelineList) {
@@ -1702,6 +1753,7 @@
     els.chatOverlay.hidden = !isChat;
 
     // Ocultar la barra de vistas de componente (Descubrir / Decidir / Especificar) en modo chat sin dejar huecos
+    els.appShell.classList.toggle("is-chat-view", isChat);
     if (els.centerDivider) {
       els.centerDivider.hidden = isChat;
       els.centerDivider.classList.toggle("is-chat-mode", isChat);
@@ -1719,13 +1771,22 @@
     els.navSpecifyBtn.classList.toggle("is-active", isSpecify);
     els.navSpecifyBtn.setAttribute("aria-pressed", String(isSpecify));
 
-    els.toggleChatBtn.classList.toggle("is-active", isChat && !state.chatDraftFocusMode);
+    const chatBtnActive = isChat && !state.chatDraftFocusMode;
+    els.toggleChatBtn.classList.toggle("is-active", chatBtnActive);
     els.toggleChatBtn.setAttribute("aria-expanded", String(isChat));
     els.toggleChatBtn.setAttribute("aria-pressed", String(isChat));
     els.toggleChatBtn.title = isChat ? "Volver a la vista anterior" : "Chat general / definición";
 
-    if (els.dividerAddComponentBtn) {
-      els.dividerAddComponentBtn.classList.toggle("is-active", isChat && state.chatDraftFocusMode);
+    if (els.collapsedChatBtn) {
+      els.collapsedChatBtn.classList.toggle("is-active", isChat);
+      els.collapsedChatBtn.setAttribute("aria-expanded", String(isChat));
+      els.collapsedChatBtn.setAttribute("aria-pressed", String(isChat));
+      els.collapsedChatBtn.title = isChat ? "Volver a la vista anterior" : "Chat general / definición";
+    }
+
+    const pipelineAddBtn = document.getElementById("pipeline-add-component-btn");
+    if (pipelineAddBtn) {
+      pipelineAddBtn.classList.toggle("is-active", isChat && state.chatDraftFocusMode);
     }
 
     updateRightPanelIllumination(activeNode, isChat);
@@ -5227,14 +5288,16 @@
 
     els.runStressBtn.addEventListener("click", runStressTest);
 
-    // Controles superiores de la barra divisoria central
+    // Controles de cabecera (colapsar / expandir panel izquierdo)
     els.toggleLeftPanelBtn.addEventListener("click", () => {
       setLeftPanelCollapsed(!state.leftCollapsed);
     });
 
-    els.dividerAddComponentBtn.addEventListener("click", () => {
-      openNaturalComponentComposer();
-    });
+    if (els.expandLeftPanelBtn) {
+      els.expandLeftPanelBtn.addEventListener("click", () => {
+        setLeftPanelCollapsed(false);
+      });
+    }
 
     // Botones de navegación del espacio derecho (Descubrir / Decidir / Especificar)
     els.navDiscoverBtn.addEventListener("click", () => {
@@ -5320,14 +5383,19 @@
       }
     });
 
-    // Alternar Chat general / definición desde la barra central
-    els.toggleChatBtn.addEventListener("click", () => {
+    // Alternar Chat general / definición desde cabecera DATAFORGE y pestaña colapsada
+    const toggleChatHandler = () => {
       if (state.rightView === "chat") {
         exitChatToWorkspace();
       } else {
         openChatView(false);
       }
-    });
+    };
+
+    els.toggleChatBtn.addEventListener("click", toggleChatHandler);
+    if (els.collapsedChatBtn) {
+      els.collapsedChatBtn.addEventListener("click", toggleChatHandler);
+    }
 
     if (els.exitChatBtn) {
       els.exitChatBtn.addEventListener("click", exitChatToWorkspace);
