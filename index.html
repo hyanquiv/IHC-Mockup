@@ -191,13 +191,14 @@
           type="button"
           id="nav-code-btn"
           class="divider-btn"
-          title="Código y terminal (próximo paso)"
-          aria-label="Código y terminal (próximo paso)"
-          disabled
+          title="Especificar"
+          aria-label="Especificar"
+          aria-pressed="false"
         >
           <svg class="divider-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3.5" y="4.75" width="17" height="14.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M7.75 9.8L10.25 12L7.75 14.2M12.5 14.2H16.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6.5 3.75H14.5L18.5 7.75V19.25C18.5 19.94 17.94 20.5 17.25 20.5H6.5C5.81 20.5 5.25 19.94 5.25 19.25V5C5.25 4.31 5.81 3.75 6.5 3.75Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M14.25 3.75V8H18.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M8.5 12.25L10.35 14.1L14.75 9.7M8.5 17H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
       </div>
@@ -224,6 +225,9 @@
               <div class="discover-intro-right">
                 <button type="button" id="return-to-decide-btn" class="btn btn-primary btn-sm return-decide-btn" hidden>
                   ← Volver a Decidir
+                </button>
+                <button type="button" id="return-to-specify-btn" class="btn btn-primary btn-sm return-decide-btn" hidden>
+                  ← Volver a Especificar
                 </button>
                 <span id="discover-stats" class="discover-stats">2 tarjetas en lienzo · 0 guardadas</span>
               </div>
@@ -382,6 +386,145 @@
                   Aplicar arquitectura al componente
                 </button>
               </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- VISTA 3: ESPECIFICAR (Contrato técnico auditable, sin código autogenerado) -->
+        <section id="specify-view" class="specify-view" aria-label="Vista Especificar" hidden>
+          <!-- Estado A: sin componente seleccionado -->
+          <div id="spec-empty-state" class="discover-empty-state" hidden>
+            <p class="discover-empty-copy">
+              No hay ningún componente seleccionado en el flujo izquierdo. Haz clic en una etapa del panel izquierdo para redactar y auditar su especificación en <strong>Especificar</strong>.
+            </p>
+          </div>
+
+          <!-- Estado B: componente sin arquitectura aplicada en Decidir -->
+          <div id="spec-needs-decide-state" class="discover-empty-state spec-gate-state" hidden>
+            <div class="spec-gate-content">
+              <strong class="spec-gate-title">Primero valida la arquitectura interna en Decidir</strong>
+              <p id="spec-gate-copy" class="discover-empty-copy">
+                Este componente aún no tiene una configuración aplicada desde <strong>Decidir</strong>. Ensambla sus 3 ranuras internas y valida su diagnóstico antes de redactar su contrato técnico.
+              </p>
+              <button type="button" id="spec-go-decide-btn" class="btn btn-primary">
+                ← Ir a Decidir
+              </button>
+            </div>
+          </div>
+
+          <!-- Estado C: espacio de especificación activo -->
+          <div id="spec-workspace" class="spec-workspace" hidden>
+            <!-- Cabecera contextual + 3 fichas aplicadas en Decidir (clicables hacia Descubrir) -->
+            <div class="spec-header-card">
+              <div class="spec-header-top">
+                <div class="decide-title-row">
+                  <span id="spec-phase-badge" class="phase-type-badge phase-ingesta">Ingesta</span>
+                  <h3 id="spec-component-name" class="decide-component-name">Ingesta Básica</h3>
+                  <span id="spec-stale-badge" class="spec-stale-badge" hidden>Pendiente de re-auditar</span>
+                </div>
+                <div class="decide-metric-values">
+                  <span id="spec-current-cap" class="decide-pill-cap">12,500 ev/s</span>
+                  <span id="spec-current-res" class="decide-pill-res">44 CPU/RAM</span>
+                </div>
+              </div>
+
+              <div class="spec-arch-bar">
+                <span class="spec-arch-label">Arquitectura aplicada en Decidir:</span>
+                <div id="spec-arch-chips" class="spec-arch-chips"></div>
+              </div>
+            </div>
+
+            <!-- Co-construcción del contrato técnico (3 bloques breves y escaneables) -->
+            <div class="spec-form-stack">
+              <!-- 1. Objetivo operativo -->
+              <section id="spec-section-objective" class="spec-section-card" aria-labelledby="spec-obj-title">
+                <div class="spec-section-head">
+                  <label id="spec-obj-title" for="spec-objective" class="spec-section-title">1. Objetivo operativo del componente</label>
+                  <span class="spec-section-hint">1–2 líneas concretas sobre qué debe garantizar este componente</span>
+                </div>
+                <textarea
+                  id="spec-objective"
+                  class="spec-textarea"
+                  rows="2"
+                  maxlength="240"
+                  placeholder="Ej. Recibir eventos de sensores IoT validando su esquema y agruparlos en micro-lotes sin superar 10,000 ev/s..."
+                ></textarea>
+              </section>
+
+              <!-- 2. Garantías y restricciones de ejecución -->
+              <section id="spec-section-constraints" class="spec-section-card" aria-labelledby="spec-constraints-title">
+                <div class="spec-section-head">
+                  <h4 id="spec-constraints-title" class="spec-section-title">2. Garantías y restricciones de ejecución</h4>
+                  <span class="spec-section-hint">Elige una restricción por cada dimensión</span>
+                </div>
+
+                <div class="spec-constraints-grid">
+                  <div class="spec-constraint-group">
+                    <span class="spec-group-label">Latencia / ritmo</span>
+                    <div id="spec-latency-pills" class="spec-pills-row" role="radiogroup" aria-label="Latencia o ritmo"></div>
+                  </div>
+                  <div class="spec-constraint-group">
+                    <span class="spec-group-label">Prioridad de recursos</span>
+                    <div id="spec-resource-pills" class="spec-pills-row" role="radiogroup" aria-label="Prioridad de recursos"></div>
+                  </div>
+                  <div class="spec-constraint-group">
+                    <span class="spec-group-label">Semántica / orden</span>
+                    <div id="spec-semantics-pills" class="spec-pills-row" role="radiogroup" aria-label="Semántica y orden"></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 3. Casos borde obligatorios -->
+              <section id="spec-section-edges" class="spec-section-card" aria-labelledby="spec-edges-title">
+                <div class="spec-section-head">
+                  <h4 id="spec-edges-title" class="spec-section-title">3. Casos borde obligatorios (qué NO debe romper la implementación)</h4>
+                  <span class="spec-section-hint">Marca al menos un escenario crítico y agrega una regla específica si lo requieres</span>
+                </div>
+                <div id="spec-edges-pills" class="spec-pills-row" role="group" aria-label="Casos borde obligatorios"></div>
+                <input
+                  type="text"
+                  id="spec-edge-note"
+                  class="form-input spec-edge-input"
+                  maxlength="160"
+                  placeholder="Regla adicional ante fallos o picos críticos (opcional)..."
+                >
+              </section>
+            </div>
+
+            <!-- Auditoría de ambigüedades y contradicciones -->
+            <section class="spec-audit-card" aria-label="Auditoría de la especificación">
+              <div class="spec-audit-bar">
+                <div class="spec-audit-left">
+                  <button type="button" id="audit-spec-btn" class="btn btn-primary">
+                    Auditar especificación
+                  </button>
+                  <span id="spec-audit-status" class="spec-audit-status">Sin auditar todavía</span>
+                </div>
+              </div>
+
+              <div id="spec-audit-results" class="spec-audit-results" role="status" aria-live="polite" hidden></div>
+            </section>
+
+            <!-- Vista previa y exportación (bloqueadas hasta aprobar la auditoría) -->
+            <section class="spec-export-card" aria-label="Prompt maestro y exportación">
+              <div class="spec-export-head">
+                <strong class="spec-section-title">Contrato técnico / Prompt final</strong>
+                <div class="spec-export-actions">
+                  <span id="spec-copy-feedback" class="decide-apply-feedback" role="status" aria-live="polite" hidden>✓ Copiado</span>
+                  <button type="button" id="copy-spec-btn" class="btn btn-secondary btn-sm" disabled>
+                    Copiar Prompt
+                  </button>
+                  <button type="button" id="download-spec-btn" class="btn btn-primary btn-sm" disabled>
+                    Descargar (.md)
+                  </button>
+                </div>
+              </div>
+
+              <div id="spec-export-locked" class="spec-export-locked">
+                Aprueba la auditoría con 0 ambigüedades y 0 contradicciones para desbloquear la vista previa y exportación del contrato técnico.
+              </div>
+
+              <pre id="spec-prompt-preview" class="spec-prompt-preview" hidden></pre>
             </section>
           </div>
         </section>

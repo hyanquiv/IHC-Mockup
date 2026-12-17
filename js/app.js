@@ -735,6 +735,36 @@
     }
   };
 
+  /* ------------------------------------------------------------------------
+     Catálogo de Restricciones y Casos Borde (Vista Especificar)
+     ------------------------------------------------------------------------ */
+
+  const SPEC_CONSTRAINTS = {
+    latency: [
+      { id: "ultra-low", label: "Latencia ultrabaja inmediata" },
+      { id: "batch-tolerated", label: "Latencia tolerada por lotes" },
+      { id: "high-throughput", label: "Orientado a alto throughput" }
+    ],
+    resourcePriority: [
+      { id: "low-budget", label: "Presupuesto bajo (CPU/RAM mínimo)" },
+      { id: "balanced", label: "Equilibrio costo/rendimiento" },
+      { id: "max-capacity", label: "Máxima capacidad sin límite estricto" }
+    ],
+    semantics: [
+      { id: "strict-order", label: "Orden estricto por clave" },
+      { id: "no-global-order", label: "Orden global no requerido" },
+      { id: "retry-idempotent", label: "Tolerancia a reintentos / idempotencia" }
+    ]
+  };
+
+  const SPEC_EDGE_CASES = [
+    { id: "duplicates", label: "Mensajes duplicados" },
+    { id: "node-failure", label: "Caída temporal de nodo" },
+    { id: "load-spike", label: "Pico de carga sobre ev/s" },
+    { id: "malformed-data", label: "Datos malformados" },
+    { id: "schema-change", label: "Cambio de esquema" }
+  ];
+
   function createAllPhaseStates() {
     const map = {};
     PHASE_TYPES.forEach((phaseType) => {
@@ -756,15 +786,19 @@
       { uid: "node-2", templateId: "tpl-kafka", name: "Cola Kafka", phaseType: "Streaming", capacity: 15000, resourceCost: 60, status: null }
     ],
     activeNodeUid: "node-1",
-    rightView: "discover", // "discover" | "decide" | "chat"
+    rightView: "discover", // "discover" | "decide" | "specify" | "chat"
     lastNonChatView: "discover",
     decideDraftByNode: {}, // { [nodeUid]: { phaseType, slots: [id|null, id|null, id|null], selectedDiagnostic: string|null, diagnosticPassed: boolean } }
+    appliedDecideByNode: {}, // { [nodeUid]: { phaseType, chipIds: string[], capacity: number, resourceCost: number } }
+    specDraftByNode: {}, // { [nodeUid]: { phaseType, objective, latency, resourcePriority, semantics, edgeCases: string[], edgeNote, status: "draft"|"passed"|"failed"|"stale", audit: null|{passed, issues} } }
     decideDragSession: null, // Active interact.js drag session for Decidir chips
     decideConsultTargetCardId: null,
     returnToDecide: null, // null | { nodeUid: string, phaseType: string }
+    returnToSpecify: null, // null | { nodeUid: string, phaseType: string }
     keywordJumpHighlightCardId: null,
     keywordJumpTimer: null,
     decideApplyFeedbackTimer: null,
+    specCopyTimer: null,
     formOpen: false,
     editTarget: null, // null (create) | { type: "pipeline" | "warehouse", id: string }
     pendingDelete: null, // null | { source: "pipeline" | "warehouse", id: string }
@@ -809,6 +843,7 @@
 
     navDiscoverBtn: document.getElementById("nav-discover-btn"),
     navDecisionsBtn: document.getElementById("nav-decisions-btn"),
+    navSpecifyBtn: document.getElementById("nav-code-btn"),
 
     workspaceTitle: document.getElementById("workspace-title"),
     workspaceSubtitle: document.getElementById("workspace-subtitle"),
@@ -818,6 +853,7 @@
     discoverPhaseBadge: document.getElementById("discover-phase-badge"),
     discoverSharedNote: document.getElementById("discover-shared-note"),
     returnToDecideBtn: document.getElementById("return-to-decide-btn"),
+    returnToSpecifyBtn: document.getElementById("return-to-specify-btn"),
     discoverStats: document.getElementById("discover-stats"),
     discoverIntroText: document.getElementById("discover-intro-text"),
     discoverEmptyState: document.getElementById("discover-empty-state"),
@@ -854,6 +890,36 @@
     decideConsultAnalogyBtn: document.getElementById("decide-consult-analogy-btn"),
     decideApplyFeedback: document.getElementById("decide-apply-feedback"),
     applyDecisionBtn: document.getElementById("apply-decision-btn"),
+
+    specifyView: document.getElementById("specify-view"),
+    specEmptyState: document.getElementById("spec-empty-state"),
+    specNeedsDecideState: document.getElementById("spec-needs-decide-state"),
+    specGateCopy: document.getElementById("spec-gate-copy"),
+    specGoDecideBtn: document.getElementById("spec-go-decide-btn"),
+    specWorkspace: document.getElementById("spec-workspace"),
+    specPhaseBadge: document.getElementById("spec-phase-badge"),
+    specComponentName: document.getElementById("spec-component-name"),
+    specStaleBadge: document.getElementById("spec-stale-badge"),
+    specCurrentCap: document.getElementById("spec-current-cap"),
+    specCurrentRes: document.getElementById("spec-current-res"),
+    specArchChips: document.getElementById("spec-arch-chips"),
+    specSectionObjective: document.getElementById("spec-section-objective"),
+    specObjective: document.getElementById("spec-objective"),
+    specSectionConstraints: document.getElementById("spec-section-constraints"),
+    specLatencyPills: document.getElementById("spec-latency-pills"),
+    specResourcePills: document.getElementById("spec-resource-pills"),
+    specSemanticsPills: document.getElementById("spec-semantics-pills"),
+    specSectionEdges: document.getElementById("spec-section-edges"),
+    specEdgesPills: document.getElementById("spec-edges-pills"),
+    specEdgeNote: document.getElementById("spec-edge-note"),
+    auditSpecBtn: document.getElementById("audit-spec-btn"),
+    specAuditStatus: document.getElementById("spec-audit-status"),
+    specAuditResults: document.getElementById("spec-audit-results"),
+    specCopyFeedback: document.getElementById("spec-copy-feedback"),
+    copySpecBtn: document.getElementById("copy-spec-btn"),
+    downloadSpecBtn: document.getElementById("download-spec-btn"),
+    specExportLocked: document.getElementById("spec-export-locked"),
+    specPromptPreview: document.getElementById("spec-prompt-preview"),
 
     chatOverlay: document.getElementById("chat-overlay"),
     chatMessages: document.getElementById("chat-messages"),
@@ -1184,6 +1250,9 @@
     if (state.returnToDecide && state.returnToDecide.nodeUid !== target.uid) {
       state.returnToDecide = null;
     }
+    if (state.returnToSpecify && state.returnToSpecify.nodeUid !== target.uid) {
+      state.returnToSpecify = null;
+    }
     closeComponentFormSilent();
     renderPipeline();
     renderRightWorkspace();
@@ -1260,6 +1329,13 @@
         }
 
         const activeIndicatorHtml = isActive ? `<span class="active-pill">● Activa</span>` : "";
+        const nodeSpec = state.specDraftByNode[node.uid];
+        let specSealHtml = "";
+        if (nodeSpec && nodeSpec.status === "passed") {
+          specSealHtml = `<span class="spec-seal-badge">Especificado ✓</span>`;
+        } else if (nodeSpec && nodeSpec.status === "stale") {
+          specSealHtml = `<span class="spec-stale-pill">Re-auditar</span>`;
+        }
 
         card.innerHTML = `
           <div class="node-top-row">
@@ -1284,6 +1360,7 @@
             <div class="node-meta-left">
               <span class="phase-type-badge ${phaseClass}">${escapeHtml(node.phaseType)}</span>
               ${activeIndicatorHtml}
+              ${specSealHtml}
             </div>
             ${statusHtml}
           </div>
@@ -1497,6 +1574,7 @@
   function renderRightWorkspace() {
     const isDiscover = state.rightView === "discover";
     const isDecide = state.rightView === "decide";
+    const isSpecify = state.rightView === "specify";
     const isChat = state.rightView === "chat";
     const activeNode = getActiveNode();
     const activePhaseType = activeNode ? activeNode.phaseType : null;
@@ -1507,6 +1585,7 @@
 
     els.discoverView.hidden = !isDiscover;
     els.decideView.hidden = !isDecide;
+    els.specifyView.hidden = !isSpecify;
     els.chatOverlay.hidden = !isChat;
 
     els.navDiscoverBtn.classList.toggle("is-active", isDiscover);
@@ -1514,6 +1593,9 @@
 
     els.navDecisionsBtn.classList.toggle("is-active", isDecide);
     els.navDecisionsBtn.setAttribute("aria-pressed", String(isDecide));
+
+    els.navSpecifyBtn.classList.toggle("is-active", isSpecify);
+    els.navSpecifyBtn.setAttribute("aria-pressed", String(isSpecify));
 
     els.toggleChatBtn.classList.toggle("is-active", isChat);
     els.toggleChatBtn.setAttribute("aria-expanded", String(isChat));
@@ -1532,12 +1614,21 @@
     } else if (isDecide) {
       if (activeNode) {
         els.workspaceTitle.textContent = `Decidir · ${activePhaseType}`;
-        els.workspaceSubtitle.textContent = `Configura "${activeNode.name}" con criterios arquitectónicos de impacto real`;
+        els.workspaceSubtitle.textContent = `Ensambla "${activeNode.name}" en el banco de pruebas gráfico`;
       } else {
         els.workspaceTitle.textContent = "Decidir";
         els.workspaceSubtitle.textContent = "Selecciona un componente del flujo izquierdo para configurarlo";
       }
       renderDecideView();
+    } else if (isSpecify) {
+      if (activeNode) {
+        els.workspaceTitle.textContent = `Especificar · ${activePhaseType}`;
+        els.workspaceSubtitle.textContent = `Redacta y audita el contrato técnico para "${activeNode.name}"`;
+      } else {
+        els.workspaceTitle.textContent = "Especificar";
+        els.workspaceSubtitle.textContent = "Selecciona un componente del flujo izquierdo para definir su contrato";
+      }
+      renderSpecifyView();
     } else {
       els.workspaceTitle.textContent = "Chat de Definición de Componentes";
       els.workspaceSubtitle.textContent = "Define nombre, tipo de fase, capacidad en ev/s y consumo";
@@ -2037,8 +2128,28 @@
     const sim = evaluateDecideSimulation(activeNode.phaseType, draft);
     if (!sim || !sim.ready || !draft.diagnosticPassed) return;
 
+    const prevApplied = state.appliedDecideByNode[activeNode.uid];
+    const nextChipIds = [...draft.slots];
+    const archChanged =
+      !prevApplied ||
+      prevApplied.phaseType !== activeNode.phaseType ||
+      prevApplied.chipIds.join("|") !== nextChipIds.join("|");
+
     activeNode.capacity = sim.effectiveCapacity;
     activeNode.resourceCost = sim.resourceCost;
+    state.appliedDecideByNode[activeNode.uid] = {
+      phaseType: activeNode.phaseType,
+      chipIds: nextChipIds,
+      capacity: sim.effectiveCapacity,
+      resourceCost: sim.resourceCost
+    };
+
+    // Invalidar automáticamente el sello y auditoría de Especificar si cambió la arquitectura
+    const existingSpec = state.specDraftByNode[activeNode.uid];
+    if (existingSpec && archChanged && (existingSpec.status === "passed" || existingSpec.audit)) {
+      existingSpec.status = "stale";
+      existingSpec.audit = null;
+    }
 
     resetStressResults();
     renderPipeline();
@@ -2060,6 +2171,7 @@
     const activeNode = getActiveNode();
     if (!activeNode || !targetCardId) return;
 
+    state.returnToSpecify = null;
     state.returnToDecide = {
       nodeUid: activeNode.uid,
       phaseType: activeNode.phaseType
@@ -2070,14 +2182,575 @@
     openKeywordConceptCard(targetCardId, null, { jumpHighlight: true });
   }
 
+  /* ------------------------------------------------------------------------
+     Vista Especificar: Co-Construcción, Auditoría de Contradicciones y Export
+     ------------------------------------------------------------------------ */
+
+  function getOrCreateSpecDraft(node) {
+    const existing = state.specDraftByNode[node.uid];
+    if (existing && existing.phaseType === node.phaseType) {
+      return existing;
+    }
+
+    const draft = {
+      phaseType: node.phaseType,
+      objective: "",
+      latency: null,
+      resourcePriority: null,
+      semantics: null,
+      edgeCases: [],
+      edgeNote: "",
+      status: "draft", // "draft" | "passed" | "failed" | "stale"
+      audit: null
+    };
+    state.specDraftByNode[node.uid] = draft;
+    return draft;
+  }
+
+  function markSpecDraftEdited(spec) {
+    if (spec.status === "passed" || spec.status === "failed") {
+      spec.status = "draft";
+    }
+    spec.audit = null;
+  }
+
+  function jumpFromSpecifyToDiscover(targetCardId) {
+    const activeNode = getActiveNode();
+    if (!activeNode || !targetCardId) return;
+
+    state.returnToDecide = null;
+    state.returnToSpecify = {
+      nodeUid: activeNode.uid,
+      phaseType: activeNode.phaseType
+    };
+    state.rightView = "discover";
+    closeComponentFormSilent();
+    renderRightWorkspace();
+    openKeywordConceptCard(targetCardId, null, { jumpHighlight: true });
+  }
+
+  function auditActiveSpecification() {
+    const activeNode = getActiveNode();
+    if (!activeNode) return;
+    const applied = state.appliedDecideByNode[activeNode.uid];
+    if (!applied || applied.phaseType !== activeNode.phaseType) return;
+
+    const spec = getOrCreateSpecDraft(activeNode);
+    const phaseType = activeNode.phaseType;
+    const chips = applied.chipIds.map((id) => findDecideChip(phaseType, id)).filter(Boolean);
+    const chipSet = new Set(applied.chipIds);
+    const issues = [];
+
+    // 1. Vacíos / ambigüedades
+    const cleanObjective = spec.objective.trim();
+    const objectiveWords = cleanObjective.split(/\s+/).filter(Boolean);
+    if (!cleanObjective || cleanObjective.length < 15 || objectiveWords.length < 3) {
+      issues.push({
+        type: "gap",
+        section: "objective",
+        text: "Objetivo operativo ambiguo o incompleto: describe en al menos una frase concreta qué debe lograr este componente."
+      });
+    }
+
+    const missingConstraints = [];
+    if (!spec.latency) missingConstraints.push("Latencia / ritmo");
+    if (!spec.resourcePriority) missingConstraints.push("Prioridad de recursos");
+    if (!spec.semantics) missingConstraints.push("Semántica / orden");
+    if (missingConstraints.length > 0) {
+      issues.push({
+        type: "gap",
+        section: "constraints",
+        text: `Faltan garantías obligatorias por definir: ${missingConstraints.join(", ")}.`
+      });
+    }
+
+    if (spec.edgeCases.length === 0 && !spec.edgeNote.trim()) {
+      issues.push({
+        type: "gap",
+        section: "edges",
+        text: "No definiste ningún caso borde crítico: selecciona al menos un escenario que la implementación no debe romper."
+      });
+    }
+
+    // 2. Contradicciones técnicas reales contra las fichas de Decidir y el slider ev/s
+    // 2a. Latencia ultrabaja inmediata vs micro-lotes / ventanas rígidas
+    if (spec.latency === "ultra-low") {
+      if (chipSet.has("ing-batch")) {
+        issues.push({
+          type: "contradiction",
+          section: "constraints",
+          text: "Contradicción: exiges latencia ultrabaja inmediata, pero en Decidir configuraste «Micro-lotes + Compresión» (introduce espera de agrupación).",
+          adjustInDecide: true,
+          conceptTarget: "ing-lotes"
+        });
+      } else if (chipSet.has("alm-micro")) {
+        issues.push({
+          type: "contradiction",
+          section: "constraints",
+          text: "Contradicción: exiges latencia ultrabaja inmediata, pero en Decidir elegiste «Micro-lotes replicados» que agrupan antes de escribir.",
+          adjustInDecide: true,
+          conceptTarget: "alm-microlotes"
+        });
+      } else if (chipSet.has("prc-rigid")) {
+        issues.push({
+          type: "contradiction",
+          section: "constraints",
+          text: "Contradicción: exiges latencia ultrabaja inmediata, pero en Decidir elegiste «Ventana rígida simple» que retiene eventos hasta el cierre.",
+          adjustInDecide: true,
+          conceptTarget: "prc-ventanas"
+        });
+      }
+    }
+
+    // 2b. Presupuesto bajo de CPU/RAM vs consumo alto en Decidir
+    if (spec.resourcePriority === "low-budget" && applied.resourceCost > 50) {
+      const costliest = [...chips].sort((a, b) => b.resourceCost - a.resourceCost)[0];
+      issues.push({
+        type: "contradiction",
+        section: "constraints",
+        text: `Contradicción: declaras presupuesto bajo de CPU/RAM, pero tu arquitectura de Decidir consume ${applied.resourceCost} CPU/RAM.`,
+        adjustInDecide: true,
+        conceptTarget: costliest ? costliest.keywordTarget : null
+      });
+    }
+
+    // 2c. Orden estricto por clave sin particionamiento/clave ordenada en Decidir
+    if (spec.semantics === "strict-order") {
+      if (phaseType === "Ingesta" && !chipSet.has("ing-keypart")) {
+        issues.push({
+          type: "contradiction",
+          section: "constraints",
+          text: "Contradicción: exiges orden estricto por clave, pero en Decidir no configuraste «Clave de reparto» en la ranura de particiones.",
+          adjustInDecide: true,
+          conceptTarget: "ing-contrapresion"
+        });
+      } else if (phaseType === "Streaming" && chipSet.has("str-raw-read")) {
+        issues.push({
+          type: "contradiction",
+          section: "constraints",
+          text: "Contradicción: exiges orden estricto por clave, pero en Decidir dejaste «Lectura sin control» sin offsets ordenados.",
+          adjustInDecide: true,
+          conceptTarget: "str-offsets"
+        });
+      } else if (phaseType === "Procesamiento" && chipSet.has("prc-rigid")) {
+        issues.push({
+          type: "contradiction",
+          section: "constraints",
+          text: "Contradicción: exiges orden estricto por clave, pero «Ventana rígida simple» no gestiona eventos desordenados con watermarks.",
+          adjustInDecide: true,
+          conceptTarget: "prc-watermarks"
+        });
+      } else if (phaseType === "Almacenamiento" && chipSet.has("alm-flat")) {
+        issues.push({
+          type: "contradiction",
+          section: "constraints",
+          text: "Contradicción: exiges orden estricto por clave, pero «Directorio único plano» no separa ni ordena físicamente por particiones.",
+          adjustInDecide: true,
+          conceptTarget: "alm-particionado"
+        });
+      }
+    }
+
+    // 2d. Capacidad efectiva inferior al slider actual de ev/s (cuello de botella activo)
+    if (applied.capacity < state.loadEvs) {
+      const weakest = [...chips].sort((a, b) => a.capacity - b.capacity)[0];
+      issues.push({
+        type: "contradiction",
+        section: "constraints",
+        text: `Contradicción de capacidad: especificas el componente para ${formatEvs(state.loadEvs)} del slider, pero su configuración actual solo soporta ${formatEvs(applied.capacity)}.`,
+        adjustInDecide: true,
+        conceptTarget: weakest ? weakest.keywordTarget : null
+      });
+    }
+
+    // 2e. Caída temporal de nodo sin replicación ni checkpointing
+    if (spec.edgeCases.includes("node-failure")) {
+      if (phaseType === "Streaming" && chipSet.has("str-rf1")) {
+        issues.push({
+          type: "contradiction",
+          section: "edges",
+          text: "Contradicción: marcas «Caída temporal de nodo» como caso borde, pero en Decidir elegiste «Réplica única (RF=1)» sin tolerancia a fallos.",
+          adjustInDecide: true,
+          conceptTarget: "str-replicacion"
+        });
+      } else if (phaseType === "Procesamiento" && chipSet.has("prc-stateless") && chipSet.has("prc-seq")) {
+        issues.push({
+          type: "contradiction",
+          section: "edges",
+          text: "Contradicción: exiges resistir caída temporal de nodo sin estado incremental ni ejecución con checkpoints/Exactly-Once.",
+          adjustInDecide: true,
+          conceptTarget: "prc-checkpoints"
+        });
+      } else if (phaseType === "Almacenamiento" && chipSet.has("alm-single")) {
+        issues.push({
+          type: "contradiction",
+          section: "edges",
+          text: "Contradicción: exiges tolerar caída temporal de nodo con «Escritura 1 a 1» sin micro-lotes replicados.",
+          adjustInDecide: true,
+          conceptTarget: "alm-microlotes"
+        });
+      }
+    }
+
+    // 2f. Cambio de esquema con JSON plano en Ingesta
+    if (spec.edgeCases.includes("schema-change") && phaseType === "Ingesta" && chipSet.has("ing-json")) {
+      issues.push({
+        type: "contradiction",
+        section: "edges",
+        text: "Contradicción: declaras control ante «Cambio de esquema», pero en Decidir configuraste «JSON Plano» sin validación de esquema binario.",
+        adjustInDecide: true,
+        conceptTarget: "ing-esquemas"
+      });
+    }
+
+    const passed = issues.length === 0;
+    spec.audit = { passed, issues };
+    spec.status = passed ? "passed" : "failed";
+
+    renderPipeline();
+    renderSpecifyView();
+  }
+
+  function findConstraintLabel(groupKey, id) {
+    const list = SPEC_CONSTRAINTS[groupKey] || [];
+    const found = list.find((item) => item.id === id);
+    return found ? found.label : "No especificado";
+  }
+
+  function buildFinalSpecPrompt(activeNode, applied, spec) {
+    const wb = DECIDE_WORKBENCH[activeNode.phaseType];
+    const archLines = applied.chipIds.map((chipId, idx) => {
+      const chip = findDecideChip(activeNode.phaseType, chipId);
+      const slotName = wb && wb.slots[idx] ? wb.slots[idx] : `Ranura ${idx + 1}`;
+      return `- ${slotName}: ${chip ? chip.name : chipId}`;
+    });
+
+    const edgeLabels = spec.edgeCases
+      .map((edgeId) => {
+        const found = SPEC_EDGE_CASES.find((e) => e.id === edgeId);
+        return found ? `- ${found.label}` : null;
+      })
+      .filter(Boolean);
+
+    if (spec.edgeNote.trim()) {
+      edgeLabels.push(`- Regla adicional: ${spec.edgeNote.trim()}`);
+    }
+
+    return [
+      `# Contrato Técnico de Componente — ${activeNode.name}`,
+      ``,
+      `## Contexto del Pipeline`,
+      `- **Fase:** ${activeNode.phaseType}`,
+      `- **Capacidad validada:** ${formatEvs(applied.capacity)} (objetivo actual: ${formatEvs(state.loadEvs)})`,
+      `- **Presupuesto de recursos:** ${applied.resourceCost} CPU/RAM`,
+      ``,
+      `## Objetivo Operativo`,
+      spec.objective.trim(),
+      ``,
+      `## Arquitectura Interna Validada (Decidir)`,
+      ...archLines,
+      ``,
+      `## Garantías y Restricciones de Ejecución`,
+      `- **Latencia / ritmo:** ${findConstraintLabel("latency", spec.latency)}`,
+      `- **Prioridad de recursos:** ${findConstraintLabel("resourcePriority", spec.resourcePriority)}`,
+      `- **Semántica / orden:** ${findConstraintLabel("semantics", spec.semantics)}`,
+      ``,
+      `## Casos Borde Obligatorios (No romper)`,
+      ...(edgeLabels.length > 0 ? edgeLabels : ["- Ninguno adicional"])
+    ].join("\n");
+  }
+
+  function renderSpecifyView() {
+    const activeNode = getActiveNode();
+    if (!activeNode) {
+      els.specEmptyState.hidden = false;
+      els.specNeedsDecideState.hidden = true;
+      els.specWorkspace.hidden = true;
+      return;
+    }
+
+    const applied = state.appliedDecideByNode[activeNode.uid];
+    if (!applied || applied.phaseType !== activeNode.phaseType) {
+      els.specEmptyState.hidden = true;
+      els.specNeedsDecideState.hidden = false;
+      els.specWorkspace.hidden = true;
+      els.specGateCopy.innerHTML = `El componente <strong>${escapeHtml(activeNode.name)}</strong> (${escapeHtml(activeNode.phaseType)}) aún no tiene una configuración aplicada desde <strong>Decidir</strong>. Ensambla sus 3 ranuras internas y valida su diagnóstico antes de redactar su contrato técnico.`;
+      return;
+    }
+
+    els.specEmptyState.hidden = true;
+    els.specNeedsDecideState.hidden = true;
+    els.specWorkspace.hidden = false;
+
+    const phaseType = activeNode.phaseType;
+    const wb = DECIDE_WORKBENCH[phaseType];
+    const spec = getOrCreateSpecDraft(activeNode);
+
+    // 1. Cabecera contextual + 3 fichas aplicadas clicables hacia Descubrir
+    els.specPhaseBadge.textContent = phaseType;
+    els.specPhaseBadge.className = `phase-type-badge ${PHASE_CLASS_MAP[phaseType] || ""}`;
+    els.specComponentName.textContent = activeNode.name;
+    els.specCurrentCap.textContent = formatEvs(applied.capacity);
+    els.specCurrentRes.textContent = `${applied.resourceCost} CPU/RAM`;
+    els.specStaleBadge.hidden = spec.status !== "stale";
+
+    els.specArchChips.innerHTML = "";
+    applied.chipIds.forEach((chipId, idx) => {
+      const chip = findDecideChip(phaseType, chipId);
+      if (!chip) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "spec-arch-chip";
+      btn.dataset.keywordTarget = chip.keywordTarget;
+      btn.title = `Ver concepto de "${chip.name}" en Descubrir`;
+      btn.innerHTML = `
+        <span class="spec-arch-chip-slot">${escapeHtml(wb.slots[idx])}</span>
+        <span>${escapeHtml(chip.name)}</span>
+      `;
+      btn.addEventListener("click", () => {
+        jumpFromSpecifyToDiscover(chip.keywordTarget);
+      });
+      els.specArchChips.appendChild(btn);
+    });
+
+    // 2. Sincronizar campos de texto sin perder foco si ya coinciden
+    if (els.specObjective.value !== spec.objective) {
+      els.specObjective.value = spec.objective;
+    }
+    if (els.specEdgeNote.value !== spec.edgeNote) {
+      els.specEdgeNote.value = spec.edgeNote;
+    }
+
+    // 3. Renderizar píldoras de restricciones
+    const renderRadioPills = (container, list, selectedId, onPick) => {
+      container.innerHTML = "";
+      list.forEach((item) => {
+        const isSel = selectedId === item.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "spec-pill-btn";
+        if (isSel) btn.classList.add("is-selected");
+        btn.dataset.pillId = item.id;
+        btn.setAttribute("role", "radio");
+        btn.setAttribute("aria-checked", String(isSel));
+        btn.textContent = item.label;
+        btn.addEventListener("click", () => {
+          onPick(item.id);
+          markSpecDraftEdited(spec);
+          renderPipeline();
+          renderSpecifyView();
+        });
+        container.appendChild(btn);
+      });
+    };
+
+    renderRadioPills(els.specLatencyPills, SPEC_CONSTRAINTS.latency, spec.latency, (id) => {
+      spec.latency = id;
+    });
+    renderRadioPills(els.specResourcePills, SPEC_CONSTRAINTS.resourcePriority, spec.resourcePriority, (id) => {
+      spec.resourcePriority = id;
+    });
+    renderRadioPills(els.specSemanticsPills, SPEC_CONSTRAINTS.semantics, spec.semantics, (id) => {
+      spec.semantics = id;
+    });
+
+    // 4. Renderizar píldoras multi-selección de casos borde
+    els.specEdgesPills.innerHTML = "";
+    SPEC_EDGE_CASES.forEach((edge) => {
+      const isSel = spec.edgeCases.includes(edge.id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "spec-pill-btn";
+      if (isSel) btn.classList.add("is-selected");
+      btn.dataset.edgeId = edge.id;
+      btn.setAttribute("aria-pressed", String(isSel));
+      btn.textContent = edge.label;
+      btn.addEventListener("click", () => {
+        const idx = spec.edgeCases.indexOf(edge.id);
+        if (idx === -1) spec.edgeCases.push(edge.id);
+        else spec.edgeCases.splice(idx, 1);
+        markSpecDraftEdited(spec);
+        renderPipeline();
+        renderSpecifyView();
+      });
+      els.specEdgesPills.appendChild(btn);
+    });
+
+    // 5. Resaltar secciones con hallazgos y renderizar diagnóstico de auditoría
+    const sectionMap = {
+      objective: els.specSectionObjective,
+      constraints: els.specSectionConstraints,
+      edges: els.specSectionEdges
+    };
+    Object.values(sectionMap).forEach((el) => {
+      el.classList.remove("has-audit-gap", "has-audit-contradiction");
+    });
+
+    els.specAuditResults.innerHTML = "";
+    if (!spec.audit) {
+      els.specAuditResults.hidden = true;
+      els.specAuditStatus.className = "spec-audit-status";
+      els.specAuditStatus.textContent =
+        spec.status === "stale"
+          ? "La arquitectura cambió en Decidir: vuelve a auditar esta especificación."
+          : "Completa el contrato y pulsa «Auditar especificación».";
+    } else if (spec.audit.passed) {
+      els.specAuditResults.hidden = true;
+      els.specAuditStatus.className = "spec-audit-status is-pass";
+      els.specAuditStatus.textContent = "✓ Auditoría aprobada: 0 ambigüedades · 0 contradicciones";
+    } else {
+      const gapsCount = spec.audit.issues.filter((i) => i.type === "gap").length;
+      const contraCount = spec.audit.issues.filter((i) => i.type === "contradiction").length;
+      els.specAuditStatus.className = "spec-audit-status is-fail";
+      els.specAuditStatus.textContent = `✕ ${contraCount} contradicción(es) · ${gapsCount} vacío(s) detectado(s)`;
+      els.specAuditResults.hidden = false;
+
+      spec.audit.issues.forEach((issue) => {
+        const secEl = sectionMap[issue.section];
+        if (secEl) {
+          if (issue.type === "contradiction") {
+            secEl.classList.remove("has-audit-gap");
+            secEl.classList.add("has-audit-contradiction");
+          } else if (!secEl.classList.contains("has-audit-contradiction")) {
+            secEl.classList.add("has-audit-gap");
+          }
+        }
+
+        const itemEl = document.createElement("div");
+        itemEl.className = `spec-issue-item ${issue.type === "contradiction" ? "is-contradiction" : "is-gap"}`;
+
+        const copy = document.createElement("div");
+        copy.className = "spec-issue-copy";
+        copy.innerHTML = `
+          <span class="spec-issue-badge">${issue.type === "contradiction" ? "Contradicción técnica" : "Vacío / ambigüedad"}</span>
+          <p class="spec-issue-text">${escapeHtml(issue.text)}</p>
+        `;
+        itemEl.appendChild(copy);
+
+        if (issue.adjustInDecide || issue.conceptTarget) {
+          const actions = document.createElement("div");
+          actions.className = "spec-issue-actions";
+
+          if (issue.adjustInDecide) {
+            const adjustBtn = document.createElement("button");
+            adjustBtn.type = "button";
+            adjustBtn.className = "btn btn-secondary btn-sm";
+            adjustBtn.textContent = "← Ajustar en Decidir";
+            adjustBtn.addEventListener("click", () => {
+              state.rightView = "decide";
+              renderRightWorkspace();
+            });
+            actions.appendChild(adjustBtn);
+          }
+
+          if (issue.conceptTarget) {
+            const conceptBtn = document.createElement("button");
+            conceptBtn.type = "button";
+            conceptBtn.className = "concept-link-btn";
+            conceptBtn.textContent = "Ver concepto en Descubrir";
+            conceptBtn.addEventListener("click", () => {
+              jumpFromSpecifyToDiscover(issue.conceptTarget);
+            });
+            actions.appendChild(conceptBtn);
+          }
+
+          itemEl.appendChild(actions);
+        }
+
+        els.specAuditResults.appendChild(itemEl);
+      });
+    }
+
+    // 6. Vista previa y botones de exportación (desbloqueados solo al aprobar auditoría)
+    const canExport = spec.status === "passed" && Boolean(spec.audit && spec.audit.passed);
+    els.copySpecBtn.disabled = !canExport;
+    els.downloadSpecBtn.disabled = !canExport;
+    els.specExportLocked.hidden = canExport;
+    els.specPromptPreview.hidden = !canExport;
+
+    if (canExport) {
+      els.specPromptPreview.textContent = buildFinalSpecPrompt(activeNode, applied, spec);
+    } else {
+      els.specPromptPreview.textContent = "";
+    }
+  }
+
+  function copySpecPrompt() {
+    const text = els.specPromptPreview.textContent;
+    if (!text) return;
+
+    const showCopied = () => {
+      els.specCopyFeedback.hidden = false;
+      if (state.specCopyTimer) clearTimeout(state.specCopyTimer);
+      state.specCopyTimer = setTimeout(() => {
+        els.specCopyFeedback.hidden = true;
+        state.specCopyTimer = null;
+      }, 2200);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(showCopied).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showCopied();
+      });
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showCopied();
+    }
+  }
+
+  function downloadSpecMarkdown() {
+    const activeNode = getActiveNode();
+    const text = els.specPromptPreview.textContent;
+    if (!activeNode || !text) return;
+
+    const slug = activeNode.name
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const filename = `especificacion-${slug || "componente"}.md`;
+
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  }
+
   function renderDiscoverView(highlightCardId, isNewlyCreated) {
     const phaseType = getActivePhaseType();
     const activeNode = getActiveNode();
-    const showReturnBtn = Boolean(
+    const showReturnDecide = Boolean(
       state.returnToDecide && activeNode && state.returnToDecide.phaseType === activeNode.phaseType
     );
+    const showReturnSpecify = Boolean(
+      state.returnToSpecify && activeNode && state.returnToSpecify.phaseType === activeNode.phaseType
+    );
     if (els.returnToDecideBtn) {
-      els.returnToDecideBtn.hidden = !showReturnBtn;
+      els.returnToDecideBtn.hidden = !showReturnDecide;
+    }
+    if (els.returnToSpecifyBtn) {
+      els.returnToSpecifyBtn.hidden = !showReturnSpecify;
     }
 
     if (!phaseType || !DISCOVER_CATALOG[phaseType]) {
@@ -3668,10 +4341,11 @@
       openCreateForm();
     });
 
-    // Botones de navegación del espacio derecho (Descubrir / Decidir)
+    // Botones de navegación del espacio derecho (Descubrir / Decidir / Especificar)
     els.navDiscoverBtn.addEventListener("click", () => {
       state.rightView = "discover";
       state.returnToDecide = null;
+      state.returnToSpecify = null;
       closeComponentFormSilent();
       renderRightWorkspace();
     });
@@ -3679,7 +4353,21 @@
     els.navDecisionsBtn.addEventListener("click", () => {
       state.rightView = "decide";
       state.returnToDecide = null;
+      state.returnToSpecify = null;
       closeComponentFormSilent();
+      renderRightWorkspace();
+    });
+
+    els.navSpecifyBtn.addEventListener("click", () => {
+      state.rightView = "specify";
+      state.returnToDecide = null;
+      state.returnToSpecify = null;
+      closeComponentFormSilent();
+      renderRightWorkspace();
+    });
+
+    els.specGoDecideBtn.addEventListener("click", () => {
+      state.rightView = "decide";
       renderRightWorkspace();
     });
 
@@ -3696,6 +4384,58 @@
       renderPipeline();
       renderRightWorkspace();
     });
+
+    els.returnToSpecifyBtn.addEventListener("click", () => {
+      if (state.returnToSpecify && state.returnToSpecify.nodeUid) {
+        const exists = state.pipeline.some((n) => n.uid === state.returnToSpecify.nodeUid);
+        if (exists) {
+          state.activeNodeUid = state.returnToSpecify.nodeUid;
+        }
+      }
+      state.returnToSpecify = null;
+      state.rightView = "specify";
+      closeComponentFormSilent();
+      renderPipeline();
+      renderRightWorkspace();
+    });
+
+    els.specObjective.addEventListener("input", () => {
+      const activeNode = getActiveNode();
+      if (!activeNode) return;
+      const spec = getOrCreateSpecDraft(activeNode);
+      spec.objective = els.specObjective.value;
+      const wasPassed = spec.status === "passed";
+      markSpecDraftEdited(spec);
+      if (wasPassed) renderPipeline();
+      els.copySpecBtn.disabled = true;
+      els.downloadSpecBtn.disabled = true;
+      els.specExportLocked.hidden = false;
+      els.specPromptPreview.hidden = true;
+      els.specAuditResults.hidden = true;
+      els.specAuditStatus.className = "spec-audit-status";
+      els.specAuditStatus.textContent = "Cambios pendientes: pulsa «Auditar especificación».";
+    });
+
+    els.specEdgeNote.addEventListener("input", () => {
+      const activeNode = getActiveNode();
+      if (!activeNode) return;
+      const spec = getOrCreateSpecDraft(activeNode);
+      spec.edgeNote = els.specEdgeNote.value;
+      const wasPassed = spec.status === "passed";
+      markSpecDraftEdited(spec);
+      if (wasPassed) renderPipeline();
+      els.copySpecBtn.disabled = true;
+      els.downloadSpecBtn.disabled = true;
+      els.specExportLocked.hidden = false;
+      els.specPromptPreview.hidden = true;
+      els.specAuditResults.hidden = true;
+      els.specAuditStatus.className = "spec-audit-status";
+      els.specAuditStatus.textContent = "Cambios pendientes: pulsa «Auditar especificación».";
+    });
+
+    els.auditSpecBtn.addEventListener("click", auditActiveSpecification);
+    els.copySpecBtn.addEventListener("click", copySpecPrompt);
+    els.downloadSpecBtn.addEventListener("click", downloadSpecMarkdown);
 
     els.applyDecisionBtn.addEventListener("click", applyDecisionToActiveNode);
 
