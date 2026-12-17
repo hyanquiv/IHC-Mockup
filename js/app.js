@@ -775,9 +775,9 @@
      ------------------------------------------------------------------------ */
 
   const PROMISE_NOTCHES = [
-    { id: "ritmo", label: "Ritmo" },
-    { id: "integridad", label: "Integridad" },
-    { id: "resiliencia", label: "Resiliencia" }
+    { id: "ritmo", num: 1, label: "Ritmo", icon: "bolt" },
+    { id: "integridad", num: 2, label: "Integridad", icon: "split" },
+    { id: "resiliencia", num: 3, label: "Resiliencia", icon: "shield" }
   ];
 
   const PROMISE_CATALOG = [
@@ -1984,9 +1984,15 @@
         }
       }
 
+      const cleanSlotName = slotLabel.replace(/^\d+\.\s*/, "");
       const header = document.createElement("div");
       header.className = "slot-header";
-      header.innerHTML = `<span class="slot-label">${escapeHtml(slotLabel)}</span>`;
+      header.innerHTML = `
+        <div class="slot-title-group">
+          <span class="col-num-badge">${idx + 1}</span>
+          <span class="slot-label">${escapeHtml(cleanSlotName)}</span>
+        </div>
+      `;
 
       if (chip) {
         const removeBtn = document.createElement("button");
@@ -2121,45 +2127,66 @@
       }`;
     }
 
-    // 4. Bandeja de 6 fichas técnicas arrastrables (sin valores numéricos de ev/s ni CPU/RAM)
+    // 4. Bandeja de 6 fichas técnicas agrupadas en 3 columnas alineadas con las ranuras (1 · 2 · 3)
     els.decideChipsTray.innerHTML = "";
-    wb.chips.forEach((chip) => {
-      const isPlaced = draft.slots[chip.slotIndex] === chip.id;
-      const chipEl = document.createElement("div");
-      chipEl.className = "decide-chip";
-      if (isPlaced) chipEl.classList.add("is-placed");
-      chipEl.dataset.chipId = chip.id;
-      chipEl.dataset.slotIndex = String(chip.slotIndex);
-      chipEl.setAttribute("role", "button");
-      chipEl.setAttribute("tabindex", "0");
-      chipEl.setAttribute(
-        "aria-label",
-        `${chip.name} para ${wb.slots[chip.slotIndex]}. Arrastra hacia la ranura ${chip.slotIndex + 1}.`
-      );
+    wb.slots.forEach((slotLabel, colIdx) => {
+      const cleanSlotName = slotLabel.replace(/^\d+\.\s*/, "");
+      const colEl = document.createElement("div");
+      colEl.className = "gestalt-chip-column";
+      colEl.dataset.colIndex = String(colIdx);
 
-      chipEl.innerHTML = `
-        <div class="decide-chip-head">
-          <span class="chip-icon-wrap">${CHIP_ICON_SVGS[chip.icon] || CHIP_ICON_SVGS.box}</span>
-          <div class="decide-chip-title-wrap">
-            <span class="decide-chip-slot-tag">${escapeHtml(wb.slots[chip.slotIndex])}</span>
-            <span class="decide-chip-name">${escapeHtml(chip.name)}</span>
-          </div>
-        </div>
-        <div class="decide-chip-footer">
-          <span class="drag-grip" aria-hidden="true">⋮⋮ Arrastrar</span>
-          <button type="button" class="concept-link-btn" data-keyword-target="${escapeHtml(chip.keywordTarget)}">
-            ? Ver concepto
-          </button>
-        </div>
+      const colHead = document.createElement("div");
+      colHead.className = "gestalt-col-header";
+      colHead.innerHTML = `
+        <span class="col-num-badge">${colIdx + 1}</span>
+        <span class="gestalt-col-title">${escapeHtml(cleanSlotName)}</span>
       `;
+      colEl.appendChild(colHead);
 
-      const conceptBtn = chipEl.querySelector(".concept-link-btn");
-      conceptBtn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        jumpFromDecideToDiscover(chip.keywordTarget);
+      const colBody = document.createElement("div");
+      colBody.className = "gestalt-col-stack";
+
+      const colChips = wb.chips.filter((c) => c.slotIndex === colIdx);
+      colChips.forEach((chip) => {
+        const isPlaced = draft.slots[chip.slotIndex] === chip.id;
+        const chipEl = document.createElement("div");
+        chipEl.className = "decide-chip";
+        if (isPlaced) chipEl.classList.add("is-placed");
+        chipEl.dataset.chipId = chip.id;
+        chipEl.dataset.slotIndex = String(chip.slotIndex);
+        chipEl.setAttribute("role", "button");
+        chipEl.setAttribute("tabindex", "0");
+        chipEl.setAttribute(
+          "aria-label",
+          `${chip.name} para columna ${colIdx + 1} (${cleanSlotName}). Arrastra hacia la ranura ${colIdx + 1}.`
+        );
+
+        chipEl.innerHTML = `
+          <div class="decide-chip-head">
+            <span class="chip-icon-wrap">${CHIP_ICON_SVGS[chip.icon] || CHIP_ICON_SVGS.box}</span>
+            <div class="decide-chip-title-wrap">
+              <span class="decide-chip-name">${escapeHtml(chip.name)}</span>
+            </div>
+          </div>
+          <div class="decide-chip-footer">
+            <span class="drag-grip" aria-hidden="true">⋮⋮ Arrastrar</span>
+            <button type="button" class="concept-link-btn" data-keyword-target="${escapeHtml(chip.keywordTarget)}">
+              ? Ver concepto
+            </button>
+          </div>
+        `;
+
+        const conceptBtn = chipEl.querySelector(".concept-link-btn");
+        conceptBtn.addEventListener("click", (event) => {
+          event.stopPropagation();
+          jumpFromDecideToDiscover(chip.keywordTarget);
+        });
+
+        colBody.appendChild(chipEl);
       });
 
-      els.decideChipsTray.appendChild(chipEl);
+      colEl.appendChild(colBody);
+      els.decideChipsTray.appendChild(colEl);
     });
 
     // 5. Forzamiento Cognitivo: Diagnóstico obligatorio antes de Aplicar
@@ -2254,6 +2281,10 @@
           if (targetSlot) {
             targetSlot.classList.add("is-compatible-hint");
           }
+          const sourceCol = els.decideChipsTray.querySelector(`.gestalt-chip-column[data-col-index="${slotIndex}"]`);
+          if (sourceCol) sourceCol.classList.add("is-column-active");
+          const colGuide = document.querySelector(`#decide-col-guides .gestalt-col-guide[data-col-index="${slotIndex}"]`);
+          if (colGuide) colGuide.classList.add("is-guide-active");
 
           state.decideDragSession = {
             chipId,
@@ -2299,6 +2330,10 @@
           if (targetSlot) {
             targetSlot.classList.remove("is-compatible-hint", "is-drop-hover");
           }
+          const sourceCol = els.decideChipsTray.querySelector(`.gestalt-chip-column[data-col-index="${session.slotIndex}"]`);
+          if (sourceCol) sourceCol.classList.remove("is-column-active");
+          const colGuide = document.querySelector(`#decide-col-guides .gestalt-col-guide[data-col-index="${session.slotIndex}"]`);
+          if (colGuide) colGuide.classList.remove("is-guide-active");
 
           const { chipId, slotIndex } = session;
           state.decideDragSession = null;
@@ -2966,7 +3001,14 @@
       const notchStateHtml = link
         ? `<span class="notch-state-chip ${link.ok ? "is-ok" : "is-tension"}">${link.ok ? "✓ Coherente" : "✕ Tensión"}</span>`
         : "";
-      head.innerHTML = `<div class="notch-title-wrap"><span class="notch-title">${escapeHtml(notch.label)}</span>${notchStateHtml}</div>`;
+      head.innerHTML = `
+        <div class="notch-title-wrap">
+          <span class="col-num-badge">${notch.num}</span>
+          <span class="notch-cat-icon" aria-hidden="true">${CHIP_ICON_SVGS[notch.icon] || CHIP_ICON_SVGS.box}</span>
+          <span class="notch-title">${escapeHtml(notch.label)}</span>
+          ${notchStateHtml}
+        </div>
+      `;
 
       if (promise) {
         const removeBtn = document.createElement("button");
@@ -3009,33 +3051,54 @@
       els.specNotchesRow.appendChild(notchEl);
     });
 
-    // 5. Bandeja de fichas magnéticas arrastrables
+    // 5. Bandeja de fichas magnéticas agrupadas en 3 columnas alineadas con las muescas (1 · Ritmo, 2 · Integridad, 3 · Resiliencia)
     els.specPromiseTray.innerHTML = "";
-    PROMISE_CATALOG.forEach((promise) => {
-      const isPlaced = spec.notches[promise.notch] === promise.id;
-      const notchDef = PROMISE_NOTCHES.find((n) => n.id === promise.notch);
+    PROMISE_NOTCHES.forEach((notch) => {
+      const colEl = document.createElement("div");
+      colEl.className = "gestalt-chip-column";
+      colEl.dataset.notch = notch.id;
 
-      const chipEl = document.createElement("div");
-      chipEl.className = "promise-chip";
-      if (isPlaced) chipEl.classList.add("is-placed");
-      chipEl.dataset.promiseId = promise.id;
-      chipEl.dataset.notch = promise.notch;
-      chipEl.setAttribute("role", "button");
-      chipEl.setAttribute("tabindex", "0");
-      chipEl.setAttribute(
-        "aria-label",
-        `${promise.label} para muesca ${notchDef ? notchDef.label : promise.notch}. Arrastra hacia la muesca.`
-      );
-
-      chipEl.innerHTML = `
-        <span class="chip-icon-wrap">${CHIP_ICON_SVGS[promise.icon] || CHIP_ICON_SVGS.box}</span>
-        <div class="promise-chip-copy">
-          <span class="promise-chip-notch">${escapeHtml(notchDef ? notchDef.label : promise.notch)}</span>
-          <span class="promise-chip-label">${escapeHtml(promise.label)}</span>
-        </div>
+      const colHead = document.createElement("div");
+      colHead.className = "gestalt-col-header";
+      colHead.innerHTML = `
+        <span class="col-num-badge">${notch.num}</span>
+        <span class="notch-cat-icon" aria-hidden="true">${CHIP_ICON_SVGS[notch.icon] || CHIP_ICON_SVGS.box}</span>
+        <span class="gestalt-col-title">${escapeHtml(notch.label)}</span>
       `;
+      colEl.appendChild(colHead);
 
-      els.specPromiseTray.appendChild(chipEl);
+      const colBody = document.createElement("div");
+      colBody.className = "gestalt-col-stack";
+
+      const colPromises = PROMISE_CATALOG.filter((p) => p.notch === notch.id);
+      colPromises.forEach((promise) => {
+        const isPlaced = spec.notches[promise.notch] === promise.id;
+
+        const chipEl = document.createElement("div");
+        chipEl.className = "promise-chip";
+        if (isPlaced) chipEl.classList.add("is-placed");
+        chipEl.dataset.promiseId = promise.id;
+        chipEl.dataset.notch = promise.notch;
+        chipEl.setAttribute("role", "button");
+        chipEl.setAttribute("tabindex", "0");
+        chipEl.setAttribute(
+          "aria-label",
+          `${promise.label} para muesca ${notch.num} (${notch.label}). Arrastra hacia la muesca superior.`
+        );
+
+        chipEl.innerHTML = `
+          <span class="chip-icon-wrap">${CHIP_ICON_SVGS[promise.icon] || CHIP_ICON_SVGS.box}</span>
+          <div class="promise-chip-copy">
+            <span class="promise-chip-label">${escapeHtml(promise.label)}</span>
+          </div>
+          <span class="drag-grip" aria-hidden="true">⋮⋮</span>
+        `;
+
+        colBody.appendChild(chipEl);
+      });
+
+      colEl.appendChild(colBody);
+      els.specPromiseTray.appendChild(colEl);
     });
 
     // 6. Reverso del tablero (Prompt Maestro / Contrato Técnico)
@@ -3080,6 +3143,10 @@
 
           const targetNotch = els.specNotchesRow.querySelector(`.promise-notch[data-notch="${notchId}"]`);
           if (targetNotch) targetNotch.classList.add("is-compatible-hint");
+          const sourceCol = els.specPromiseTray.querySelector(`.gestalt-chip-column[data-notch="${notchId}"]`);
+          if (sourceCol) sourceCol.classList.add("is-column-active");
+          const colGuide = document.querySelector(`#spec-col-guides .gestalt-col-guide[data-notch="${notchId}"]`);
+          if (colGuide) colGuide.classList.add("is-guide-active");
 
           state.specDragSession = {
             mode: "tray",
@@ -3124,6 +3191,10 @@
           }
           session.originEl.classList.remove("is-dragging");
           if (targetNotch) targetNotch.classList.remove("is-compatible-hint", "is-drop-hover");
+          const sourceCol = els.specPromiseTray.querySelector(`.gestalt-chip-column[data-notch="${session.notchId}"]`);
+          if (sourceCol) sourceCol.classList.remove("is-column-active");
+          const colGuide = document.querySelector(`#spec-col-guides .gestalt-col-guide[data-notch="${session.notchId}"]`);
+          if (colGuide) colGuide.classList.remove("is-guide-active");
 
           const { promiseId, notchId } = session;
           state.specDragSession = null;

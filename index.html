@@ -326,64 +326,65 @@
               </div>
             </div>
 
-            <!-- Mesa Gráfica: Diagrama de 3 ranuras con animación de flujo + Medidores de Trade-off en vivo -->
-            <div class="workbench-main-grid">
-              <section class="workbench-diagram-card" aria-label="Diagrama interno de 3 ranuras">
-                <div class="workbench-card-top">
-                  <span class="workbench-card-title">Flujo interno del componente</span>
-                  <span id="decide-slots-progress" class="count-pill">0 / 3 ranuras</span>
+            <!-- Medidores de Trade-off en vivo (franja compacta horizontal para dar ancho completo a las 3 columnas alineadas) -->
+            <aside class="workbench-meters-card workbench-meters-strip" aria-label="Medidores gráficos de trade-off">
+              <div class="tradeoff-meter">
+                <div class="tradeoff-meter-head">
+                  <span class="tradeoff-meter-label">Capacidad efectiva estimada</span>
+                  <strong id="meter-cap-value" class="tradeoff-meter-readout">Pendiente</strong>
                 </div>
-
-                <div id="decide-diagram" class="workbench-diagram"></div>
-
-                <div id="decide-symptom-bar" class="workbench-symptom-bar is-idle" role="status" aria-live="polite">
-                  Completa las 3 ranuras arrastrando fichas desde la bandeja inferior para iniciar la simulación de flujo.
+                <div class="tradeoff-bar-track">
+                  <div id="meter-cap-fill" class="tradeoff-bar-fill" style="width: 0%"></div>
+                  <div id="meter-cap-marker" class="tradeoff-target-marker" style="left: 50%" title="Carga actual del slider ev/s"></div>
                 </div>
-              </section>
-
-              <aside class="workbench-meters-card" aria-label="Medidores gráficos de trade-off">
-                <span class="workbench-card-title">Trade-off en vivo</span>
-
-                <div class="tradeoff-meter">
-                  <div class="tradeoff-meter-head">
-                    <span class="tradeoff-meter-label">Capacidad efectiva estimada</span>
-                    <strong id="meter-cap-value" class="tradeoff-meter-readout">Pendiente</strong>
-                  </div>
-                  <div class="tradeoff-bar-track">
-                    <div id="meter-cap-fill" class="tradeoff-bar-fill" style="width: 0%"></div>
-                    <div id="meter-cap-marker" class="tradeoff-target-marker" style="left: 50%" title="Carga actual del slider ev/s"></div>
-                  </div>
-                  <div class="tradeoff-bar-scale">
-                    <span>0</span>
-                    <span id="meter-target-caption">Objetivo: 10,000 ev/s</span>
-                    <span>20k</span>
-                  </div>
+                <div class="tradeoff-bar-scale">
+                  <span>0</span>
+                  <span id="meter-target-caption">Objetivo: 10,000 ev/s</span>
+                  <span>20k</span>
                 </div>
-
-                <div class="tradeoff-meter">
-                  <div class="tradeoff-meter-head">
-                    <span class="tradeoff-meter-label">Consumo de recursos (CPU/RAM)</span>
-                    <strong id="meter-res-value" class="tradeoff-meter-readout">Pendiente</strong>
-                  </div>
-                  <div class="tradeoff-bar-track">
-                    <div id="meter-res-fill" class="tradeoff-bar-fill is-res" style="width: 0%"></div>
-                  </div>
-                  <div class="tradeoff-bar-scale">
-                    <span>Ligero</span>
-                    <span>Equilibrado</span>
-                    <span>Costoso</span>
-                  </div>
-                </div>
-              </aside>
-            </div>
-
-            <!-- Bandeja de 6 Fichas Técnicas Arrastrables (Sin etiquetas de ev/s) -->
-            <section class="workbench-tray-card" aria-label="Bandeja de fichas técnicas arrastrables">
-              <div class="workbench-card-top">
-                <span class="workbench-card-title">Fichas técnicas arrastrables</span>
-                <span class="workbench-tray-hint">Arrastra cada ficha a su ranura correspondiente · Usa «? Ver concepto» para estudiar su analogía</span>
               </div>
-              <div id="decide-chips-tray" class="workbench-chips-tray"></div>
+
+              <div class="tradeoff-meter">
+                <div class="tradeoff-meter-head">
+                  <span class="tradeoff-meter-label">Consumo de recursos (CPU/RAM)</span>
+                  <strong id="meter-res-value" class="tradeoff-meter-readout">Pendiente</strong>
+                </div>
+                <div class="tradeoff-bar-track">
+                  <div id="meter-res-fill" class="tradeoff-bar-fill is-res" style="width: 0%"></div>
+                </div>
+                <div class="tradeoff-bar-scale">
+                  <span>Ligero</span>
+                  <span>Equilibrado</span>
+                  <span>Costoso</span>
+                </div>
+              </div>
+            </aside>
+
+            <!-- Bloque Gestalt de 3 Columnas Alineadas: Ranuras (1 · 2 · 3) ↔ Guías ↑ ↔ Columnas de Fichas (1 · 2 · 3) -->
+            <section class="workbench-assembly-card" aria-label="Ensamblaje por columnas alineadas">
+              <div class="workbench-card-top">
+                <span class="workbench-card-title">Flujo interno del componente (Ranuras 1 → 2 → 3)</span>
+                <span id="decide-slots-progress" class="count-pill">0 / 3 ranuras</span>
+              </div>
+
+              <div id="decide-diagram" class="workbench-diagram"></div>
+
+              <div id="decide-symptom-bar" class="workbench-symptom-bar is-idle" role="status" aria-live="polite">
+                Completa las 3 ranuras arrastrando fichas desde su columna correspondiente para iniciar la simulación de flujo.
+              </div>
+
+              <!-- Guías verticales discretas de correspondencia columna → ranura -->
+              <div id="decide-col-guides" class="gestalt-col-guides is-decide-guides" aria-hidden="true">
+                <div class="gestalt-col-guide" data-col-index="0"><span class="guide-arrow">↑</span><span class="guide-line"></span></div>
+                <div class="gestalt-col-guide" data-col-index="1"><span class="guide-arrow">↑</span><span class="guide-line"></span></div>
+                <div class="gestalt-col-guide" data-col-index="2"><span class="guide-arrow">↑</span><span class="guide-line"></span></div>
+              </div>
+
+              <div class="workbench-card-top">
+                <span class="workbench-card-title">Fichas técnicas por columna</span>
+                <span class="workbench-tray-hint">Cada columna alimenta la ranura superior · Usa «? Ver concepto» para estudiar su analogía</span>
+              </div>
+              <div id="decide-chips-tray" class="workbench-chips-tray gestalt-columns-grid is-decide-grid"></div>
             </section>
 
             <!-- Forzamiento Cognitivo: Diagnóstico obligatorio antes de Aplicar -->
@@ -478,20 +479,27 @@
                       <div id="spec-tension-callouts" class="tension-callouts-layer" role="status" aria-live="polite"></div>
                     </div>
 
-                    <!-- Anclas inferiores: 3 muescas magnéticas (Ritmo, Integridad, Resiliencia) -->
+                    <!-- Anclas inferiores: 3 muescas magnéticas (1 · Ritmo, 2 · Integridad, 3 · Resiliencia) -->
                     <div class="nucleus-bottom-bar">
-                      <span class="nucleus-band-label">Muescas de promesa del contrato (arrastra fichas magnéticas aquí)</span>
+                      <span class="nucleus-band-label">Muescas de promesa del contrato (1 · Ritmo · 2 · Integridad · 3 · Resiliencia)</span>
                       <div id="spec-notches-row" class="nucleus-notches-row"></div>
                     </div>
                   </div>
 
-                  <!-- Bandeja de Fichas Magnéticas de Promesa -->
+                  <!-- Guías verticales discretas entre las 3 muescas y sus 3 columnas de promesas -->
+                  <div id="spec-col-guides" class="gestalt-col-guides is-spec-guides" aria-hidden="true">
+                    <div class="gestalt-col-guide" data-notch="ritmo"><span class="guide-arrow">↑</span><span class="guide-line"></span></div>
+                    <div class="gestalt-col-guide" data-notch="integridad"><span class="guide-arrow">↑</span><span class="guide-line"></span></div>
+                    <div class="gestalt-col-guide" data-notch="resiliencia"><span class="guide-arrow">↑</span><span class="guide-line"></span></div>
+                  </div>
+
+                  <!-- Bandeja de Fichas Magnéticas de Promesa agrupadas en 3 columnas alineadas -->
                   <section class="promise-tray-card" aria-label="Bandeja de fichas magnéticas de promesa">
                     <div class="workbench-card-top">
-                      <span class="workbench-card-title">Fichas magnéticas de promesa</span>
-                      <span class="workbench-tray-hint">Arrastra una promesa a cada muesca (Ritmo, Integridad, Resiliencia) · Arrastra fuera o pulsa ✕ para retirar</span>
+                      <span class="workbench-card-title">Fichas magnéticas de promesa por columna</span>
+                      <span class="workbench-tray-hint">Cada columna sube hacia su muesca (1 · 2 · 3) · Arrastra fuera o pulsa ✕ para devolverla a su columna</span>
                     </div>
-                    <div id="spec-promise-tray" class="promise-tray-grid"></div>
+                    <div id="spec-promise-tray" class="promise-tray-grid gestalt-columns-grid is-spec-grid"></div>
                   </section>
                 </div>
 
