@@ -1,0 +1,778 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Codificacion, idioma y tipografia ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel}
+\usepackage{microtype}
+
+% --- Margenes y geometria ---
+\usepackage[a4paper,top=1.8cm,bottom=1.8cm,left=1.7cm,right=1.7cm]{geometry}
+\usepackage{pdflscape}
+
+% --- Graficos, tablas y listas ---
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks,colorlinks=true,linkcolor=dfPrimary,urlcolor=dfAccent,citecolor=dfPrimary]{hyperref}
+
+% --- Paleta visual DATAFORGE ---
+\definecolor{dfPrimary}{RGB}{15,61,94}
+\definecolor{dfAccent}{RGB}{37,99,235}
+\definecolor{dfLight}{RGB}{241,245,249}
+\definecolor{dfBorder}{RGB}{203,213,225}
+\definecolor{dfMuted}{RGB}{71,85,105}
+\definecolor{dfWarnBg}{RGB}{254,243,199}
+\definecolor{dfWarnBorder}{RGB}{217,119,6}
+
+% --- Estilos de secciones ---
+\titleformat{\section}{\Large\bfseries\color{dfPrimary}}{\thesection.}{0.6em}{}[\vspace{2pt}\textcolor{dfAccent}{\titlerule[1.2pt]}]
+\titleformat{\subsection}{\large\bfseries\color{dfPrimary}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{dfMuted}}{\thesubsubsection}{0.4em}{}
+\titlespacing*{\section}{0pt}{14pt}{8pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% --- Encabezados y pies ---
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{dfMuted}\textbf{DATAFORGE} --- Informe T\'ecnico de IHC}
+\fancyhead[R]{\small\color{dfMuted}UNSA $\cdot$ Ciencia de la Computaci\'on}
+\fancyfoot[L]{\small\color{dfMuted}Rama principal evaluada: \texttt{feat/clean-mockup}}
+\fancyfoot[R]{\small\color{dfMuted}P\'agina \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% --- Listas compactas ---
+\setlist[itemize]{topsep=3pt,itemsep=2pt,parsep=0pt,leftmargin=1.4em}
+\setlist[enumerate]{topsep=3pt,itemsep=2pt,parsep=0pt,leftmargin=1.6em}
+
+% --- Macro segura para imagenes ---
+\newcommand{\imgsafe}[2][]{%
+	\IfFileExists{#2}{%
+		\includegraphics[#1]{#2}%
+	}{%
+		\fcolorbox{dfWarnBorder}{dfWarnBg}{%
+			\parbox[c][2.6cm][c]{0.92\linewidth}{\centering\scriptsize\color{dfMuted}Imagen no encontrada:\\\texttt{\detokenize{#2}}}%
+		}%
+	}%
+}
+
+% --- Caja informativa simple (sin paquetes extra) ---
+\newcommand{\dfbox}[2]{%
+	\par\smallskip\noindent
+	\fcolorbox{dfBorder}{dfLight}{%
+		\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+			\small\textbf{\color{dfPrimary}#1}\par\vspace{2pt}#2%
+		}%
+	}\par\smallskip
+}
+
+% --- Bloque reutilizable de graficas Eye Tracking por usuario ---
+\newcommand{\etuserfigures}[3]{%
+	% #1 = carpeta en expo_assets, #2 = etiqueta visible (con \_), #3 = sufijo label
+	\begin{figure}[H]
+		\centering
+		\begin{subfigure}[t]{0.32\textwidth}
+			\centering
+			\imgsafe[width=\textwidth,height=3.45cm,keepaspectratio]{expo_assets/#1/01_mapa_calor_total.png}
+			\caption{Mapa de calor total}
+		\end{subfigure}\hfill
+		\begin{subfigure}[t]{0.32\textwidth}
+			\centering
+			\imgsafe[width=\textwidth,height=3.45cm,keepaspectratio]{expo_assets/#1/01a_mapa_calor_T1.png}
+			\caption{Mapa de calor --- T1}
+		\end{subfigure}\hfill
+		\begin{subfigure}[t]{0.32\textwidth}
+			\centering
+			\imgsafe[width=\textwidth,height=3.45cm,keepaspectratio]{expo_assets/#1/01b_mapa_calor_T2.png}
+			\caption{Mapa de calor --- T2}
+		\end{subfigure}
+		\par\vspace{0.35cm}
+		\begin{subfigure}[t]{0.48\textwidth}
+			\centering
+			\imgsafe[width=\textwidth,height=4.75cm,keepaspectratio]{expo_assets/#1/02a_recorrido_puntos_T1.png}
+			\caption{Recorrido temporal de fijaciones --- T1}
+		\end{subfigure}\hfill
+		\begin{subfigure}[t]{0.48\textwidth}
+			\centering
+			\imgsafe[width=\textwidth,height=4.75cm,keepaspectratio]{expo_assets/#1/02b_recorrido_puntos_T2.png}
+			\caption{Recorrido temporal de fijaciones --- T2}
+		\end{subfigure}
+		\caption{Evidencias de \textit{eye tracking} de #2 (fila superior: mapas de calor; fila inferior: recorrido temporal de fijaciones consolidadas).}
+		\label{fig:et_#3}
+	\end{figure}
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\begin{document}
+	
+	% ============================================================
+	% 0. CARATULA
+	% ============================================================
+	\begin{titlepage}
+		\thispagestyle{empty}
+		\begin{center}
+			\vspace*{0.6cm}
+			{\large\bfseries\color{dfPrimary} UNIVERSIDAD NACIONAL DE SAN AGUST\'IN DE AREQUIPA}\\[4pt]
+			{\normalsize\color{dfMuted} Facultad de Ingenier\'ia de Producci\'on y Servicios}\\[2pt]
+			{\normalsize\bfseries\color{dfMuted} Escuela Profesional de Ciencia de la Computaci\'on}\\[0.5cm]
+			\textcolor{dfAccent}{\rule{\linewidth}{2.2pt}}\\[1.6cm]
+			
+			{\small\bfseries\color{dfAccent} CAR\'ATULA $\cdot$ INTERACCI\'ON HUMANO-COMPUTADORA (IHC)}\\[0.5cm]
+			{\Huge\bfseries\color{dfPrimary} DATAFORGE}\\[0.4cm]
+			{\Large\color{dfMuted} Herramienta visual e interactiva para el aprendizaje,\\dise\~no y validaci\'on de \textit{pipelines} de Big Data}\\[0.8cm]
+			\textcolor{dfBorder}{\rule{0.55\linewidth}{0.8pt}}\\[0.9cm]
+			
+			{\large\bfseries Informe T\'ecnico de An\'alisis, Evaluaci\'on y Redise\~no de Interfaz}\\[0.3cm]
+			{\small\color{dfMuted} An\'alisis de usuarios $\cdot$ An\'alisis jer\'arquico de tareas (HTA dual)\\Evaluaci\'on emp\'irica con \textit{eye tracking} $\cdot$ Registro de modificaciones de interfaz}\\[1.4cm]
+			
+			\fcolorbox{dfBorder}{dfLight}{%
+				\parbox{0.84\linewidth}{%
+					\vspace{6pt}
+					\renewcommand{\arraystretch}{1.45}
+					\begin{tabular}{@{}p{0.34\linewidth}p{0.62\linewidth}@{}}
+						\textbf{\color{dfPrimary}Curso:} & Interacci\'on Humano-Computadora (IHC) \\
+						\textbf{\color{dfPrimary}Proyecto / Prototipo:} & DataForge (\texttt{IHC-Mockup}) \\
+						\textbf{\color{dfPrimary}Integrantes:} & Henry Aron Yanqui Vera \\
+						& Anthony Olmer Aroni Jarata \\
+						\textbf{\color{dfPrimary}Docente:} & Ana Maria Cuadros Vargas \\
+						\textbf{\color{dfPrimary}Semestre:} & [PENDIENTE: c\'odigo de semestre] \\
+						\textbf{\color{dfPrimary}Ramas documentadas:} & \texttt{feat/clean-mockup} (actual) \\
+						& \texttt{feat/ux-telemetry-eyetracking} (evaluaci\'on emp\'irica) \\
+						& \texttt{feat/guided-knowledge-milestones} (intermedia) \\
+						& \texttt{feat/stepwise-code-ui} (previa) y \texttt{master} \\
+					\end{tabular}
+					\vspace{6pt}
+				}%
+			}
+			
+			\vfill
+			{\normalsize\color{dfMuted} Arequipa --- Per\'u}\\[2pt]
+			{\normalsize\color{dfMuted} Diciembre de 2026}
+		\end{center}
+	\end{titlepage}
+	
+	% --- Indice ---
+	\newpage
+	\thispagestyle{plain}
+	\tableofcontents
+	\vspace{0.8cm}
+	\dfbox{Nota sobre alcance y trazabilidad de los datos}{%
+		Este informe consolida el an\'alisis de usuarios y tareas del repositorio \texttt{IHC-Mockup} (19-11-2026), las seis sesiones emp\'iricas de \textit{eye tracking} ejecutadas el 15-12-2026 sobre la rama instrumentada \texttt{feat/ux-telemetry-eyetracking} (\texttt{expo\_assets/}) y el redise\~no final implementado en \texttt{feat/clean-mockup} (\texttt{capturas/}). Los datos no presentes en los archivos exportados del repositorio se marcan expl\'icitamente como \texttt{[PENDIENTE]}.%
+	}
+	\newpage
+	
+	% ============================================================
+	% 1. ANALISIS DE USUARIOS
+	% ============================================================
+	\section{An\'alisis de Usuarios}
+	
+	El grupo prioritario de \textbf{DataForge} (\textbf{Prioridad 1}) est\'a conformado por \textbf{estudiantes universitarios de pregrado de Ciencia de la Computaci\'on (UNSA)} que cursan Big Data por primera vez y deben dise\~nar \textit{pipelines} distribuidos (con herramientas como Apache Kafka, HDFS, Spark o servicios Cloud) para laboratorios o proyectos finales, careciendo de experiencia previa en configuraci\'on de permisos, nube o modelado formal de flujos.
+	
+	Aunque cuentan con alta alfabetizaci\'on computacional (3 a 5 a\~nos programando en IDEs) y uso habitual de IA generativa conversacional (1 a 2 a\~nos), presentan dominio heterog\'eneo ---de nulo a intermedio--- en arquitecturas orientadas a eventos. A partir del an\'alisis de campo y las sesiones emp\'iricas registradas en \texttt{expo\_assets/}, se identifican cuatro fricciones principales:
+	
+	\begin{enumerate}
+		\item \textbf{Piloto autom\'atico con IA y fatiga cognitiva:} al trasladar enunciados en texto plano a una arquitectura espacial bajo plazos de entrega, los estudiantes tienden a aceptar respuestas o c\'odigo generado sin comprender sus \textit{trade-offs}, o se bloquean al no saber formular requerimientos t\'ecnicos precisos.
+		\item \textbf{Sobrecarga textual y lectura prolongada:} en la evaluaci\'on emp\'irica previa, la subtarea \texttt{1.2 Definir un componente de la arquitectura} concentr\'o el \textbf{69.3\% del tiempo promedio de T1} (97.59 s sobre 140.88 s), impulsada principalmente por el cotejo de salidas (\texttt{1.2.2.3}: 37.67 s prom.) y el refinamiento iterativo de instrucciones (\texttt{1.2.3.2}: 23.08 s prom.).
+		\item \textbf{Dificultad para dimensionar carga (\texttt{ev/s}) y orden visual:} al conectar y organizar etapas (\texttt{1.3}), el grupo promedi\'o 17.58 s frente a 4.67 s en la referencia (\textbf{3.76$\times$}), debido sobre todo a \texttt{1.3.3.2} (\textit{Ordenar la disposici\'on visual}: 12.99 s prom. vs. 0.00 s en referencia). Adem\'as, en T2 el \textbf{100\% (6/6)} omiti\'o la rama opcional \texttt{2.2} (\textit{Probar el l\'imite operativo}: 0.00 s), pasando directo a aislar (\texttt{2.1}: 57.5\% de T2) y redefinir (\texttt{2.3.2}: 37.5\% de T2).
+		\item \textbf{Divisi\'on de atenci\'on espacial:} cuando el diagrama Lambda (\texttt{Artefacto Mapa}) permanec\'ia abierto a la derecha, el seguimiento ocular registr\'o saltos continuos entre la columna central de texto/c\'odigo y el panel gr\'afico derecho.
+	\end{enumerate}
+	
+	\begin{table}[H]
+		\centering
+		\caption{Caracterizaci\'on del usuario objetivo e implicaciones de dise\~no en DataForge.}
+		\label{tab:usuarios}
+		\small
+		\renewcommand{\arraystretch}{1.28}
+		\begin{tabular}{@{}p{0.20\linewidth}p{0.40\linewidth}p{0.35\linewidth}@{}}
+			\toprule
+			\rowcolor{dfPrimary}
+			\textcolor{white}{\textbf{Dimensi\'on}} &
+			\textcolor{white}{\textbf{Perfil del usuario objetivo}} &
+			\textcolor{white}{\textbf{Implicaci\'on en DataForge}} \\
+			\midrule
+			\rowcolor{dfLight}
+			\textbf{Edad, cultura y lenguaje} &
+			J\'ovenes universitarios de 19 a 25 a\~nos residentes en Arequipa, Per\'u. Espa\~nol nativo; lectura t\'ecnica intermedia-avanzada en ingl\'es. &
+			Interfaz, analog\'ias y contratos en espa\~nol claro, preservando t\'erminos t\'ecnicos clave (\texttt{ev/s}, \textit{watermarks}, \textit{offsets}, Avro). \\
+			\textbf{Educaci\'on y formaci\'on} &
+			Pregrado en \'ultimos a\~nos de Ciencia de la Computaci\'on (UNSA); base en programaci\'on, estructuras de datos, BD y SO; cursan Big Data. &
+			Puente conceptual entre la intuici\'on program\'atica previa y los mecanismos distribuidos mediante ilustraciones SVG. \\
+			\rowcolor{dfLight}
+			\textbf{Conocimientos espec\'ificos} &
+			S\'olida base algor\'itmica, pero dominio nulo a intermedio en Apache Kafka, eventos, aprovisionamiento Cloud y dise\~no formal de \textit{pipelines}. &
+			Aprendizaje guiado progresivo (\textit{scaffolding}) antes de exponer decisiones de capacidad, consumo o contrato t\'ecnico. \\
+			\textbf{Limitaciones y carga mental} &
+			Sin limitaciones f\'isicas reportadas. Alta carga cognitiva y fatiga de contexto al pasar texto plano a arquitectura espacial bajo presi\'on de entrega. &
+			Divulgaci\'on progresiva en tres vistas (\texttt{Descubrir}, \texttt{Decidir}, \texttt{Especificar}) y agrupaci\'on visual Gestalt sin formularios extensos. \\
+			\rowcolor{dfLight}
+			\textbf{Experiencia tecnol\'ogica} &
+			3 a 5 a\~nos programando en entornos acad\'emicos (IDEs, navegadores) y 1 a 2 a\~nos usando asistentes de IA generativa conversacional. &
+			Entrada en lenguaje natural con \textit{chips} de intenci\'on (\texttt{Ideas r\'apidas}) para eliminar la p\'agina en blanco. \\
+			\textbf{Motivaci\'on y actitud} &
+			Motivaci\'on mixta: aprobar entregables y entender realmente los \textit{frameworks}. Frustraci\'on al no saber formular requerimientos t\'ecnicos. &
+			Forzamiento cognitivo en \texttt{Decidir} (diagn\'ostico previo a aplicar) y detecci\'on en vivo de tensiones en \texttt{Especificar}. \\
+			\rowcolor{dfLight}
+			\textbf{Contexto de uso y dominio} &
+			1 semestre dise\~nando \textit{pipelines} acad\'emicos; trabajo en laboratorios universitarios y casa, en equipos de hasta 5 personas. &
+			Flujo autocontenido exportable (\texttt{Copiar Prompt} y \texttt{Descargar (.md)}) para compartir especificaciones con el equipo. \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\newpage
+	
+	% ============================================================
+	% 2. ANALISIS DE TAREAS (HTA DUAL)
+	% ============================================================
+	\section{An\'alisis Jer\'arquico de Tareas (HTA Dual)}
+	
+	Se presentan dos descomposiciones jer\'arquicas complementarias: el \textbf{HTA de Usuario} en el dominio real (con su trazabilidad directa hacia las tareas \textbf{T1} y \textbf{T2} evaluadas mediante \textit{eye tracking}) y el \textbf{HTA de la Interfaz} mapeado sobre los controles reales de la rama \texttt{feat/clean-mockup}.
+	
+	\subsection{2.1 HTA de Usuario (Dominio Real)}
+	
+	En el an\'alisis base del proyecto (19-11-2026), el dise\~no de \textit{pipelines} se estructur\'o en dos tareas oficiales independientes de una tecnolog\'ia particular, cuyas subtareas (\texttt{1.1}--\texttt{1.4} y \texttt{2.1}--\texttt{2.4}) corresponden directamente a las m\'etricas de la Secci\'on 3:
+	
+	\begin{table}[H]
+		\centering
+		\caption{Resumen de las dos tareas oficiales del dominio (base del protocolo de evaluaci\'on emp\'irica T1 y T2).}
+		\label{tab:hta_t1_t2}
+		\small
+		\renewcommand{\arraystretch}{1.25}
+		\begin{tabular}{@{}p{0.18\linewidth}p{0.39\linewidth}p{0.37\linewidth}@{}}
+			\toprule
+			\rowcolor{dfPrimary}
+			\textcolor{white}{\textbf{Par\'ametro}} &
+			\textcolor{white}{\textbf{Tarea 1 (T1): Estructurar arquitectura inicial}} &
+			\textcolor{white}{\textbf{Tarea 2 (T2): Refinar componente previo}} \\
+			\midrule
+			\rowcolor{dfLight}
+			\textbf{Objetivo} &
+			Definir componentes, relaciones l\'ogicas y especificaci\'on final desde un enunciado, minimizando iteraciones. &
+			Ajustar par\'ametros o decisiones de un \'unico componente ante observaciones, dudas o cambios de carga. \\
+			\textbf{Pre-condiciones} &
+			Enunciado del problema y criterios de evaluaci\'on del curso (ej. consigna BigData 2025). &
+			Borrador previo junto con observaci\'on docente, duda t\'ecnica o cambio en volumen de carga. \\
+			\rowcolor{dfLight}
+			\textbf{Frecuencia / tiempo} &
+			Al inicio de proyecto/laboratorio (1--2 veces/entrega); 20--35 min de dise\~no estructurado. &
+			En revisiones grupales, asesor\'ias o pruebas de carga (3--6 veces/proyecto); 5--12 min/componente. \\
+			\textbf{Subtareas (c\'odigo CSV)} &
+			\texttt{1.1} Descomponer problema $\cdot$ \texttt{1.2} Definir componente $\cdot$ \texttt{1.3} Conectar componentes $\cdot$ \texttt{1.4} Consolidar dise\~no. &
+			\texttt{2.1} Aislar componente $\cdot$ \texttt{2.2} Probar l\'imite operativo (opcional) $\cdot$ \texttt{2.3} Ajustar configuraci\'on $\cdot$ \texttt{2.4} Confirmar integraci\'on. \\
+			\rowcolor{dfLight}
+			\textbf{Excepciones clave} &
+			Omitir restricciones clave, trazar enlaces incompatibles o cerrar con necesidades sin cubrir. &
+			Corregir un s\'intoma sin aislar la etapa correcta, fijar capacidad insuficiente o romper etapas adyacentes. \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	Integrando ambas tareas junto con el ciclo de aprendizaje conceptual, dimensionamiento y verificaci\'on de contrato, el flujo jer\'arquico completo del usuario en el dominio es:
+	
+	\begin{itemize}
+		\item \textbf{0. Dise\~nar, validar y especificar una arquitectura de \textit{pipeline} de Big Data}
+		\begin{itemize}
+			\item \textit{Plan 0:} Ejecutar $1 \rightarrow 2 \rightarrow 3 \rightarrow 4 \rightarrow 5 \rightarrow 6$ en secuencia. Si en 4 (carga \texttt{ev/s}) o 5 (coherencia/riesgos) surge un cuello de botella o tensi\'on de contrato, regresar \'unicamente a 3 (conceptos) o 4 (reconfiguraci\'on) sin rehacer todo el flujo.
+			\item \textbf{1. Comprender el problema y los requerimientos del proyecto} \textit{(Plan 1: $1.1 \rightarrow 1.2 \rightarrow 1.3$ en orden)}.
+			\begin{itemize}
+				\item \textbf{1.1.} Leer el enunciado completo y los criterios de evaluaci\'on.
+				\item \textbf{1.2.} Extraer necesidades funcionales: (1.2.1) fuentes de origen (sensores IoT, APIs, registros); (1.2.2) procesamiento requerido (\textit{streaming} inmediato vs. \textit{batch} hist\'orico); (1.2.3) almacenamiento persistente y resultados esperados.
+				\item \textbf{1.3.} Agrupar restricciones t\'ecnicas, de recursos (CPU/RAM) y carga esperada (\texttt{ev/s}).
+			\end{itemize}
+			\item \textbf{2. Identificar y estructurar las etapas del \textit{pipeline}} \textit{(Plan 2: bucle acotado $2.1 \rightarrow 2.2$ por necesidad de 1.2; luego 2.3)}.
+			\begin{itemize}
+				\item \textbf{2.1.} Definir cada etapa seg\'un su rol (\texttt{Ingesta}, \texttt{Streaming}, \texttt{Procesamiento}, \texttt{Almacenamiento}).
+				\item \textbf{2.2.} Incorporar la etapa al flujo l\'ogico o aparcarla como alternativa reutilizable.
+				\item \textbf{2.3.} Ordenar la secuencia y definir bifurcaciones paralelas ante ramas de igual nivel.
+			\end{itemize}
+			\item \textbf{3. Comprender los conceptos clave de la etapa seleccionada} \textit{(Plan 3: 3.1; ejecutar 3.2 solo ante dudas t\'ecnicas)}.
+			\begin{itemize}
+				\item \textbf{3.1.} Revisar funci\'on principal, analog\'ia operativa y mecanismos (serializaci\'on, contrapresi\'on, particiones, \textit{watermarks}, compactaci\'on).
+				\item \textbf{3.2.} Explorar conceptos relacionados en profundidad y archivar los ya comprendidos para despejar el foco mental.
+			\end{itemize}
+			\item \textbf{4. Decidir arquitectura interna y \textit{trade-offs} ante carga (\texttt{ev/s})} \textit{(Plan 4: $4.1 \rightarrow 4.2 \rightarrow 4.3$; si hay fallo en 4.3, volver a 4.2)}.
+			\begin{itemize}
+				\item \textbf{4.1.} Fijar volumen de demanda objetivo (\texttt{ev/s}) moderado o cr\'itico.
+				\item \textbf{4.2.} Seleccionar alternativas t\'ecnicas internas evaluando capacidad efectiva frente a consumo CPU/RAM.
+				\item \textbf{4.3.} Diagnosticar el comportamiento resultante (flujo estable, cuello de botella o alto consumo) antes de aprobar.
+			\end{itemize}
+			\item \textbf{5. Verificar coherencia, promesas y riesgos/tensiones del contrato} \textit{(Plan 5: $5.1 \rightarrow 5.2$; ante choques, ejecutar 5.3 y volver a 4 o ajustar promesas)}.
+			\begin{itemize}
+				\item \textbf{5.1.} Declarar promesas operativas en ritmo, integridad y resiliencia frente a la carga objetivo.
+				\item \textbf{5.2.} Auditar compatibilidad entre decisiones t\'ecnicas, carga \texttt{ev/s} y promesas declaradas.
+				\item \textbf{5.3.} Inspeccionar el concepto causante de la tensi\'on o recalibrar la arquitectura interna.
+			\end{itemize}
+			\item \textbf{6. Consolidar y obtener la especificaci\'on / \textit{prompt} t\'ecnico final} \textit{(Plan 6: $6.1 \rightarrow 6.2$ en orden)}.
+			\begin{itemize}
+				\item \textbf{6.1.} Cotejar el \textit{pipeline} completo frente a 1.2 mediante prueba de estr\'es integral.
+				\item \textbf{6.2.} Generar, revisar y exportar el contrato / \textit{prompt} maestro para el equipo o implementaci\'on.
+			\end{itemize}
+		\end{itemize}
+	\end{itemize}
+	
+	\subsection{2.2 HTA de la Interfaz (DataForge --- \texttt{feat/clean-mockup})}
+	
+	A continuaci\'on se mapea cada paso sobre los controles, vistas y estados implementados en \texttt{index.html} y \texttt{js/app.js}.
+	
+	\begin{figure}[H]
+		\centering
+		\imgsafe[width=0.90\textwidth,height=7.3cm,keepaspectratio]{capturas/01_vista_general_flujo.png}
+		\caption{Vista general de DataForge (\texttt{feat/clean-mockup}): panel izquierdo oscuro \texttt{DATAFORGE} con \texttt{Chat} y \texttt{Colapsar} en cabecera, bot\'on \texttt{+ A\~nadir etapa} integrado en el eje del flujo, barra central de vistas y panel derecho iluminado con \texttt{--panel-accent}.}
+		\label{fig:cap01}
+	\end{figure}
+	
+	\begin{itemize}
+		\item \textbf{0. Construir, validar y exportar un \textit{pipeline} en DataForge}
+		\begin{itemize}
+			\item \textit{Plan 0:} Ejecutar $1 \rightarrow 2 \rightarrow 3 \rightarrow 4 \rightarrow 5 \rightarrow 6$ en el espacio dual (panel izquierdo oscuro \texttt{DATAFORGE} + barra vertical central \texttt{Descubrir} / \texttt{Decidir} / \texttt{Especificar} + panel derecho iluminado con \texttt{--panel-accent}). En cualquier momento puede pulsarse \texttt{Colapsar panel izquierdo} para liberar ancho dejando accesible la pesta\~na flotante \texttt{\#collapsed-left-dock}.
+			
+			\item \textbf{1. Definir e incorporar etapas mediante lenguaje natural o almac\'en persistente} \textit{(Plan 1: elegir 1.1 o 1.2; luego organizar con 1.3)}.
+			\begin{itemize}
+				\item \textbf{1.1. Crear borradores por lenguaje natural (\texttt{Chat de definici\'on}):} \textit{(Plan 1.1: $1.1.1 \rightarrow 1.1.2 \rightarrow 1.1.3$)}.
+				\begin{itemize}
+					\item \textbf{1.1.1.} Pulsar \texttt{+ A\~nadir etapa} en el eje vertical de \texttt{L\'inea de pipeline} o el bot\'on \texttt{Chat} de la cabecera \texttt{DATAFORGE} (se ocultan los 3 botones derechos de \texttt{.center-divider} y aparece \texttt{$\leftarrow$ Volver al flujo}).
+					\item \textbf{1.1.2.} Escribir la necesidad en \texttt{\#chat-input} o pulsar uno de los 4 \textit{chips} de \texttt{Ideas r\'apidas} (\textit{Capturar lecturas de sensores IoT}, \textit{Amortiguar picos de mensajes en cola}, \textit{Filtrar anomal\'ias en tiempo real}, \textit{Guardar datos para consulta posterior}) y enviar.
+					\item \textbf{1.1.3.} Revisar cada tarjeta generada (\texttt{Borrador base $\cdot$ sin calibrar}) y pulsar \texttt{A\~nadir al pipeline} o \texttt{Guardar en almac\'en} (ante frases ambiguas, elegir el \textit{chip} de desambiguaci\'on por fase).
+				\end{itemize}
+				\item \textbf{1.2. Reutilizar componentes del \texttt{Almac\'en de componentes}:} arrastrar (\texttt{interact.js}) tarjetas desde \texttt{\#warehouse-list} hacia \texttt{\#pipeline-list} para clonarlas (\texttt{Ingesta B\'asica}, \texttt{Cola Kafka}, \texttt{Procesador Stream}, \texttt{Almacenamiento Batch} o personalizadas), o hacer clic para a\~nadirlas.
+				\item \textbf{1.3. Reordenar, aparcar o eliminar etapas:} (1.3.1) arrastrar dentro de \texttt{\#pipeline-list}; los nodos consecutivos del mismo \texttt{phaseType} se alinean autom\'aticamente en paralelo horizontal; (1.3.2) soltar sobre \texttt{\#warehouse-zone} para aparcar; (1.3.3) arrastrar hacia el borde izquierdo para activar \texttt{\#delete-zone} (\textit{Soltar para eliminar}) y confirmar en \texttt{Confirmar} / \texttt{Cancelar}.
+			\end{itemize}
+		\end{itemize}
+	\end{itemize}
+	
+	\begin{figure}[H]
+		\centering
+		\imgsafe[width=0.88\textwidth,height=6.8cm,keepaspectratio]{capturas/02_chat_lenguaje_natural.png}
+		\caption{Subtarea 1.1: \texttt{Chat de definici\'on} con \textit{chips} de \texttt{Ideas r\'apidas}, tres tarjetas \texttt{Borrador base $\cdot$ sin calibrar} generadas desde lenguaje natural y ocultamiento autom\'atico de la barra central de vistas.}
+		\label{fig:cap02}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\begin{subfigure}[t]{0.48\textwidth}
+			\centering
+			\imgsafe[width=\textwidth,height=4.8cm,keepaspectratio]{capturas/04_zona_eliminar_dinamica.png}
+			\caption{Subtarea 1.3.3: aparici\'on din\'amica de \texttt{Soltar para eliminar} al arrastrar una etapa.}
+			\label{fig:cap04}
+		\end{subfigure}\hfill
+		\begin{subfigure}[t]{0.48\textwidth}
+			\centering
+			\imgsafe[width=\textwidth,height=4.8cm,keepaspectratio]{capturas/05_panel_colapsado.png}
+			\caption{Estado colapsado con pesta\~na flotante \texttt{\#collapsed-left-dock} para reabrir el panel o chat.}
+			\label{fig:cap05}
+		\end{subfigure}
+		\caption{Controles contextuales del panel izquierdo: eliminaci\'on din\'amica segura y colapso reversible.}
+	\end{figure}
+	
+	\begin{itemize}
+		\item \textbf{2. Ejecutar prueba de estr\'es \texttt{ev/s} en la l\'inea de pipeline} \textit{(Plan 2: $2.1 \rightarrow 2.2 \rightarrow 2.3$)}.
+		\begin{itemize}
+			\item \textbf{2.1.} Ajustar \texttt{Control de flujo ev/s} (\texttt{\#load-slider}, de 1{,}000 a 20{,}000 \texttt{ev/s}, paso 500, inicio 10{,}000 \texttt{ev/s}).
+			\item \textbf{2.2.} Pulsar \texttt{Ejecutar prueba de estr\'es} (\texttt{\#run-stress-btn}) para disparar la animaci\'on de paquetes (\texttt{.pipeline-flow-packet} y \texttt{.wb-packet}) a trav\'es de nodos simples y paralelos.
+			\item \textbf{2.3.} Inspeccionar los resultados por nodo (\texttt{$\checkmark$ Soporta} vs. \texttt{$\times$ Sobrecarga} con barra de congesti\'on), recomendaciones de nivel y resumen en \texttt{\#stress-summary}.
+		\end{itemize}
+	\end{itemize}
+	
+	\begin{figure}[H]
+		\centering
+		\imgsafe[width=0.86\textwidth,height=6.8cm,keepaspectratio]{capturas/03_pipeline_estres_paralelo.png}
+		\caption{Paso 2: \texttt{L\'inea de pipeline} con agrupaci\'on paralela y animaci\'on de flujo bajo prueba de estr\'es \texttt{ev/s}.}
+		\label{fig:cap03}
+	\end{figure}
+	
+	\begin{itemize}
+		\item \textbf{3. Explorar conceptos clave en \texttt{Descubrir}} \textit{(Plan 3: seleccionar etapa en el flujo $\rightarrow$ \texttt{\#nav-discover-btn} $\rightarrow$ $3.1 \rightarrow 3.2 \rightarrow 3.3$)}.
+		\begin{itemize}
+			\item \textbf{3.1.} Revisar tarjetas iniciales en \texttt{\#discover-canvas} con analog\'ia cotidiana e ilustraci\'on SVG (\texttt{assets/descubrir/*.svg}); el panel derecho adopta el color \texttt{--panel-accent} del componente activo.
+			\item \textbf{3.2.} Hacer clic en palabras clave resaltadas para desplegar la tarjeta conceptual vinculada.
+			\item \textbf{3.3.} Arrastrar tarjetas libremente en $(x,y)$ o soltarlas en \texttt{Zona de almacenaje} (\texttt{\#discover-storage-zone}) para minimizarlas a solo t\'itulo (clic o arrastre inverso para expandir).
+		\end{itemize}
+	\end{itemize}
+	
+	\begin{figure}[H]
+		\centering
+		\imgsafe[width=0.86\textwidth,height=6.9cm,keepaspectratio]{capturas/06_descubrir_iluminado.png}
+		\caption{Paso 3: vista \texttt{Descubrir} iluminada con el color de identidad de la tarjeta seleccionada, ilustraciones SVG, palabras clave interactivas y \texttt{Zona de almacenaje}.}
+		\label{fig:cap06}
+	\end{figure}
+	
+	\begin{itemize}
+		\item \textbf{4. Ensamblar arquitectura interna y superar forzamiento cognitivo en \texttt{Decidir}} \textit{(Plan 4: \texttt{\#nav-decisions-btn} $\rightarrow$ $4.1 \rightarrow 4.2 \rightarrow 4.3 \rightarrow 4.4$)}.
+		\begin{itemize}
+			\item \textbf{4.1.} Verificar capacidad vigente, consumo CPU/RAM, carga objetivo (\texttt{ev/s}) y medidores superiores en vivo.
+			\item \textbf{4.2.} Arrastrar una ficha desde cada una de las 3 columnas alineadas Gestalt (gu\'ias $\uparrow$) hacia \texttt{Ranuras 1 $\rightarrow$ 2 $\rightarrow$ 3}; usar \texttt{? Ver concepto} para consultar \texttt{Descubrir} y regresar con \texttt{$\leftarrow$ Volver a Decidir}.
+			\item \textbf{4.3.} Observar la simulaci\'on de paquetes sobre las 3 ranuras y la barra de s\'intomas (\texttt{\#decide-symptom-bar}).
+			\item \textbf{4.4.} Resolver \texttt{Diagn\'ostico del flujo} eligiendo entre 3 opciones (flujo estable, cuello de botella o alto consumo CPU/RAM; incluye pista socr\'atica ante error) y pulsar \texttt{Aplicar arquitectura al componente}.
+		\end{itemize}
+	\end{itemize}
+	
+	\begin{figure}[H]
+		\centering
+		\imgsafe[width=0.86\textwidth,height=6.9cm,keepaspectratio]{capturas/07_decidir_columnas_flujo.png}
+		\caption{Paso 4: vista \texttt{Decidir} con 3 columnas alineadas bajo las ranuras \texttt{1 $\rightarrow$ 2 $\rightarrow$ 3}, medidores en vivo, animaci\'on de flujo y bloque de diagn\'ostico reflexivo.}
+		\label{fig:cap07}
+	\end{figure}
+	
+	\begin{itemize}
+		\item \textbf{5. Resolver tensiones y exportar contrato en \texttt{Especificar}} \textit{(Plan 5: \texttt{\#nav-code-btn}; si falta validar \texttt{Decidir}, usar \texttt{$\leftarrow$ Ir a Decidir}; luego $5.1 \rightarrow 5.2 \rightarrow 5.3$)}.
+		\begin{itemize}
+			\item \textbf{5.1.} Arrastrar 1 ficha magn\'etica por cada columna alineada hacia las muescas \texttt{1 $\cdot$ Ritmo}, \texttt{2 $\cdot$ Integridad} y \texttt{3 $\cdot$ Resiliencia}.
+			\item \textbf{5.2.} Revisar los cables SVG en vivo (\texttt{\#spec-cables-svg}) que enlazan cada promesa con su ficha responsable de \texttt{Decidir} o con \texttt{Objetivo ev/s}; eliminar tensiones en rojo (con enlace directo a \texttt{Descubrir} / \texttt{Decidir}) hasta equilibrar \texttt{3/3 promesas}.
+			\item \textbf{5.3.} Pulsar \texttt{Ver contrato / Prompt} (\texttt{\#spec-flip-btn}) para voltear la tarjeta al reverso y exportar mediante \texttt{Copiar Prompt} (\texttt{\#copy-spec-btn}) o \texttt{Descargar (.md)} (\texttt{\#download-spec-btn}).
+		\end{itemize}
+	\end{itemize}
+	
+	\begin{figure}[H]
+		\centering
+		\imgsafe[width=0.84\textwidth,height=6.5cm,keepaspectratio]{capturas/08_especificar_tension.png}
+		\caption{Paso 5.2: frente del \texttt{Tablero de Promesas y Tensiones} en \texttt{Especificar} con columnas alineadas y cables SVG en vivo (enlace compatible vs. tensi\'on activa).}
+		\label{fig:cap08}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\imgsafe[width=0.84\textwidth,height=6.5cm,keepaspectratio]{capturas/09_especificar_contrato.png}
+		\caption{Paso 5.3: reverso del contrato (\texttt{Contrato T\'ecnico / Prompt Maestro}) desbloqueado al equilibrar las 3 promesas, con sello de validaci\'on en el panel izquierdo y botones de copia/descarga.}
+		\label{fig:cap09}
+	\end{figure}
+	
+	\newpage
+	
+	% ============================================================
+	% 3. EVALUACION DE USUARIOS CON EYE TRACKING
+	% ============================================================
+	\section{Evaluaci\'on de Usuarios con \textit{Eye Tracking}}
+	
+	\subsection{3.0 Protocolo, instrumentaci\'on y alcance de las evidencias}
+	
+	La evaluaci\'on emp\'irica se ejecut\'o el \textbf{15 de diciembre de 2026} sobre la rama instrumentada \texttt{feat/ux-telemetry-eyetracking} (\texttt{js/ux-telemetry.js}), que integra:
+	\begin{itemize}
+		\item \textbf{\texttt{WebGazer.js}} (estimaci\'on ocular v\'ia \textit{webcam} con calibraci\'on previa de 5 puntos: \texttt{tl}, \texttt{tr}, \texttt{c}, \texttt{bl}, \texttt{br}; 2 clics por punto).
+		\item \textbf{Compuerta de inicio expl\'icito} (\texttt{?eval=1} o \texttt{Alt+E}): bloquea renderizado y chat antes de pulsar \texttt{Empezar} (0.0 s, 0 acciones y 0 muestras previas).
+		\item \textbf{HUD vertical derecho (\texttt{\#ux-telemetry-hud})}: temporizador HTA (\texttt{T1} y \texttt{T2}), marcador de \texttt{Artefacto Mapa} y exportaci\'on en \texttt{.zip} con \texttt{JSZip}, \texttt{html2canvas} y \texttt{heatmap.js}.
+		\item \textbf{Par\'ametros de muestreo y consolidaci\'on} (verificados en \texttt{05\_puntos\_fijacion\_por\_tarea.json}): muestreo ocular cada 55 ms y de cursor cada 75 ms; agrupaci\'on con \texttt{radio\_max\_px = 110}, \texttt{duracion\_min\_ms = 650}, \texttt{max\_puntos\_por\_tarea = 16} y \texttt{repulsion\_min\_px = 38}.
+	\end{itemize}
+	
+	\dfbox{Alcance de la evaluaci\'on y datos pendientes}{%
+		Las seis sesiones en \texttt{expo\_assets/} (5 estudiantes participantes frente a la l\'inea base \texttt{Henry-Control}) lograron \textbf{100\% de completitud en T1 y T2}, 0 abandonos y 0 reversiones sobre la versi\'on previa (\texttt{Etapa 01..05}, \texttt{Asunciones}, \texttt{C\'odigo}, \texttt{Compositor Chat} y \texttt{Artefacto Mapa}). El repositorio reporta en forma agregada 1{,}349--2{,}652 muestras oculares en T1 y 431--727 en T2, mientras que los JSON individuales exportados solo conservan los puntos consolidados (m\'ax. 16 por tarea); por ello el conteo crudo individual figura como \texttt{[PENDIENTE]}. Asimismo, queda \texttt{[PENDIENTE]} ejecutar una segunda ronda post-redise\~no sobre \texttt{feat/clean-mockup} para contrastar cuantitativamente el impacto del cambio.%
+	}
+	
+	\clearpage
+	\begin{landscape}
+		\subsection*{Resumen comparativo global de tiempos y subtareas HTA ($n = 5$ vs. \texttt{Henry-Control})}
+		\begin{table}[H]
+			\centering
+			\caption{Resultados consolidados de las seis sesiones de \textit{eye tracking} (\texttt{expo\_assets/*/03\_tiempos\_resumen\_tareas.csv} y \texttt{03b\_tiempos\_arbol\_hta\_completo.csv}). Todos en modo \texttt{webcam}, 100\% completadas.}
+			\label{tab:et_global}
+			\setlength{\tabcolsep}{3.5pt}
+			\renewcommand{\arraystretch}{1.32}
+			\resizebox{\linewidth}{!}{%
+				\begin{tabular}{@{}llrrrrrrrrrrrrlrr@{}}
+					\toprule
+					\rowcolor{dfPrimary}
+					\textcolor{white}{\textbf{Participante}} &
+					\textcolor{white}{\textbf{Fecha / Hora}} &
+					\textcolor{white}{\textbf{T1 (s)}} &
+					\textcolor{white}{\textbf{1.1}} &
+					\textcolor{white}{\textbf{1.2}} &
+					\textcolor{white}{\textbf{1.3}} &
+					\textcolor{white}{\textbf{1.4}} &
+					\textcolor{white}{\textbf{T2 (s)}} &
+					\textcolor{white}{\textbf{2.1}} &
+					\textcolor{white}{\textbf{2.2}} &
+					\textcolor{white}{\textbf{2.3}} &
+					\textcolor{white}{\textbf{2.4}} &
+					\textcolor{white}{\textbf{Total (s)}} &
+					\textcolor{white}{\textbf{Dif. vs. Ref.}} &
+					\textcolor{white}{\textbf{Acc.}} &
+					\textcolor{white}{\textbf{Fij. (T1/T2)}} \\
+					\midrule
+					\rowcolor{dfLight}
+					\textbf{Henry-Control} (\texttt{Henry\_Control}) & 2026-12-15 14:58 & 135.17 & 11.18 & 104.51 & 4.67 & 14.81 & 26.00 & 16.13 & 0.00 & 9.15 & 0.71 & \textbf{161.17} & L\'inea base (1.00$\times$) & 78 & 16 / 15 (31) \\
+					\textbf{Jamal\_Ll} (\textit{Yamal Llampi}) & 2026-12-15 15:04 & 90.89 & 6.56 & 59.03 & 12.81 & 12.48 & 40.43 & 30.93 & 0.00 & 8.79 & 0.72 & \textbf{131.32} & $-$29.85 s (0.81$\times$) & 52 & 16 / 15 (31) \\
+					\rowcolor{dfLight}
+					\textbf{Luis\_Angel\_B} (\textit{Luis Angel B.}) & 2026-12-15 15:09 & 135.38 & 19.16 & 97.32 & 5.08 & 13.83 & 37.31 & 21.50 & 0.00 & 14.36 & 1.45 & \textbf{172.69} & +11.52 s (1.07$\times$) & 50 & 16 / 8 (24) \\
+					\textbf{Michael\_C} (\textit{Jayan Caceres Cuba}) & 2026-12-15 15:12 & 158.43 & 17.88 & 100.35 & 31.75 & 8.45 & 17.70 & 6.94 & 0.00 & 10.03 & 0.73 & \textbf{176.13} & +14.96 s (1.09$\times$) & 76 & 16 / 14 (30) \\
+					\rowcolor{dfLight}
+					\textbf{Rodrigo\_S} (\textit{Rodrigo S.}) & 2026-12-15 15:15 & 135.52 & 3.77 & 105.17 & 17.01 & 9.58 & 43.01 & 17.72 & 0.00 & 20.88 & 4.41 & \textbf{178.53} & +17.36 s (1.11$\times$) & 73 & 16 / 13 (29) \\
+					\textbf{Santiago\_V} (\textit{Santiago V.}) & 2026-12-15 15:20 & 184.20 & 21.12 & 126.09 & 21.24 & 15.75 & 33.08 & 21.58 & 0.00 & 10.22 & 1.27 & \textbf{217.28} & +56.11 s (1.35$\times$) & 130 & 16 / 4 (20) \\
+					\midrule
+					\rowcolor{dfLight}
+					\textbf{Promedio grupo ($n = 5$)} & 2026-12-15 & \textbf{140.88} & \textbf{13.70} & \textbf{97.59} & \textbf{17.58} & \textbf{12.02} & \textbf{34.31} & \textbf{19.73} & \textbf{0.00} & \textbf{12.86} & \textbf{1.72} & \textbf{175.19} & \textbf{+14.02 s (1.09$\times$)} & --- & --- \\
+					\bottomrule
+				\end{tabular}%
+			}
+		\end{table}
+		
+		\vspace{0.4cm}
+		\small
+		\textbf{Lectura r\'apida de los hallazgos transversales:}
+		\begin{itemize}
+			\item \textbf{Dominio de la subtarea \texttt{1.2} en T1:} el 69.3\% del tiempo promedio de T1 (97.59 s / 140.88 s) se consumi\'o definiendo y leyendo etapas en texto (\texttt{Asunciones} y \texttt{C\'odigo}), lo que motiv\'o reemplazar los bloques textuales extensos por ilustraciones SVG (\texttt{Descubrir}) y fichas modulares en columnas (\texttt{Decidir}).
+			\item \textbf{Brecha de 3.76$\times$ en \texttt{1.3}:} mientras la l\'inea base tard\'o 4.67 s en conectar etapas (\texttt{1.3.3.2 = 0.00 s}), el grupo promedi\'o 17.58 s por reordenar visualmente la arquitectura (\texttt{1.3.3.2 = 12.99 s} prom.), evidenciando la necesidad de agrupaci\'on paralela autom\'atica y columnas Gestalt.
+			\item \textbf{Omisi\'on total de \texttt{2.2} (0.00 s en 6/6 usuarios):} ning\'un participante utiliz\'o voluntariamente la prueba opcional de l\'imite operativo antes de reconfigurar, raz\'on por la cual \texttt{feat/clean-mockup} integra la prueba de estr\'es \texttt{ev/s} animada y el forzamiento cognitivo obligatorio en \texttt{Decidir}.
+			\item \textbf{Diferencias individuales en uso del mapa derecho:} \texttt{Henry-Control} y \texttt{Luis\_Angel\_B} mantuvieron foco central casi puro, mientras \texttt{Jamal\_Ll}, \texttt{Michael\_C} y \texttt{Santiago\_V} consultaron reiteradamente \texttt{Artefacto Mapa} durante la navegaci\'on o b\'usqueda de la etapa objetivo.
+		\end{itemize}
+	\end{landscape}
+	\clearpage
+	
+	% --- 3.1 Henry-Control ---
+	\subsection{3.1 Usuario: Henry-Control (\texttt{Henry\_Control} --- L\'inea Base)}
+	
+	\dfbox{Resumen de sesi\'on --- Henry-Control (Referencia, 1.00$\times$)}{%
+		\textbf{Fecha:} 2026-12-15 14:58:56 $\cdot$ \textbf{Modo:} \texttt{webcam} $\cdot$ \textbf{Viewport:} $1358 \times 654$ $\cdot$ \textbf{Etapa T2:} \texttt{02}\\
+		\textbf{Tiempos:} T1 = 135.17 s (\texttt{1.1}: 11.18, \texttt{1.2}: 104.51, \texttt{1.3}: 4.67, \texttt{1.4}: 14.81) $\cdot$ T2 = 26.00 s (\texttt{2.1}: 16.13, \texttt{2.2}: 0.00, \texttt{2.3}: 9.15, \texttt{2.4}: 0.71) $\cdot$ \textbf{Total: 161.17 s}\\
+		\textbf{Acciones (78):} \texttt{clic\_ui}=39, \texttt{asuncion\_editada}=20, \texttt{etapa\_verificada}=6, \texttt{etapa\_desbloqueada}=5, \texttt{pregunta\_etapa}=3, otros=5. \textbf{Muestras oculares crudas:} \texttt{[PENDIENTE]}.%
+	}
+	
+	\etuserfigures{Henry-Control}{Henry-Control}{u1}
+	
+	\begin{itemize}
+		\item \textbf{Fijaciones T1 (16 puntos; 106.8 s acum.; 6 mirada, 7 fijaci\'on+clic, 3 clic):} concentraci\'on m\'axima en \texttt{Etapa 01 - Asunciones} (22{,}080 ms), \texttt{Etapa 02 - Asunciones} (19{,}476 ms) y \texttt{Etapa 05 - Asunciones} (13{,}505 ms). Secuencia clave: \textit{Imagen Consigna} (6.2 s) $\rightarrow$ \textit{Compositor Chat} (4.7 s) $\rightarrow$ \textit{Etapa 01} $\rightarrow$ \textit{Compositor Chat} $\rightarrow$ \textit{Etapa 02} $\rightarrow$ \textit{Etapa 04 - C\'odigo} (9.0 s) $\rightarrow$ \textit{Compositor Chat} $\rightarrow$ \textit{Etapa 03 - Asunciones} (10.1 s) $\rightarrow$ \textit{Etapa 05}.
+		\item \textbf{Fijaciones T2 (15 puntos; 19.2 s acum.; 9 mirada, 2 fijaci\'on+clic, 4 clic):} mayor permanencia en \textit{Interfaz General} (3{,}099 ms), \textit{Compositor Chat} (3{,}054 ms) y \textit{Etapa 05 - C\'odigo} (2{,}409 ms), con 4 retornos sobre \textit{Etapa 02 - Cabecera}.
+		\item \textbf{Interpretaci\'on t\'ecnica:} sirve de patr\'on de referencia por su lectura central continua de \texttt{Asunciones} (20 ediciones y 3 preguntas) sin desviar la vista al panel derecho (0 fijaciones en \texttt{Artefacto Mapa} durante T1 y solo 1 visita breve de 1.7 s en T2). En T2 a\'isla r\'apido la \texttt{Etapa 02}, aunque oscila repetidamente entre cabecera y compositor para aplicar el ajuste.
+	\end{itemize}
+	
+	\clearpage
+	
+	% --- 3.2 Jamal_Ll ---
+	\subsection{3.2 Usuario: Jamal\_Ll (\textit{Yamal Llampi})}
+	
+	\dfbox{Resumen de sesi\'on --- Jamal\_Ll (0.81$\times$ vs. Ref.)}{%
+		\textbf{Fecha:} 2026-12-15 15:04:06 $\cdot$ \textbf{Modo:} \texttt{webcam} $\cdot$ \textbf{Viewport:} $1920 \times 922$ $\cdot$ \textbf{Etapa T2:} \texttt{05}\\
+		\textbf{Tiempos:} T1 = 90.89 s (\texttt{1.1}: 6.56, \texttt{1.2}: 59.03, \texttt{1.3}: 12.81, \texttt{1.4}: 12.48) $\cdot$ T2 = 40.43 s (\texttt{2.1}: 30.93, \texttt{2.2}: 0.00, \texttt{2.3}: 8.79, \texttt{2.4}: 0.72) $\cdot$ \textbf{Total: 131.32 s} ($-$29.85 s)\\
+		\textbf{Acciones (52):} \texttt{clic\_ui}=27, \texttt{etapa\_verificada}=6, \texttt{etapa\_desbloqueada}=5, \texttt{asuncion\_editada}=4, \texttt{etapa\_enfocada}=2, \texttt{validacion\_flujo\_aviso}=2, \texttt{optimizacion\_carga\_aplicada}=1, otros=5. \textbf{Muestras crudas:} \texttt{[PENDIENTE]}.%
+	}
+	
+	\etuserfigures{Jamal_Ll}{Jamal\_Ll (\textit{Yamal Llampi})}{u2}
+	
+	\begin{itemize}
+		\item \textbf{Fijaciones T1 (16 puntos; 71.7 s acum.; 13 mirada, 1 fijaci\'on+clic, 2 clic):} picos en \texttt{Etapa 03 - C\'odigo} (13{,}047 ms), \texttt{Etapa 02 - Asunciones} (10{,}355 ms) y \texttt{Artefacto Mapa} (9{,}163 ms). Inicia en \textit{Hilo de Conversaci\'on} (6.6 s), consulta dos veces el mapa derecho (9.2 s y 2.5 s), recorre \texttt{Etapa 01..04} priorizando bloques de c\'odigo y cierra en \texttt{Etapa 05 - Verificar}.
+		\item \textbf{Fijaciones T2 (15 puntos; 42.2 s acum.; 13 mirada, 1 fijaci\'on+clic, 1 clic):} registra \textbf{6 fijaciones en \texttt{Artefacto Mapa}} (pico de 5{,}307 ms) y 4 en \texttt{Etapa 05 - C\'odigo}, con duraci\'on m\'axima en \texttt{Etapa 04 - Asunciones} (7{,}832 ms) antes de redefinir \texttt{Etapa 05} (4{,}638 ms).
+		\item \textbf{Interpretaci\'on t\'ecnica:} fue el participante m\'as veloz en T1 (90.89 s), apoy\'andose en revisi\'on visual r\'apida y edici\'on m\'inima (4 asunciones). No obstante, mantener abierto el mapa derecho indujo un patr\'on claro de \textbf{doble foco} en T2 (alternando entre \texttt{Etapa 05 - C\'odigo} y \texttt{Artefacto Mapa}), elevando \texttt{2.1 Aislar el componente} a 30.93 s (m\'aximo del grupo en esa subtarea).
+	\end{itemize}
+	
+	\clearpage
+	
+	% --- 3.3 Luis_Angel_B ---
+	\subsection{3.3 Usuario: Luis\_Angel\_B (\textit{Luis Angel B.})}
+	
+	\dfbox{Resumen de sesi\'on --- Luis\_Angel\_B (1.07$\times$ vs. Ref.)}{%
+		\textbf{Fecha:} 2026-12-15 15:09:58 $\cdot$ \textbf{Modo:} \texttt{webcam} $\cdot$ \textbf{Viewport:} $1358 \times 654$ $\cdot$ \textbf{Etapa T2:} \texttt{01}\\
+		\textbf{Tiempos:} T1 = 135.38 s (\texttt{1.1}: 19.16, \texttt{1.2}: 97.32, \texttt{1.3}: 5.08, \texttt{1.4}: 13.83) $\cdot$ T2 = 37.31 s (\texttt{2.1}: 21.50, \texttt{2.2}: 0.00, \texttt{2.3}: 14.36, \texttt{2.4}: 1.45) $\cdot$ \textbf{Total: 172.69 s} (+11.52 s)\\
+		\textbf{Acciones (50):} \texttt{clic\_ui}=25, \texttt{asuncion\_editada}=7, \texttt{etapa\_verificada}=6, \texttt{etapa\_desbloqueada}=5, \texttt{pregunta\_etapa}=2, otros=5. \textbf{Muestras crudas:} \texttt{[PENDIENTE]}.%
+	}
+	
+	\etuserfigures{Luis_Angel_B}{Luis\_Angel\_B (\textit{Luis Angel B.})}{u3}
+	
+	\begin{itemize}
+		\item \textbf{Fijaciones T1 (16 puntos; 101.4 s acum.; 10 mirada, 4 fijaci\'on+clic, 2 clic):} lectura inicial extensa sobre \textit{Imagen Consigna} (24{,}372 ms), seguida por \texttt{Etapa 01 - Asunciones} (22{,}298 ms) y \texttt{Etapa 01 - C\'odigo} (12{,}850 ms). Solo realiz\'o 1 consulta breve al \texttt{Artefacto Mapa} (2.4 s).
+		\item \textbf{Fijaciones T2 (8 puntos; 26.0 s acum.; 4 mirada, 3 fijaci\'on+clic, 1 clic):} secuencia focalizada y compacta entre \texttt{Etapa 01} y \textit{Compositor Chat}: \textit{Etapa 05 - C\'odigo} (1.6 s) $\rightarrow$ \textit{Compositor Chat} (4.3 s) $\rightarrow$ \textit{Etapa 01 - Cabecera} (9.7 s) $\rightarrow$ \textit{Etapa 01 - Asunciones} (1.7 s) $\rightarrow$ \textit{Compositor Chat} (1.9 s) $\rightarrow$ \textit{Etapa 01 - Cabecera} (4.3 s) $\rightarrow$ \textit{Verificar} (1.1 s) $\rightarrow$ \textit{Interfaz General} (1.2 s).
+		\item \textbf{Interpretaci\'on t\'ecnica:} reproduce el \textbf{foco central dominante} de \texttt{Henry-Control}, sin dispersi\'on al mapa derecho y con tiempo en \texttt{1.3} casi id\'entico a la referencia (5.08 s vs. 4.67 s). Su fricci\'on cognitiva se concentr\'o en validar la primera etapa (\texttt{1.2.2.3}: 65.57 s, m\'aximo del grupo) y consultar c\'odigo y par\'ametros desconocidos en T2 (\texttt{2.1.2.2}: 15.95 s; \'unico participante en usar \texttt{2.1.3}: 2.61 s).
+	\end{itemize}
+	
+	\clearpage
+	
+	% --- 3.4 Michael_C ---
+	\subsection{3.4 Usuario: Michael\_C (\textit{Jayan Caceres Cuba})}
+	
+	\dfbox{Resumen de sesi\'on --- Michael\_C (1.09$\times$ vs. Ref.)}{%
+		\textbf{Fecha:} 2026-12-15 15:12:27 $\cdot$ \textbf{Modo:} \texttt{webcam} $\cdot$ \textbf{Viewport:} $1707 \times 820$ $\cdot$ \textbf{Etapa T2:} \texttt{02}\\
+		\textbf{Tiempos:} T1 = 158.43 s (\texttt{1.1}: 17.88, \texttt{1.2}: 100.35, \texttt{1.3}: 31.75, \texttt{1.4}: 8.45) $\cdot$ T2 = 17.70 s (\texttt{2.1}: 6.94, \texttt{2.2}: 0.00, \texttt{2.3}: 10.03, \texttt{2.4}: 0.73) $\cdot$ \textbf{Total: 176.13 s} (+14.96 s)\\
+		\textbf{Acciones (76):} \texttt{clic\_ui}=43, \texttt{asuncion\_editada}=9, \texttt{etapa\_verificada}=6, \texttt{etapa\_desbloqueada}=5, \texttt{etapa\_enfocada}=5, \texttt{pregunta\_etapa}=1, \texttt{optimizacion\_carga\_aplicada}=1, \texttt{validacion\_flujo\_aviso}=1, otros=5. \textbf{Muestras crudas:} \texttt{[PENDIENTE]}.%
+	}
+	
+	\etuserfigures{Michael_C}{Michael\_C (\textit{Jayan Caceres Cuba})}{u4}
+	
+	\begin{itemize}
+		\item \textbf{Fijaciones T1 (16 puntos; 130.7 s acum.; 8 mirada, 5 fijaci\'on+clic, 3 clic):} m\'aximas permanencias en \texttt{Etapa 02 - Asunciones} (21{,}839 ms), \texttt{Artefacto Mapa} (18{,}047 ms, adem\'as de otra fijaci\'on previa de 11{,}700 ms) y \texttt{Etapa 01 - Asunciones} (14{,}617 ms).
+		\item \textbf{Fijaciones T2 (14 puntos; 21.5 s acum.; 10 mirada, 1 fijaci\'on+clic, 3 clic):} recorrido \'agil (m\'as r\'apido en T2 con 17.70 s) transitando entre \textit{Control Carga}, \texttt{Etapa 02} (Asunciones, Cabecera, Carga, C\'odigo, Verificar) y verificaci\'on final en \texttt{Artefacto Mapa} (7{,}973 ms).
+		\item \textbf{Interpretaci\'on t\'ecnica:} exhibe un marcado \textbf{doble foco} entre el panel central y \texttt{Artefacto Mapa} (3 fijaciones largas en T1 que suman ${\sim}$33.5 s, m\'as 2 en T2), correlacionado con 5 eventos \texttt{etapa\_enfocada} y el pico grupal en \texttt{1.3.3.2} (\textit{Ordenar la disposici\'on visual}: 27.74 s). Al interiorizar la topolog\'ia en T1, logr\'o completar el refinamiento de T2 en el menor tiempo de la muestra.
+	\end{itemize}
+	
+	\clearpage
+	
+	% --- 3.5 Rodrigo_S ---
+	\subsection{3.5 Usuario: Rodrigo\_S (\textit{Rodrigo S.})}
+	
+	\dfbox{Resumen de sesi\'on --- Rodrigo\_S (1.11$\times$ vs. Ref.)}{%
+		\textbf{Fecha:} 2026-12-15 15:15:38 $\cdot$ \textbf{Modo:} \texttt{webcam} $\cdot$ \textbf{Viewport:} $1366 \times 768$ $\cdot$ \textbf{Etapa T2:} \texttt{02}\\
+		\textbf{Tiempos:} T1 = 135.52 s (\texttt{1.1}: 3.77, \texttt{1.2}: 105.17, \texttt{1.3}: 17.01, \texttt{1.4}: 9.58) $\cdot$ T2 = 43.01 s (\texttt{2.1}: 17.72, \texttt{2.2}: 0.00, \texttt{2.3}: 20.88, \texttt{2.4}: 4.41) $\cdot$ \textbf{Total: 178.53 s} (+17.36 s)\\
+		\textbf{Acciones (73):} \texttt{clic\_ui}=39, \texttt{asuncion\_editada}=11, \texttt{etapa\_verificada}=6, \texttt{etapa\_desbloqueada}=5, \texttt{carga\_global\_cambiada}=3, \texttt{optimizacion\_carga\_aplicada}=2, \texttt{tema\_cambiado}=1, \texttt{hipotesis\_creada}=1, \texttt{hipotesis\_adoptada}=1, otros=4. \textbf{Muestras crudas:} \texttt{[PENDIENTE]}.%
+	}
+	
+	\etuserfigures{Rodrigo_S}{Rodrigo\_S (\textit{Rodrigo S.})}{u5}
+	
+	\begin{itemize}
+		\item \textbf{Fijaciones T1 (16 puntos; 72.1 s acum.; 9 mirada, 6 fijaci\'on+clic, 1 clic):} atenci\'on centrada en \texttt{Etapa 02 - Asunciones} (9{,}881 ms), \texttt{Etapa 03 - Asunciones} (9{,}099 ms) e \textit{Imagen Consigna} (7{,}148 ms), complementada con 3 consultas al \texttt{Artefacto Mapa} (4.1 s, 2.5 s y 3.1 s).
+		\item \textbf{Fijaciones T2 (13 puntos; 16.4 s acum.; 9 mirada, 2 fijaci\'on+clic, 2 clic):} \'unico participante con fijaciones en \texttt{Bifurcar} (1{,}930 ms y 600 ms), \texttt{Etapa 02 - Hip\'otesis} (800 ms y 700 ms) y \texttt{Etapa 02 - Hip\'otesis C\'odigo} (1{,}500 ms), adem\'as de \texttt{Etapa 05 - C\'odigo} (1{,}977 ms).
+		\item \textbf{Interpretaci\'on t\'ecnica:} igual\'o el tiempo T1 de la referencia (135.52 s vs. 135.17 s), pero explor\'o activamente alternativas en T2 (\texttt{Bifurcar} $\rightarrow$ \texttt{hipotesis\_creada} $\rightarrow$ \texttt{hipotesis\_adoptada}), elevando \texttt{2.3.2.1} a 20.84 s (frente a 6.90 s promedio) y totalizando el mayor tiempo en T2 (43.01 s). Evidencia la utilidad de comparar alternativas, pero tambi\'en el alto costo cognitivo de contrastar bloques de c\'odigo completos ---problema que motiv\'o las fichas gr\'aficas en columnas de \texttt{Decidir} en \texttt{feat/clean-mockup}.
+	\end{itemize}
+	
+	\clearpage
+	
+	% --- 3.6 Santiago_V ---
+	\subsection{3.6 Usuario: Santiago\_V (\textit{Santiago V.})}
+	
+	\dfbox{Resumen de sesi\'on --- Santiago\_V (1.35$\times$ vs. Ref.)}{%
+		\textbf{Fecha:} 2026-12-15 15:20:50 $\cdot$ \textbf{Modo:} \texttt{webcam} $\cdot$ \textbf{Viewport:} $1366 \times 768$ $\cdot$ \textbf{Etapa T2:} \texttt{04}\\
+		\textbf{Tiempos:} T1 = 184.20 s (\texttt{1.1}: 21.12, \texttt{1.2}: 126.09, \texttt{1.3}: 21.24, \texttt{1.4}: 15.75) $\cdot$ T2 = 33.08 s (\texttt{2.1}: 21.58, \texttt{2.2}: 0.00, \texttt{2.3}: 10.22, \texttt{2.4}: 1.27) $\cdot$ \textbf{Total: 217.28 s} (+56.11 s)\\
+		\textbf{Acciones (130 --- m\'aximo):} \texttt{clic\_ui}=71, \texttt{asuncion\_editada}=27, \texttt{etapa\_verificada}=7, \texttt{etapa\_desbloqueada}=5, \texttt{optimizacion\_carga\_aplicada}=5, \texttt{carga\_global\_cambiada}=4, \texttt{etapa\_enfocada}=2, \texttt{tema\_cambiado}=1, \texttt{validacion\_flujo\_aviso}=1, \texttt{pregunta\_etapa}=1, \texttt{etapa\_restablecida}=1, otros=5. \textbf{Muestras crudas:} \texttt{[PENDIENTE]}.%
+	}
+	
+	\etuserfigures{Santiago_V}{Santiago\_V (\textit{Santiago V.})}{u6}
+	
+	\begin{itemize}
+		\item \textbf{Fijaciones T1 (16 puntos; 156.4 s acum.; 4 mirada, 7 fijaci\'on+clic, 5 clic):} registra las fijaciones m\'as extensas de todo el estudio: \texttt{Etapa 03 - Asunciones} (32{,}794 ms), \texttt{Etapa 01 - Asunciones} (32{,}655 ms) e \textit{Imagen Consigna} (28{,}792 ms), adem\'as de 2 visitas a \texttt{Artefacto Mapa} (4.2 s y 4.9 s) y 1 a \textit{Control Carga} (2.3 s).
+		\item \textbf{Fijaciones T2 (4 puntos; 15.2 s acum.; 2 clic, 2 fijaci\'on+clic):} secuencia m\'inima y directa: \texttt{Artefacto Mapa} (9.2 s) $\rightarrow$ \texttt{Etapa 04 - Cabecera} (0.3 s) $\rightarrow$ \textit{Compositor Chat} (2.9 s) $\rightarrow$ \texttt{Etapa 04 - Asunciones} (2.9 s).
+		\item \textbf{Interpretaci\'on t\'ecnica:} protagoniz\'o la mayor exploraci\'on iterativa en T1 (130 acciones, 27 ediciones de asunciones, 4 cambios de carga global y 5 optimizaciones), acumulando 56.37 s en \texttt{1.2.3.2} (\textit{Precisar la instrucci\'on actual}) y fijaciones de m\'as de 32 s sobre bloques de texto. En T2, sin embargo, ubic\'o la \texttt{Etapa 04} directamente mediante el mapa derecho (9.2 s) y cerr\'o el ajuste en solo 4 puntos de fijaci\'on.
+	\end{itemize}
+	
+	\clearpage
+	
+	% ============================================================
+	% 4. TABLA DE MODIFICACION DE LA INTERFAZ
+	% ============================================================
+	\begin{landscape}
+		\section{Tabla de Modificaci\'on de la Interfaz}
+		
+		Cruce entre el estado previo/control (\texttt{master}, \texttt{feat/stepwise-code-ui}, \texttt{feat/ux-telemetry-eyetracking} y primeros \textit{commits} de \texttt{feat/clean-mockup}) y la versi\'on final consolidada en \texttt{feat/clean-mockup} (commit \texttt{a50051a}). La apariencia visual de la interfaz previa evaluada con usuarios puede contrastarse directamente en las capturas de la Secci\'on 3.1 (\texttt{Henry-Control}, Fig.~\ref{fig:et_u1}).
+		
+		\small
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.28}
+		\begin{longtable}{@{}p{0.7cm}p{3.1cm}p{4.9cm}p{5.9cm}p{5.2cm}p{3.6cm}@{}}
+			\caption{Registro trazable de modificaciones aplicadas a la interfaz de DataForge y su sustento te\'orico.}
+			\label{tab:modificaciones}\\
+			\toprule
+			\rowcolor{dfPrimary}
+			\textcolor{white}{\textbf{N.\textsuperscript{o}}} &
+			\textcolor{white}{\textbf{Vista / Elemento}} &
+			\textcolor{white}{\textbf{Problema detectado (antes / evidencia)}} &
+			\textcolor{white}{\textbf{Modificaci\'on aplicada}} &
+			\textcolor{white}{\textbf{Principio / Sustento}} &
+			\textcolor{white}{\textbf{Evidencia / Archivo}} \\
+			\midrule
+			\endfirsthead
+			\multicolumn{6}{l}{\footnotesize\color{dfMuted}\textit{Continuaci\'on de la Tabla~\ref{tab:modificaciones}}}\\
+			\toprule
+			\rowcolor{dfPrimary}
+			\textcolor{white}{\textbf{N.\textsuperscript{o}}} &
+			\textcolor{white}{\textbf{Vista / Elemento}} &
+			\textcolor{white}{\textbf{Problema detectado (antes / evidencia)}} &
+			\textcolor{white}{\textbf{Modificaci\'on aplicada}} &
+			\textcolor{white}{\textbf{Principio / Sustento}} &
+			\textcolor{white}{\textbf{Evidencia / Archivo}} \\
+			\midrule
+			\endhead
+			\bottomrule
+			\endfoot
+			
+			\rowcolor{dfLight}
+			\textbf{1} &
+			\textbf{Creaci\'on de componentes} (\texttt{Chat} y \texttt{+}) &
+			El formulario r\'igido \textit{Nuevo componente} exig\'ia datos t\'ecnicos (\texttt{ev/s}, CPU/RAM, tipo) antes de comprender el dominio, generando bloqueo o estimaci\'on arbitraria (\texttt{1.2}: 69.3\% de T1). &
+			Reemplazo total del formulario por borradores semilla (\texttt{Borrador base $\cdot$ sin calibrar}) generados en lenguaje natural con \texttt{NL\_PHASE\_RULES}, \textit{chips} \texttt{Ideas r\'apidas} y desambiguaci\'on guiada. &
+			\textbf{Jeff Johnson} (reconocimiento sobre recuerdo; menor carga de memoria de trabajo). \textbf{Kazemitabaar et al. (CHI 2024)}: andamiaje guiado desde intenci\'on natural sin saltar a c\'odigo r\'igido. &
+			\texttt{fa72039}, \texttt{index.html} (\#L534--568), \texttt{js/app.js} (\#L4703--5295), Fig.~\ref{fig:cap02} \\
+			
+			\textbf{2} &
+			\textbf{Cabecera \texttt{DATAFORGE} y bot\'on \texttt{+}} &
+			Una barra extrema izquierda estrecha y controles dispersos fragmentaban el acceso a \texttt{Chat} y \texttt{Colapsar}, alejando el bot\'on de creaci\'on del punto de inserci\'on. &
+			Eliminaci\'on de la barra extrema izquierda; \texttt{Chat} y \texttt{Colapsar} pasan a \texttt{.brand-header} junto a \texttt{DATAFORGE} (con dock flotante al colapsar); \texttt{+ A\~nadir etapa} se integra en el eje de \texttt{L\'inea de pipeline}. &
+			\textbf{Gestalt: Proximidad y Continuidad} (controles globales en cabecera; \texttt{+} prolonga el eje vertical del flujo). \textbf{Ley de Fitts} (menor distancia de punter\'ia). &
+			\texttt{effdf6d}, \texttt{4e9ec82}, \texttt{index.html} (\#L48--84), Fig.~\ref{fig:cap01}, Fig.~\ref{fig:cap05} \\
+			
+			\rowcolor{dfLight}
+			\textbf{3} &
+			\textbf{Barra central de vistas} (\texttt{Descubrir}, \texttt{Decidir}, \texttt{Especificar}) &
+			Mezclaba controles de ambos paneles, sus botones med\'ian $34\times34$ px (iconos $18\times18$ px) y segu\'ian visibles dentro del modo Chat donde no aplicaban. &
+			Barra exclusiva de 62 px centrada verticalmente con botones ampliados a \textbf{$46\times46$ px} (iconos $22\times22$ px), indicador activo y \textbf{ocultamiento autom\'atico en modo Chat} (\texttt{is-chat-mode}). &
+			\textbf{Ley de Fitts} (objetivos mayores reducen error y tiempo). \textbf{Gestalt: Figura-Fondo} y \textbf{Jeff Johnson} (prevenci\'on de errores de modo ocultando controles inactivos). &
+			\texttt{e38ee8d}, \texttt{effdf6d}, \texttt{css/styles.css} (\#L271--347), Fig.~\ref{fig:cap01}, Fig.~\ref{fig:cap02} \\
+			
+			\textbf{4} &
+			\textbf{Iluminaci\'on por tarjeta} (\texttt{--card-accent}) &
+			Al seleccionar distintas etapas en el flujo izquierdo, el panel derecho permanec\'ia neutro y debilitaba el v\'inculo espacial entre etapa y espacio de trabajo. &
+			Cada tarjeta recibe un color \'unico (\texttt{CARD\_ACCENT\_PALETTE}) propagado como \texttt{--panel-accent} para iluminar bordes, degradado suave y punto de t\'itulo en el panel derecho (\texttt{is-accent-illuminated}). &
+			\textbf{Gestalt: Similitud y Regi\'on Com\'un} (el c\'odigo crom\'atico compartido une inmediatamente la tarjeta origen con la vista derecha, sin sustituir icono ni texto). &
+			\texttt{e38ee8d}, \texttt{js/app.js} (\#L23--56, \#L1711--1736), \texttt{css/styles.css} (\#L377--380), Fig.~\ref{fig:cap06} \\
+			
+			\rowcolor{dfLight}
+			\textbf{5} &
+			\textbf{Zona din\'amica de eliminaci\'on} &
+			Una papelera permanente en reposo ocupaba altura \'util del panel izquierdo y agregaba ruido visual constante. &
+			\texttt{\#delete-zone} permanece oculta en reposo y aparece al arrastrar una etapa hacia la izquierda, exigiendo confirmaci\'on expl\'icita (\texttt{Confirmar} / \texttt{Cancelar}). &
+			\textbf{Jeff Johnson} (divulgaci\'on contextual y prevenci\'on de errores irreversibles). \textbf{Gestalt: Figura-Fondo} (interfaz despejada hasta iniciar la acci\'on). &
+			\texttt{5820919}, \texttt{index.html} (\#L130--152), \texttt{css/styles.css} (\#L1533--1540), Fig.~\ref{fig:cap04} \\
+			
+			\textbf{6} &
+			\textbf{Prueba de estr\'es \texttt{ev/s} y paralelismo} &
+			En las sesiones previas, \texttt{1.3} present\'o brecha de \textbf{3.76$\times$} (17.58 s vs. 4.67 s) por ordenar la disposici\'on (\texttt{1.3.3.2}), y \texttt{2.2} qued\'o en 0.00 s en 6/6 usuarios. &
+			Agrupaci\'on paralela autom\'atica para etapas consecutivas del mismo \texttt{phaseType} (\texttt{Nivel X $\cdot$ N en paralelo}) y animaci\'on \texttt{.wb-packet} / \texttt{.pipeline-flow-packet} con \textit{badges} \texttt{$\checkmark$ Soporta} / \texttt{$\times$ Sobrecarga}. &
+			\textbf{Gestalt: Destino Com\'un y Proximidad} (part\'iculas en movimiento comunican congesti\'on sin texto denso). \textbf{Bu\c{c}inca et al. (CSCW 2021)}: visibilizar efectos de carga antes de decidir. &
+			\texttt{3bdec48}, \texttt{f47988b}, \texttt{js/app.js} (\#L1340--1370, \#L4470--4650), Fig.~\ref{fig:cap03} \\
+			
+			\rowcolor{dfLight}
+			\textbf{7} &
+			\textbf{Vista \texttt{Descubrir} (lienzo conceptual)} &
+			Los usuarios acumularon fijaciones mayores a 22--32 s leyendo bloques densos de \texttt{Asunciones} (\texttt{Luis\_Angel\_B}, \texttt{Michael\_C}, \texttt{Santiago\_V}). &
+			Lienzo libre (\texttt{interact.js}) con tarjetas ilustradas SVG (\texttt{assets/descubrir/*.svg}), analog\'ia cotidiana, saltos por palabras clave desde cualquier vista y \texttt{Zona de almacenaje} comprimida. &
+			\textbf{Jeff Johnson} (lectura m\'inima, soporte visual/analog\'ias y externalizaci\'on espacial de la memoria de trabajo). &
+			\texttt{04f4287}, \texttt{512554c}, \texttt{b6f7b45}, \texttt{js/app.js} (\#L69--458), Fig.~\ref{fig:cap06} \\
+			
+			\textbf{8} &
+			\textbf{Vista \texttt{Decidir} (columnas + diagn\'ostico)} &
+			Nadie prob\'o el l\'imite operativo (\texttt{2.2 = 0.00 s} en 6/6), y comparar bloques de c\'odigo completos en \texttt{Rodrigo\_S} subi\'o \texttt{2.3.2.1} a 20.84 s. &
+			3 columnas alineadas verticalmente (gu\'ias $\uparrow$) bajo \texttt{Ranuras 1 $\rightarrow$ 2 $\rightarrow$ 3}, medidores en vivo de \texttt{ev/s} vs. CPU/RAM, animaci\'on de flujo y \textbf{diagn\'ostico obligatorio} con pista socr\'atica antes de aplicar. &
+			\textbf{Bu\c{c}inca, Malaya y Gajos (CSCW 2021)}: funciones de forzamiento cognitivo reducen sobreconfianza ciega. \textbf{Gestalt: Regi\'on Com\'un, Proximidad y Continuidad}. &
+			\texttt{476d9c4}, \texttt{c64d3f7}, \texttt{index.html} (\#L363--412), \texttt{js/app.js} (\#L1853--2355), Fig.~\ref{fig:cap07} \\
+			
+			\rowcolor{dfLight}
+			\textbf{9} &
+			\textbf{Vista \texttt{Especificar} (\textit{Promesas y Tensiones})} &
+			La edici\'on manual de c\'odigo y formularios de configuraci\'on dificultaban detectar contradicciones entre requisitos, decisiones internas y carga \texttt{ev/s}. &
+			Tablero de 3 columnas (\texttt{1 $\cdot$ Ritmo}, \texttt{2 $\cdot$ Integridad}, \texttt{3 $\cdot$ Resiliencia}), cables SVG en vivo (\texttt{\#spec-cables-svg}) que marcan tensiones en rojo con enlace a \texttt{Descubrir} y reverso exportable a \texttt{.md}. &
+			\textbf{Kazemitabaar et al. (CHI 2024)} (validaci\'on guiada previa al artefacto final). \textbf{Bu\c{c}inca et al. (CSCW 2021)} (bloqueo hasta resolver conflictos). \textbf{Gestalt: Conexi\'on Uniforme}. &
+			\texttt{da7d5ad}, \texttt{0360db3}, \texttt{c64d3f7}, \texttt{index.html} (\#L438--532), Fig.~\ref{fig:cap08}, Fig.~\ref{fig:cap09} \\
+			
+			\textbf{10} &
+			\textbf{Instrumentaci\'on de \textit{eye tracking}} &
+			El renderizado previo a la sesi\'on y los \textit{scanpaths} sin consolidar dificultaban comparar tiempos y recorridos por tarea HTA. &
+			Compuerta previa a \texttt{Empezar} (0 muestras iniciales), HUD vertical derecho fijo, consolidaci\'on a m\'ax. 16 puntos por tarea con flechas direccionales y exportaci\'on del \'arbol HTA en \texttt{.csv/.json/.zip}. &
+			Validez interna en evaluaci\'on UX y trazabilidad directa entre telemetr\'ia ocular/interacci\'on y subtareas HTA (\texttt{T1} y \texttt{T2}). &
+			\texttt{fd62498}, \texttt{2c2a17e}, \texttt{a52ad62}, \texttt{6ef77d0}, \texttt{expo\_assets/*} \\
+			
+		\end{longtable}
+	\end{landscape}
+	
+	\clearpage
+	
+	% ============================================================
+	% REFERENCIAS
+	% ============================================================
+	\section*{Referencias}
+	\addcontentsline{toc}{section}{Referencias}
+	\begin{itemize}[leftmargin=1.4em]
+		\item Bu\c{c}inca, Z., Malaya, M. B., \& Gajos, K. Z. (2021). \textit{To Trust or to Think: Cognitive Forcing Functions Can Reduce Overreliance on AI in AI-assisted Decision-making}. CSCW 2021 (\textit{Proc. ACM Hum.-Comput. Interact.}).
+		\item Kazemitabaar, M., et al. (2024). \textit{CodeAid: Evaluating a Classroom Deployment of an LLM-based Programming Assistant that Balances Student and Educator Needs}. CHI 2024.
+		\item Johnson, J. \textit{Designing with the Mind in Mind: Simple Guide to Understanding User Interface Design Guidelines}.
+		\item Repositorio \texttt{IHC-Mockup} (DataForge): documento \textit{An\'alisis de Usuarios y An\'alisis Jer\'arquico de Tareas (HTA) --- DATAFORGE} (19-11-2026), ramas \texttt{feat/clean-mockup} y \texttt{feat/ux-telemetry-eyetracking}, y registros de evaluaci\'on en \texttt{expo\_assets/}.
+	\end{itemize}
+	
+\end{document}

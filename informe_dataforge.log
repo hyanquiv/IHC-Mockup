@@ -1,0 +1,1579 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (MiKTeX 26.5) (preloaded format=pdflatex 2026.12.17)  17 DEC 2026 20:41
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**./informe_dataforge.tex
+(informe_dataforge.tex
+LaTeX2e <2025-11-01>
+L3 programming layer <2026-04-28>
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/base\article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/base\size11.clo
+File: size11.clo 2025/01/22 v1.4n Standard LaTeX file (size option)
+)
+\c@part=\count276
+\c@section=\count277
+\c@subsection=\count278
+\c@subsubsection=\count279
+\c@paragraph=\count280
+\c@subparagraph=\count281
+\c@figure=\count282
+\c@table=\count283
+\abovecaptionskip=\skip49
+\belowcaptionskip=\skip50
+\bibindent=\dimen150
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/base\inputenc.sty
+Package: inputenc 2024/02/08 v1.3d Input encoding file
+\inpenc@prehook=\toks17
+\inpenc@posthook=\toks18
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/base\fontenc.sty
+Package: fontenc 2025/07/18 v2.1d Standard LaTeX package
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/lm\lmodern.sty
+Package: lmodern 2015/05/01 v1.6.1 Latin Modern Fonts
+LaTeX Font Info:    Overwriting symbol font `operators' in version `normal'
+(Font)                  OT1/cmr/m/n --> OT1/lmr/m/n on input line 22.
+LaTeX Font Info:    Overwriting symbol font `letters' in version `normal'
+(Font)                  OML/cmm/m/it --> OML/lmm/m/it on input line 23.
+LaTeX Font Info:    Overwriting symbol font `symbols' in version `normal'
+(Font)                  OMS/cmsy/m/n --> OMS/lmsy/m/n on input line 24.
+LaTeX Font Info:    Overwriting symbol font `largesymbols' in version `normal'
+(Font)                  OMX/cmex/m/n --> OMX/lmex/m/n on input line 25.
+LaTeX Font Info:    Overwriting symbol font `operators' in version `bold'
+(Font)                  OT1/cmr/bx/n --> OT1/lmr/bx/n on input line 26.
+LaTeX Font Info:    Overwriting symbol font `letters' in version `bold'
+(Font)                  OML/cmm/b/it --> OML/lmm/b/it on input line 27.
+LaTeX Font Info:    Overwriting symbol font `symbols' in version `bold'
+(Font)                  OMS/cmsy/b/n --> OMS/lmsy/b/n on input line 28.
+LaTeX Font Info:    Overwriting symbol font `largesymbols' in version `bold'
+(Font)                  OMX/cmex/m/n --> OMX/lmex/m/n on input line 29.
+LaTeX Font Info:    Overwriting math alphabet `\mathbf' in version `normal'
+(Font)                  OT1/cmr/bx/n --> OT1/lmr/bx/n on input line 31.
+LaTeX Font Info:    Overwriting math alphabet `\mathsf' in version `normal'
+(Font)                  OT1/cmss/m/n --> OT1/lmss/m/n on input line 32.
+LaTeX Font Info:    Overwriting math alphabet `\mathit' in version `normal'
+(Font)                  OT1/cmr/m/it --> OT1/lmr/m/it on input line 33.
+LaTeX Font Info:    Overwriting math alphabet `\mathtt' in version `normal'
+(Font)                  OT1/cmtt/m/n --> OT1/lmtt/m/n on input line 34.
+LaTeX Font Info:    Overwriting math alphabet `\mathbf' in version `bold'
+(Font)                  OT1/cmr/bx/n --> OT1/lmr/bx/n on input line 35.
+LaTeX Font Info:    Overwriting math alphabet `\mathsf' in version `bold'
+(Font)                  OT1/cmss/bx/n --> OT1/lmss/bx/n on input line 36.
+LaTeX Font Info:    Overwriting math alphabet `\mathit' in version `bold'
+(Font)                  OT1/cmr/bx/it --> OT1/lmr/bx/it on input line 37.
+LaTeX Font Info:    Overwriting math alphabet `\mathtt' in version `bold'
+(Font)                  OT1/cmtt/m/n --> OT1/lmtt/m/n on input line 38.
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/babel\babel.sty
+Package: babel 2026/05/20 v26.8 The multilingual framework for LuaLaTeX, pdfLaT
+eX and XeLaTeX
+\babel@savecnt=\count284
+LaTeX Encoding Info:    Redeclaring text command \ij (encoding OT1) on input li
+ne 2084.
+LaTeX Encoding Info:    Redeclaring text command \IJ (encoding OT1) on input li
+ne 2086.
+LaTeX Encoding Info:    Redeclaring text command \ij (encoding T1) on input lin
+e 2088.
+LaTeX Encoding Info:    Redeclaring text command \IJ (encoding T1) on input lin
+e 2089.
+LaTeX Encoding Info:    Ignoring declaration for text command \ij (encoding ?) 
+on input line 2090.
+LaTeX Encoding Info:    Ignoring declaration for text command \IJ (encoding ?) 
+on input line 2092.
+LaTeX Encoding Info:    Ignoring declaration for text command \SS (encoding ?) 
+on input line 2117.
+\U@D=\dimen151
+\l@unhyphenated=\language79
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/babel\txtbabel.def)
+\bbl@readstream=\read2
+\bbl@dirlevel=\count285
+Package babel Info: Configuration files are deprecated, as
+(babel)             they can break document portability.
+(babel)             Reported on input line 4228.
+
+*************************************
+* Local config file bblopts.cfg used
+*
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/arabi\bblopts.cfg
+File: bblopts.cfg 2005/09/08 v0.1 add Arabic and Farsi to "declared" options of
+ babel
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/babel/locale/es\babel
+-spanish.tex)
+Package babel Info: Importing font and identification data for spanish
+(babel)             from babel-es.ini. Reported on input line 4356.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/babel-spanish\spanish.l
+df
+Language: spanish.ldf 2021/05/27 v5.0q Spanish support from the babel system
+\es@quottoks=\toks19
+\es@quotdepth=\count286
+))
+LaTeX Encoding Info:    Redeclaring text command \guillemotleft (encoding OT1) 
+on input line 8.
+LaTeX Encoding Info:    Redeclaring text command \guillemotright (encoding OT1)
+ on input line 8.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/microtype\microtype.sty
+Package: microtype 2026/03/01 v3.2d Micro-typographical refinements (RS)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics\keyval.sty
+Package: keyval 2022/05/29 v1.15 key=value parser (DPC)
+\KV@toks@=\toks20
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/etoolbox\etoolbox.sty
+Package: etoolbox 2025/10/02 v2.5m e-TeX tools for LaTeX (JAW)
+\etb@tempcnta=\count287
+)
+\MT@toks=\toks21
+\MT@tempbox=\box53
+\MT@count=\count288
+LaTeX Info: Redefining \noprotrusionifhmode on input line 1084.
+LaTeX Info: Redefining \leftprotrusion on input line 1085.
+\MT@prot@toks=\toks22
+LaTeX Info: Redefining \rightprotrusion on input line 1104.
+LaTeX Info: Redefining \textls on input line 1449.
+\MT@outer@kern=\dimen152
+LaTeX Info: Redefining \microtypecontext on input line 2053.
+LaTeX Info: Redefining \textmicrotypecontext on input line 2070.
+\MT@listname@count=\count289
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/microtype\microtype-pdf
+tex.def
+File: microtype-pdftex.def 2026/03/01 v3.2d Definitions specific to pdftex (RS)
+
+LaTeX Info: Redefining \lsstyle on input line 944.
+LaTeX Info: Redefining \lslig on input line 944.
+\MT@outer@space=\skip51
+)
+Package microtype Info: Loading configuration file microtype.cfg.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/microtype\microtype.cfg
+File: microtype.cfg 2026/03/01 v3.2d microtype main configuration file (RS)
+)
+LaTeX Info: Redefining \microtypesetup on input line 3065.
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/geometry\geometry.sty
+Package: geometry 2026/03/07 v6.0 Page Geometry
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/iftex\ifvtex.sty
+Package: ifvtex 2019/10/25 v1.7 ifvtex legacy package. Use iftex instead.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/iftex\iftex.sty
+Package: iftex 2024/12/12 v1.0g TeX engine tests
+))
+\Gm@cnth=\count290
+\Gm@cntv=\count291
+\c@Gm@tempcnt=\count292
+\Gm@bindingoffset=\dimen153
+\Gm@wd@mp=\dimen154
+\Gm@odd@mp=\dimen155
+\Gm@even@mp=\dimen156
+\Gm@layoutwidth=\dimen157
+\Gm@layoutheight=\dimen158
+\Gm@layouthoffset=\dimen159
+\Gm@layoutvoffset=\dimen160
+\Gm@dimlist=\toks23
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/geometry\geometry.cfg))
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/pdflscape\pdflscape.sty
+Package: pdflscape 2022-10-27 v0.13 Display of landscape pages in PDF
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/pdflscape\pdflscape-nom
+etadata.sty
+Package: pdflscape-nometadata 2022-10-28 v0.13 Display of landscape pages in PD
+F (HO)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics\lscape.sty
+Package: lscape 2020/05/28 v3.02 Landscape Pages (DPC)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics\graphics.sty
+Package: graphics 2024/08/06 v1.4g Standard LaTeX Graphics (DPC,SPQR)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics\trig.sty
+Package: trig 2023/12/02 v1.11 sin cos tan (DPC)
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics-cfg\graphics.c
+fg
+File: graphics.cfg 2016/06/04 v1.11 sample graphics configuration
+)
+Package graphics Info: Driver file: pdftex.def on input line 106.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics-def\pdftex.def
+File: pdftex.def 2025/09/29 v1.2d Graphics/color driver for pdftex
+)))
+Package pdflscape Info: Auto-detected driver: pdftex on input line 81.
+))
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics\graphicx.sty
+Package: graphicx 2024/12/31 v1.2e Enhanced LaTeX Graphics (DPC,SPQR)
+\Gin@req@height=\dimen161
+\Gin@req@width=\dimen162
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/caption\subcaption.sty
+Package: subcaption 2023/07/28 v1.6b Sub-captions (AR)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption.sty
+Package: caption 2023/08/05 v3.6o Customizing captions (AR)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption3.sty
+Package: caption3 2023/07/31 v2.4d caption3 kernel (AR)
+\caption@tempdima=\dimen163
+\captionmargin=\dimen164
+\caption@leftmargin=\dimen165
+\caption@rightmargin=\dimen166
+\caption@width=\dimen167
+\caption@indent=\dimen168
+\caption@parindent=\dimen169
+\caption@hangindent=\dimen170
+Package caption Info: Standard document class detected.
+)
+\c@caption@flags=\count293
+\c@continuedfloat=\count294
+)
+Package caption Info: New subtype `subfigure' on input line 238.
+\c@subfigure=\count295
+Package caption Info: New subtype `subtable' on input line 238.
+\c@subtable=\count296
+) (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/float\float.sty
+Package: float 2001/11/08 v1.3d Float enhancements (AL)
+\c@float@type=\count297
+\float@exts=\toks24
+\float@box=\box54
+\@float@everytoks=\toks25
+\@floatcapt=\box55
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/booktabs\booktabs.sty
+Package: booktabs 2020/01/12 v1.61803398 Publication quality tables
+\heavyrulewidth=\dimen171
+\lightrulewidth=\dimen172
+\cmidrulewidth=\dimen173
+\belowrulesep=\dimen174
+\belowbottomsep=\dimen175
+\aboverulesep=\dimen176
+\abovetopsep=\dimen177
+\cmidrulesep=\dimen178
+\cmidrulekern=\dimen179
+\defaultaddspace=\dimen180
+\@cmidla=\count298
+\@cmidlb=\count299
+\@aboverulesep=\dimen181
+\@belowrulesep=\dimen182
+\@thisruleclass=\count300
+\@lastruleclass=\count301
+\@thisrulewidth=\dimen183
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/tools\longtable.sty
+Package: longtable 2025-10-13 v4.24 Multi-page Table package (DPC)
+\LTleft=\skip52
+\LTright=\skip53
+\LTpre=\skip54
+\LTpost=\skip55
+\LTchunksize=\count302
+\LTcapwidth=\dimen184
+\LT@head=\box56
+\LT@firsthead=\box57
+\LT@foot=\box58
+\LT@lastfoot=\box59
+\LT@gbox=\box60
+\LT@cols=\count303
+\LT@rows=\count304
+\c@LT@tables=\count305
+\c@LT@chunks=\count306
+\LT@p@ftn=\toks26
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/tools\array.sty
+Package: array 2025/09/25 v2.6n Tabular extension package (FMi)
+\col@sep=\dimen185
+\ar@mcellbox=\box61
+\extrarowheight=\dimen186
+\NC@list=\toks27
+\extratabsurround=\skip56
+\backup@length=\skip57
+\ar@cellbox=\box62
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/xcolor\xcolor.sty
+Package: xcolor 2024/09/29 v3.02 LaTeX color extensions (UK)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics-cfg\color.cfg
+File: color.cfg 2016/01/02 v1.6 sample color configuration
+)
+Package xcolor Info: Driver file: pdftex.def on input line 274.
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/graphics\mathcolor.ltx)
+Package xcolor Info: Model `cmy' substituted by `cmy0' on input line 1349.
+Package xcolor Info: Model `hsb' substituted by `rgb' on input line 1353.
+Package xcolor Info: Model `RGB' extended on input line 1365.
+Package xcolor Info: Model `HTML' substituted by `rgb' on input line 1367.
+Package xcolor Info: Model `Hsb' substituted by `hsb' on input line 1368.
+Package xcolor Info: Model `tHsb' substituted by `hsb' on input line 1369.
+Package xcolor Info: Model `HSB' substituted by `hsb' on input line 1370.
+Package xcolor Info: Model `Gray' substituted by `gray' on input line 1371.
+Package xcolor Info: Model `wave' substituted by `hsb' on input line 1372.
+) (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/colortbl\colortbl.sty
+Package: colortbl 2026/05/01 v1.0l Color table columns (DPC)
+\everycr=\toks28
+\minrowclearance=\skip58
+\rownum=\count307
+) (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/enumitem\enumitem.sty
+Package: enumitem 2025/02/06 v3.11 Customized lists
+\labelindent=\skip59
+\enit@outerparindent=\dimen187
+\enit@toks=\toks29
+\enit@inbox=\box63
+\enit@count@id=\count308
+\enitdp@description=\count309
+) (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsmath.sty
+Package: amsmath 2025/07/09 v2.17z AMS math features
+\@mathmargin=\skip60
+
+For additional information on amsmath, use the `?' option.
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amstext.sty
+Package: amstext 2024/11/17 v2.01 AMS text
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsgen.sty
+File: amsgen.sty 1999/11/30 v2.0 generic functions
+\@emptytoks=\toks30
+\ex@=\dimen188
+))
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsbsy.sty
+Package: amsbsy 1999/11/29 v1.2d Bold Symbols
+\pmbraise@=\dimen189
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsmath\amsopn.sty
+Package: amsopn 2022/04/08 v2.04 operator names
+)
+\inf@bad=\count310
+LaTeX Info: Redefining \frac on input line 233.
+\uproot@=\count311
+\leftroot@=\count312
+LaTeX Info: Redefining \overline on input line 398.
+LaTeX Info: Redefining \colon on input line 409.
+\classnum@=\count313
+\DOTSCASE@=\count314
+LaTeX Info: Redefining \ldots on input line 495.
+LaTeX Info: Redefining \dots on input line 498.
+LaTeX Info: Redefining \cdots on input line 619.
+\Mathstrutbox@=\box64
+\strutbox@=\box65
+LaTeX Info: Redefining \big on input line 721.
+LaTeX Info: Redefining \Big on input line 722.
+LaTeX Info: Redefining \bigg on input line 723.
+LaTeX Info: Redefining \Bigg on input line 724.
+\big@size=\dimen190
+LaTeX Font Info:    Redeclaring font encoding OML on input line 742.
+LaTeX Font Info:    Redeclaring font encoding OMS on input line 743.
+\macc@depth=\count315
+LaTeX Info: Redefining \bmod on input line 904.
+LaTeX Info: Redefining \pmod on input line 909.
+LaTeX Info: Redefining \smash on input line 939.
+LaTeX Info: Redefining \relbar on input line 969.
+LaTeX Info: Redefining \Relbar on input line 970.
+\c@MaxMatrixCols=\count316
+\dotsspace@=\muskip17
+\c@parentequation=\count317
+\dspbrk@lvl=\count318
+\tag@help=\toks31
+\row@=\count319
+\column@=\count320
+\maxfields@=\count321
+\andhelp@=\toks32
+\eqnshift@=\dimen191
+\alignsep@=\dimen192
+\tagshift@=\dimen193
+\tagwidth@=\dimen194
+\totwidth@=\dimen195
+\lineht@=\dimen196
+\@envbody=\toks33
+\multlinegap=\skip61
+\multlinetaggap=\skip62
+\mathdisplay@stack=\toks34
+LaTeX Info: Redefining \[ on input line 2950.
+LaTeX Info: Redefining \] on input line 2951.
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\amssymb.sty
+Package: amssymb 2013/01/14 v3.01 AMS font symbols
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\amsfonts.sty
+Package: amsfonts 2013/01/14 v3.01 Basic AMSFonts support
+\symAMSa=\mathgroup4
+\symAMSb=\mathgroup5
+LaTeX Font Info:    Redeclaring math symbol \hbar on input line 98.
+LaTeX Font Info:    Overwriting math alphabet `\mathfrak' in version `bold'
+(Font)                  U/euf/m/n --> U/euf/b/n on input line 106.
+)) (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/titlesec\titlesec.st
+y
+Package: titlesec 2025/01/04 v2.17 Sectioning titles
+\ttl@box=\box66
+\beforetitleunit=\skip63
+\aftertitleunit=\skip64
+\ttl@plus=\dimen197
+\ttl@minus=\dimen198
+\ttl@toksa=\toks35
+\titlewidth=\dimen199
+\titlewidthlast=\dimen256
+\titlewidthfirst=\dimen257
+) (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/fancyhdr\fancyhdr.sty
+Package: fancyhdr 2025/02/07 v5.2 Extensive control of page headers and footers
+
+\f@nch@headwidth=\skip65
+\f@nch@offset@elh=\skip66
+\f@nch@offset@erh=\skip67
+\f@nch@offset@olh=\skip68
+\f@nch@offset@orh=\skip69
+\f@nch@offset@elf=\skip70
+\f@nch@offset@erf=\skip71
+\f@nch@offset@olf=\skip72
+\f@nch@offset@orf=\skip73
+\f@nch@height=\skip74
+\f@nch@footalignment=\skip75
+\f@nch@widthL=\skip76
+\f@nch@widthC=\skip77
+\f@nch@widthR=\skip78
+\@temptokenb=\toks36
+) (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hyperref.sty
+Package: hyperref 2026-04-24 v7.01q Hypertext links for LaTeX
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/kvsetkeys\kvsetkeys.sty
+Package: kvsetkeys 2022-10-05 v1.19 Key value parser (HO)
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/kvdefinekeys\kvdefine
+keys.sty
+Package: kvdefinekeys 2019-12-19 v1.6 Define keys (HO)
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/pdfescape\pdfescape.s
+ty
+Package: pdfescape 2019/12/09 v1.15 Implements pdfTeX's escape features (HO)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/ltxcmds\ltxcmds.sty
+Package: ltxcmds 2023-12-04 v1.26 LaTeX kernel commands for general use (HO)
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/pdftexcmds\pdftexcmds
+.sty
+Package: pdftexcmds 2020-06-27 v0.33 Utility functions of pdfTeX for LuaTeX (HO
+)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/infwarerr\infwarerr.s
+ty
+Package: infwarerr 2019/12/03 v1.5 Providing info/warning/error messages (HO)
+)
+Package pdftexcmds Info: \pdf@primitive is available.
+Package pdftexcmds Info: \pdf@ifprimitive is available.
+Package pdftexcmds Info: \pdfdraftmode found.
+))
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/hycolor\hycolor.sty
+Package: hycolor 2020-01-27 v1.10 Color options for hyperref/bookmark (HO)
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\nameref.sty
+Package: nameref 2026-01-29 v2.58 Cross-referencing by name of section
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/refcount\refcount.sty
+Package: refcount 2019/12/15 v3.6 Data extraction from label references (HO)
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/gettitlestring\gettit
+lestring.sty
+Package: gettitlestring 2019/12/15 v1.6 Cleanup title references (HO)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/kvoptions\kvoptions.sty
+Package: kvoptions 2022-06-15 v3.15 Key value format for package options (HO)
+))
+\c@section@level=\count322
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/stringenc\stringenc.s
+ty
+Package: stringenc 2019/11/29 v1.12 Convert strings between diff. encodings (HO
+)
+)
+\@linkdim=\dimen258
+\Hy@linkcounter=\count323
+\Hy@pagecounter=\count324
+ (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\pd1enc.def
+File: pd1enc.def 2026-04-24 v7.01q Hyperref: PDFDocEncoding definition (HO)
+Now handling font encoding PD1 ...
+... no UTF-8 mapping file for font encoding PD1
+) (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/intcalc\intcalc.sty
+Package: intcalc 2019/12/15 v1.3 Expandable calculations with integers (HO)
+)
+\Hy@SavedSpaceFactor=\count325
+ (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\puenc.def
+File: puenc.def 2026-04-24 v7.01q Hyperref: PDF Unicode definition (HO)
+Now handling font encoding PU ...
+... no UTF-8 mapping file for font encoding PU
+)
+Package hyperref Info: Option `colorlinks' set `true' on input line 4070.
+Package hyperref Info: Hyper figures OFF on input line 4199.
+Package hyperref Info: Link nesting OFF on input line 4204.
+Package hyperref Info: Hyper index ON on input line 4207.
+Package hyperref Info: Plain pages OFF on input line 4214.
+Package hyperref Info: Backreferencing OFF on input line 4219.
+Package hyperref Info: Implicit mode ON; LaTeX internals redefined.
+Package hyperref Info: Bookmarks ON on input line 4466.
+\c@Hy@tempcnt=\count326
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/url\url.sty
+\Urlmuskip=\muskip18
+Package: url 2013/09/16  ver 3.4  Verb mode for urls, etc.
+)
+LaTeX Info: Redefining \url on input line 4805.
+\XeTeXLinkMargin=\dimen259
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/bitset\bitset.sty
+Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/bigintcalc\bigintcalc
+.sty
+Package: bigintcalc 2019/12/15 v1.5 Expandable calculations on big integers (HO
+)
+))
+\Fld@menulength=\count327
+\Field@Width=\dimen260
+\Fld@charsize=\dimen261
+Package hyperref Info: Hyper figures OFF on input line 6091.
+Package hyperref Info: Link nesting OFF on input line 6096.
+Package hyperref Info: Hyper index ON on input line 6099.
+Package hyperref Info: backreferencing OFF on input line 6106.
+Package hyperref Info: Link coloring ON on input line 6109.
+Package hyperref Info: Link coloring with OCG OFF on input line 6116.
+Package hyperref Info: PDF/A mode OFF on input line 6121.
+\Hy@abspage=\count328
+\c@Item=\count329
+\c@Hfootnote=\count330
+)
+Package hyperref Info: Driver (autodetected): hpdftex.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hpdftex.def
+File: hpdftex.def 2026-04-24 v7.01q Hyperref driver for pdfTeX
+\Fld@listcount=\count331
+\c@bookmark@seq@number=\count332
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/rerunfilecheck\rerunfil
+echeck.sty
+Package: rerunfilecheck 2025-06-21 v1.11 Rerun checks for auxiliary files (HO)
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/generic/uniquecounter\uniquec
+ounter.sty
+Package: uniquecounter 2019/12/15 v1.4 Provide unlimited unique counter (HO)
+)
+Package uniquecounter Info: New unique counter `rerunfilecheck' on input line 2
+84.
+)
+\Hy@SectionHShift=\skip79
+)
+LaTeX Font Info:    Trying to load font information for T1+lmr on input line 12
+1.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/lm\t1lmr.fd
+File: t1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/l3backend\l3backend-pdf
+tex.def
+File: l3backend-pdftex.def 2026-02-18 L3 backend support: PDF output (pdfTeX)
+\l__color_backend_stack_int=\count333
+) (informe_dataforge.aux
+LaTeX Info: Redefining \. on input line 7.
+LaTeX Info: Redefining \% on input line 7.
+Package babel Info: 'spanish' activates 'spanish' shorthands.
+(babel)             Reported on input line 7.
+)
+\openout1 = `informe_dataforge.aux'.
+
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 121.
+LaTeX Font Info:    ... okay on input line 121.
+LaTeX Info: Redefining \. on input line 121.
+LaTeX Info: Redefining \% on input line 121.
+LaTeX Info: Redefining \microtypecontext on input line 121.
+Package microtype Info: Applying patch `item' on input line 121.
+Package microtype Info: Applying patch `toc' on input line 121.
+Package microtype Info: Applying patch `eqnum' on input line 121.
+Package microtype Info: Applying patch `footnote' on input line 121.
+Package microtype Info: Applying patch `verbatim' on input line 121.
+LaTeX Info: Redefining \microtypesetup on input line 121.
+Package microtype Info: Generating PDF output.
+Package microtype Info: Character protrusion enabled (level 2).
+Package microtype Info: Using default protrusion set `alltext'.
+Package microtype Info: Automatic font expansion enabled (level 2),
+(microtype)             stretch: 20, shrink: 20, step: 1, non-selected.
+Package microtype Info: Using default expansion set `alltext-nott'.
+Package microtype Info: Patching command `\showhyphens'.
+Package microtype Info: No adjustment of tracking.
+Package microtype Info: No adjustment of interword spacing.
+Package microtype Info: No adjustment of character kerning.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/microtype\mt-cmr.cfg
+File: mt-cmr.cfg 2013/05/19 v2.2 microtype config. file: Computer Modern Roman 
+(RS)
+)
+*geometry* driver: auto-detecting
+*geometry* detected driver: pdftex
+*geometry* verbose mode - [ preamble ] result:
+* driver: pdftex
+* paper: a4paper
+* layout: <same size as paper>
+* layoutoffset:(h,v)=(0.0pt,0.0pt)
+* modes: 
+* h-part:(L,W,R)=(48.36958pt, 500.7687pt, 48.36958pt)
+* v-part:(T,H,B)=(51.21504pt, 742.61676pt, 51.21504pt)
+* \paperwidth=597.50787pt
+* \paperheight=845.04684pt
+* \textwidth=500.7687pt
+* \textheight=742.61676pt
+* \oddsidemargin=-23.9004pt
+* \evensidemargin=-23.9004pt
+* \topmargin=-58.05495pt
+* \headheight=14.0pt
+* \headsep=25.0pt
+* \topskip=11.0pt
+* \footskip=30.0pt
+* \marginparwidth=50.0pt
+* \marginparsep=10.0pt
+* \columnsep=10.0pt
+* \skip\footins=10.0pt plus 4.0pt minus 2.0pt
+* \hoffset=0.0pt
+* \voffset=0.0pt
+* \mag=1000
+* \@twocolumnfalse
+* \@twosidefalse
+* \@mparswitchfalse
+* \@reversemarginfalse
+* (1in=72.27pt=25.4mm, 1cm=28.453pt)
+
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/context/base/mkii\supp-pdf.mk
+ii
+[Loading MPS to PDF converter (version 2006.09.02).]
+\scratchcounter=\count334
+\scratchdimen=\dimen262
+\scratchbox=\box67
+\nofMPsegments=\count335
+\nofMParguments=\count336
+\everyMPshowfont=\toks37
+\MPscratchCnt=\count337
+\MPscratchDim=\dimen263
+\MPnumerator=\count338
+\makeMPintoPDFobject=\count339
+\everyMPtoPDFconversion=\toks38
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/epstopdf-pkg\epstopdf-b
+ase.sty
+Package: epstopdf-base 2020-01-24 v2.11 Base part for package epstopdf
+Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
+85.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/00miktex\epstopdf-sys.c
+fg
+File: epstopdf-sys.cfg 2021/03/18 v2.0 Configuration of epstopdf for MiKTeX
+))
+Package caption Info: Begin \AtBeginDocument code.
+Package caption Info: float package is loaded.
+Package caption Info: hyperref package is loaded.
+Package caption Info: longtable package is loaded.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/caption\ltcaption.sty
+Package: ltcaption 2021/01/08 v1.4c longtable captions (AR)
+)
+Package caption Info: End \AtBeginDocument code.
+Package hyperref Info: Link coloring ON on input line 121.
+
+(informe_dataforge.out) (informe_dataforge.out)
+\@outlinefile=\write3
+\openout3 = `informe_dataforge.out'.
+
+LaTeX Font Info:    Trying to load font information for OT1+lmr on input line 1
+35.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/lm\ot1lmr.fd
+File: ot1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+LaTeX Font Info:    Trying to load font information for OML+lmm on input line 1
+35.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/lm\omllmm.fd
+File: omllmm.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+LaTeX Font Info:    Trying to load font information for OMS+lmsy on input line 
+135.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/lm\omslmsy.fd
+File: omslmsy.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+LaTeX Font Info:    Trying to load font information for OMX+lmex on input line 
+135.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/lm\omxlmex.fd
+File: omxlmex.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+LaTeX Font Info:    External font `lmex10' loaded for size
+(Font)              <10> on input line 135.
+LaTeX Font Info:    External font `lmex10' loaded for size
+(Font)              <7> on input line 135.
+LaTeX Font Info:    External font `lmex10' loaded for size
+(Font)              <5> on input line 135.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 135
+.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\umsa.fd
+File: umsa.fd 2013/01/14 v3.01 AMS symbols A
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/microtype\mt-msa.cfg
+File: mt-msa.cfg 2006/02/04 v1.1 microtype config. file: AMS symbols (a) (RS)
+)
+LaTeX Font Info:    Trying to load font information for U+msb on input line 135
+.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\umsb.fd
+File: umsb.fd 2013/01/14 v3.01 AMS symbols B
+)
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/microtype\mt-msb.cfg
+File: mt-msb.cfg 2005/06/01 v1.0 microtype config. file: AMS symbols (b) (RS)
+)
+LaTeX Font Info:    External font `lmex10' loaded for size
+(Font)              <10.95> on input line 161.
+LaTeX Font Info:    External font `lmex10' loaded for size
+(Font)              <8> on input line 161.
+LaTeX Font Info:    External font `lmex10' loaded for size
+(Font)              <6> on input line 161.
+LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 1
+61.
+
+(C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/lm\t1lmtt.fd
+File: t1lmtt.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+Package microtype Info: Loading generic protrusion settings for font family
+(microtype)             `lmtt' (encoding: T1).
+(microtype)             For optimal results, create family-specific settings.
+(microtype)             See the microtype manual for details.
+ [1
+
+{C:/Users/henry/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/henr
+y/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-ec.enc}{C:/Users/henry/Ap
+pData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-mathsy.enc}] (informe_datafor
+ge.toc
+LaTeX Info: Redefining \. on input line 1.
+LaTeX Info: Redefining \% on input line 1.
+)
+\tf@toc=\write4
+\openout4 = `informe_dataforge.toc'.
+
+
+pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has 
+been already used, duplicate ignored
+<to be read again> 
+                   \relax 
+l.177 	\newpage
+                [1]
+LaTeX Font Info:    Font shape `T1/lmtt/bx/n' in size <10.95> not available
+(Font)              Font shape `T1/lmtt/b/n' tried instead on input line 191.
+
+Underfull \hbox (badness 1142) in paragraph at lines 226--226
+[]|\T1/lmr/bx/n/10 (+20) Motivación y ac-ti-
+ []
+
+[2] [3]
+LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 2
+90.
+ (C:\Users\henry\AppData\Local\Programs\MiKTeX\tex/latex/lm\ts1lmr.fd
+File: ts1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+[4{C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-ts1.enc}{
+C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-rm.enc}{C:/U
+sers/henry/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-mathit.enc}]
+LaTeX Font Info:    Font shape `T1/lmtt/bx/n' in size <12> not available
+(Font)              Font shape `T1/lmtt/b/n' tried instead on input line 328.
+<capturas/01_vista_general_flujo.png, id=112, 1445.4pt x 903.375pt>
+File: capturas/01_vista_general_flujo.png Graphic file (type png)
+<use capturas/01_vista_general_flujo.png>
+Package pdftex.def Info: capturas/01_vista_general_flujo.png  used on input lin
+e 334.
+(pdftex.def)             Requested size: 332.32474pt x 207.70296pt.
+
+[5 <./capturas/01_vista_general_flujo.png (PNG copy)>]
+<capturas/02_chat_lenguaje_natural.png, id=118, 1445.4pt x 903.375pt>
+File: capturas/02_chat_lenguaje_natural.png Graphic file (type png)
+<use capturas/02_chat_lenguaje_natural.png>
+Package pdftex.def Info: capturas/02_chat_lenguaje_natural.png  used on input l
+ine 360.
+(pdftex.def)             Requested size: 309.56398pt x 193.47748pt.
+<capturas/04_zona_eliminar_dinamica.png, id=119, 1445.4pt x 903.375pt>
+File: capturas/04_zona_eliminar_dinamica.png Graphic file (type png)
+<use capturas/04_zona_eliminar_dinamica.png>
+Package pdftex.def Info: capturas/04_zona_eliminar_dinamica.png  used on input 
+line 369.
+(pdftex.def)             Requested size: 218.49887pt x 136.5618pt.
+<capturas/05_panel_colapsado.png, id=120, 1445.4pt x 903.375pt>
+File: capturas/05_panel_colapsado.png Graphic file (type png)
+<use capturas/05_panel_colapsado.png>
+Package pdftex.def Info: capturas/05_panel_colapsado.png  used on input line 37
+5.
+(pdftex.def)             Requested size: 218.49887pt x 136.5618pt.
+
+Underfull \hbox (badness 10000) in paragraph at lines 376--376
+[]\T1/lmr/m/n/10 (+20) (b) |Es-ta-do co-lap-sa-do con pes-ta-ña flo-tan-te
+ []
+
+
+Underfull \hbox (badness 5893) in paragraph at lines 376--376
+\T1/lmtt/m/n/10 #collapsed-left-dock \T1/lmr/m/n/10 (+20) pa-ra re-abrir el pa-
+nel o
+ []
+
+[6 <./capturas/02_chat_lenguaje_natural.png (PNG copy)>]
+<capturas/03_pipeline_estres_paralelo.png, id=127, 1445.4pt x 903.375pt>
+File: capturas/03_pipeline_estres_paralelo.png Graphic file (type png)
+<use capturas/03_pipeline_estres_paralelo.png>
+Package pdftex.def Info: capturas/03_pipeline_estres_paralelo.png  used on inpu
+t line 393.
+(pdftex.def)             Requested size: 309.56398pt x 193.47748pt.
+
+Overfull \hbox (10.76596pt too wide) in paragraph at lines 399--401
+[]\T1/lmr/bx/n/10.95 (-20) 3. Ex-plo-rar con-cep-tos cla-ve en \T1/lmtt/b/n/10.
+95 Descubrir \T1/lmr/m/it/10.95 (-20) (Plan 3: se-lec-cio-nar eta-pa en el flu-
+jo $\OMS/lmsy/m/n/10.95 !$ \T1/lmtt/m/it/10.95 #nav-discover-btn
+ []
+
+
+Overfull \hbox (29.93373pt too wide) in paragraph at lines 403--404
+[]\T1/lmr/bx/n/10.95 (-20) 3.3. \T1/lmr/m/n/10.95 (-20) Arras-trar tar-je-tas l
+i-bre-men-te en $\OT1/lmr/m/n/10.95 (-20) (\OML/lmm/m/it/10.95 x; y\OT1/lmr/m/n
+/10.95 (-20) )$ \T1/lmr/m/n/10.95 (-20) o sol-tar-las en \T1/lmtt/m/n/10.95 Zon
+a de almacenaje \T1/lmr/m/n/10.95 (-20) (\T1/lmtt/m/n/10.95 #discover-storage-z
+one\T1/lmr/m/n/10.95 (-20) )
+ []
+
+<capturas/06_descubrir_iluminado.png, id=128, 1445.4pt x 903.375pt>
+File: capturas/06_descubrir_iluminado.png Graphic file (type png)
+<use capturas/06_descubrir_iluminado.png>
+Package pdftex.def Info: capturas/06_descubrir_iluminado.png  used on input lin
+e 409.
+(pdftex.def)             Requested size: 314.1073pt x 196.31706pt.
+[7 <./capturas/04_zona_eliminar_dinamica.png (PNG copy)> <./capturas/05_panel_c
+olapsado.png (PNG copy)> <./capturas/03_pipeline_estres_paralelo.png (PNG copy)
+>]
+Overfull \hbox (23.18764pt too wide) in paragraph at lines 419--420
+[]\T1/lmr/bx/n/10.95 (-20) 4.3. \T1/lmr/m/n/10.95 (-20) Ob-ser-var la si-mu-la-
+ción de pa-que-tes so-bre las 3 ra-nu-ras y la ba-rra de sín-to-mas (\T1/lmtt/m
+/n/10.95 #decide-symptom-bar\T1/lmr/m/n/10.95 (-20) ). 
+ []
+
+<capturas/07_decidir_columnas_flujo.png, id=137, 1445.4pt x 903.375pt>
+File: capturas/07_decidir_columnas_flujo.png Graphic file (type png)
+<use capturas/07_decidir_columnas_flujo.png>
+Package pdftex.def Info: capturas/07_decidir_columnas_flujo.png  used on input 
+line 426.
+(pdftex.def)             Requested size: 314.1073pt x 196.31706pt.
+[8 <./capturas/06_descubrir_iluminado.png (PNG copy)> <./capturas/07_decidir_co
+lumnas_flujo.png (PNG copy)>]
+<capturas/08_especificar_tension.png, id=144, 1445.4pt x 903.375pt>
+File: capturas/08_especificar_tension.png Graphic file (type png)
+<use capturas/08_especificar_tension.png>
+Package pdftex.def Info: capturas/08_especificar_tension.png  used on input lin
+e 442.
+(pdftex.def)             Requested size: 295.91193pt x 184.94495pt.
+<capturas/09_especificar_contrato.png, id=145, 1445.4pt x 903.375pt>
+File: capturas/09_especificar_contrato.png Graphic file (type png)
+<use capturas/09_especificar_contrato.png>
+Package pdftex.def Info: capturas/09_especificar_contrato.png  used on input li
+ne 449.
+(pdftex.def)             Requested size: 295.91193pt x 184.94495pt.
+ [9 <./capturas/08_especificar_tension.png (PNG copy)> <./capturas/09_especific
+ar_contrato.png (PNG copy)>]
+Overfull \hbox (93.46786pt too wide) in paragraph at lines 463--465
+[]\T1/lmr/m/n/10.95 (-20) La eva-lua-ción em-pí-ri-ca se eje-cu-tó el \T1/lmr/b
+x/n/10.95 (-20) 15 de di-ciem-bre de 2026 \T1/lmr/m/n/10.95 (-20) so-bre la ra-
+ma ins-tru-men-ta-da \T1/lmtt/m/n/10.95 feat/ux-telemetry-eyetracking
+ []
+
+
+Overfull \hbox (18.70558pt too wide) in paragraph at lines 468--469
+\T1/lmr/m/n/10.95 (-20) mues-treo ocu-lar ca-da 55 ms y de cur-sor ca-da 75 ms;
+ agru-pa-ción con \T1/lmtt/m/n/10.95 radio_max_px = 110\T1/lmr/m/n/10.95 (-20) 
+, \T1/lmtt/m/n/10.95 duracion_min_ms
+ []
+
+[10]
+LaTeX Font Info:    External font `lmex10' loaded for size
+(Font)              <12> on input line 477.
+
+Underfull \hbox (badness 10000) in paragraph at lines 480--480
+[]\T1/lmr/m/n/10.95 (+20) Tabla 3: |Re-sul-ta-dos con-so-li-da-dos de las seis 
+se-sio-nes de \T1/lmr/m/it/10.95 (+20) eye trac-king \T1/lmr/m/n/10.95 (+20) (\
+T1/lmtt/m/n/10.95 expo_assets/*/03_tiempos_resumen_tareas.csv \T1/lmr/m/n/10.95
+ (+20) y
+ []
+
+LaTeX Font Info:    Font shape `T1/lmtt/bx/n' in size <10> not available
+(Font)              Font shape `T1/lmtt/b/n' tried instead on input line 526.
+[11
+
+
+]
+Underfull \hbox (badness 7963) in paragraph at lines 541--541
+\T1/lmr/bx/n/10 (+20) Acciones (78): \T1/lmtt/m/n/10 clic_ui\T1/lmr/m/n/10 (+20
+) =39, \T1/lmtt/m/n/10 asuncion_editada\T1/lmr/m/n/10 (+20) =20, \T1/lmtt/m/n/1
+0 etapa_verificada\T1/lmr/m/n/10 (+20) =6, \T1/lmtt/m/n/10 etapa_desbloqueada\T
+1/lmr/m/n/10 (+20) =5,
+ []
+
+<expo_assets/Henry-Control/01_mapa_calor_total.png, id=163, 1363.0925pt x 656.4
+525pt>
+File: expo_assets/Henry-Control/01_mapa_calor_total.png Graphic file (type png)
+
+<use expo_assets/Henry-Control/01_mapa_calor_total.png>
+Package pdftex.def Info: expo_assets/Henry-Control/01_mapa_calor_total.png  use
+d on input line 543.
+(pdftex.def)             Requested size: 160.23619pt x 77.16823pt.
+<expo_assets/Henry-Control/01a_mapa_calor_T1.png, id=165, 1363.0925pt x 656.452
+5pt>
+File: expo_assets/Henry-Control/01a_mapa_calor_T1.png Graphic file (type png)
+<use expo_assets/Henry-Control/01a_mapa_calor_T1.png>
+Package pdftex.def Info: expo_assets/Henry-Control/01a_mapa_calor_T1.png  used 
+on input line 543.
+(pdftex.def)             Requested size: 160.23619pt x 77.16823pt.
+<expo_assets/Henry-Control/01b_mapa_calor_T2.png, id=166, 1363.0925pt x 656.452
+5pt>
+File: expo_assets/Henry-Control/01b_mapa_calor_T2.png Graphic file (type png)
+<use expo_assets/Henry-Control/01b_mapa_calor_T2.png>
+Package pdftex.def Info: expo_assets/Henry-Control/01b_mapa_calor_T2.png  used 
+on input line 543.
+(pdftex.def)             Requested size: 160.23619pt x 77.16823pt.
+<expo_assets/Henry-Control/02a_recorrido_puntos_T1.png, id=167, 1363.0925pt x 6
+56.4525pt>
+File: expo_assets/Henry-Control/02a_recorrido_puntos_T1.png Graphic file (type 
+png)
+<use expo_assets/Henry-Control/02a_recorrido_puntos_T1.png>
+Package pdftex.def Info: expo_assets/Henry-Control/02a_recorrido_puntos_T1.png 
+ used on input line 543.
+(pdftex.def)             Requested size: 240.35428pt x 115.75235pt.
+<expo_assets/Henry-Control/02b_recorrido_puntos_T2.png, id=168, 1363.0925pt x 6
+56.4525pt>
+File: expo_assets/Henry-Control/02b_recorrido_puntos_T2.png Graphic file (type 
+png)
+<use expo_assets/Henry-Control/02b_recorrido_puntos_T2.png>
+Package pdftex.def Info: expo_assets/Henry-Control/02b_recorrido_puntos_T2.png 
+ used on input line 543.
+(pdftex.def)             Requested size: 240.35428pt x 115.75235pt.
+[12
+
+
+ <./expo_assets/Henry-Control/01_mapa_calor_total.png> <./expo_assets/Henry-Con
+trol/01a_mapa_calor_T1.png> <./expo_assets/Henry-Control/01b_mapa_calor_T2.png>
+ <./expo_assets/Henry-Control/02a_recorrido_puntos_T1.png> <./expo_assets/Henry
+-Control/02b_recorrido_puntos_T2.png>]
+Underfull \hbox (badness 10000) in paragraph at lines 560--560
+\T1/lmr/bx/n/10 (+20) Acciones (52): \T1/lmtt/m/n/10 clic_ui\T1/lmr/m/n/10 (+20
+) =27, \T1/lmtt/m/n/10 etapa_verificada\T1/lmr/m/n/10 (+20) =6, \T1/lmtt/m/n/10
+ etapa_desbloqueada\T1/lmr/m/n/10 (+20) =5, \T1/lmtt/m/n/10 asuncion_editada\T1
+/lmr/m/n/10 (+20) =4,
+ []
+
+
+Underfull \hbox (badness 1603) in paragraph at lines 560--560
+\T1/lmtt/m/n/10 etapa_enfocada\T1/lmr/m/n/10 (+20) =2, \T1/lmtt/m/n/10 validaci
+on_flujo_aviso\T1/lmr/m/n/10 (+20) =2, \T1/lmtt/m/n/10 optimizacion_carga_aplic
+ada\T1/lmr/m/n/10 (+20) =1, otros=5. \T1/lmr/bx/n/10 (+20) Mues-tras
+ []
+
+<expo_assets/Jamal_Ll/01_mapa_calor_total.png, id=180, 1927.2pt x 925.4575pt>
+File: expo_assets/Jamal_Ll/01_mapa_calor_total.png Graphic file (type png)
+<use expo_assets/Jamal_Ll/01_mapa_calor_total.png>
+Package pdftex.def Info: expo_assets/Jamal_Ll/01_mapa_calor_total.png  used on 
+input line 562.
+(pdftex.def)             Requested size: 160.23692pt x 76.9471pt.
+<expo_assets/Jamal_Ll/01a_mapa_calor_T1.png, id=181, 1927.2pt x 925.4575pt>
+File: expo_assets/Jamal_Ll/01a_mapa_calor_T1.png Graphic file (type png)
+<use expo_assets/Jamal_Ll/01a_mapa_calor_T1.png>
+Package pdftex.def Info: expo_assets/Jamal_Ll/01a_mapa_calor_T1.png  used on in
+put line 562.
+(pdftex.def)             Requested size: 160.23692pt x 76.9471pt.
+<expo_assets/Jamal_Ll/01b_mapa_calor_T2.png, id=182, 1927.2pt x 925.4575pt>
+File: expo_assets/Jamal_Ll/01b_mapa_calor_T2.png Graphic file (type png)
+<use expo_assets/Jamal_Ll/01b_mapa_calor_T2.png>
+Package pdftex.def Info: expo_assets/Jamal_Ll/01b_mapa_calor_T2.png  used on in
+put line 562.
+(pdftex.def)             Requested size: 160.23692pt x 76.9471pt.
+<expo_assets/Jamal_Ll/02a_recorrido_puntos_T1.png, id=183, 1927.2pt x 925.4575p
+t>
+File: expo_assets/Jamal_Ll/02a_recorrido_puntos_T1.png Graphic file (type png)
+<use expo_assets/Jamal_Ll/02a_recorrido_puntos_T1.png>
+Package pdftex.def Info: expo_assets/Jamal_Ll/02a_recorrido_puntos_T1.png  used
+ on input line 562.
+(pdftex.def)             Requested size: 240.34068pt x 115.41359pt.
+<expo_assets/Jamal_Ll/02b_recorrido_puntos_T2.png, id=184, 1927.2pt x 925.4575p
+t>
+File: expo_assets/Jamal_Ll/02b_recorrido_puntos_T2.png Graphic file (type png)
+<use expo_assets/Jamal_Ll/02b_recorrido_puntos_T2.png>
+Package pdftex.def Info: expo_assets/Jamal_Ll/02b_recorrido_puntos_T2.png  used
+ on input line 562.
+(pdftex.def)             Requested size: 240.34068pt x 115.41359pt.
+[13
+
+ <./expo_assets/Jamal_Ll/01_mapa_calor_total.png> <./expo_assets/Jamal_Ll/01a_m
+apa_calor_T1.png> <./expo_assets/Jamal_Ll/01b_mapa_calor_T2.png> <./expo_assets
+/Jamal_Ll/02a_recorrido_puntos_T1.png> <./expo_assets/Jamal_Ll/02b_recorrido_pu
+ntos_T2.png>]
+Underfull \hbox (badness 10000) in paragraph at lines 579--579
+\T1/lmr/bx/n/10 (+20) Acciones (50): \T1/lmtt/m/n/10 clic_ui\T1/lmr/m/n/10 (+20
+) =25, \T1/lmtt/m/n/10 asuncion_editada\T1/lmr/m/n/10 (+20) =7, \T1/lmtt/m/n/10
+ etapa_verificada\T1/lmr/m/n/10 (+20) =6, \T1/lmtt/m/n/10 etapa_desbloqueada\T1
+/lmr/m/n/10 (+20) =5,
+ []
+
+<expo_assets/Luis_Angel_B/01_mapa_calor_total.png, id=195, 1363.0925pt x 656.45
+25pt>
+File: expo_assets/Luis_Angel_B/01_mapa_calor_total.png Graphic file (type png)
+<use expo_assets/Luis_Angel_B/01_mapa_calor_total.png>
+Package pdftex.def Info: expo_assets/Luis_Angel_B/01_mapa_calor_total.png  used
+ on input line 581.
+(pdftex.def)             Requested size: 160.23619pt x 77.16823pt.
+<expo_assets/Luis_Angel_B/01a_mapa_calor_T1.png, id=196, 1363.0925pt x 656.4525
+pt>
+File: expo_assets/Luis_Angel_B/01a_mapa_calor_T1.png Graphic file (type png)
+<use expo_assets/Luis_Angel_B/01a_mapa_calor_T1.png>
+Package pdftex.def Info: expo_assets/Luis_Angel_B/01a_mapa_calor_T1.png  used o
+n input line 581.
+(pdftex.def)             Requested size: 160.23619pt x 77.16823pt.
+<expo_assets/Luis_Angel_B/01b_mapa_calor_T2.png, id=197, 1363.0925pt x 656.4525
+pt>
+File: expo_assets/Luis_Angel_B/01b_mapa_calor_T2.png Graphic file (type png)
+<use expo_assets/Luis_Angel_B/01b_mapa_calor_T2.png>
+Package pdftex.def Info: expo_assets/Luis_Angel_B/01b_mapa_calor_T2.png  used o
+n input line 581.
+(pdftex.def)             Requested size: 160.23619pt x 77.16823pt.
+<expo_assets/Luis_Angel_B/02a_recorrido_puntos_T1.png, id=198, 1363.0925pt x 65
+6.4525pt>
+File: expo_assets/Luis_Angel_B/02a_recorrido_puntos_T1.png Graphic file (type p
+ng)
+<use expo_assets/Luis_Angel_B/02a_recorrido_puntos_T1.png>
+Package pdftex.def Info: expo_assets/Luis_Angel_B/02a_recorrido_puntos_T1.png  
+used on input line 581.
+(pdftex.def)             Requested size: 240.35428pt x 115.75235pt.
+<expo_assets/Luis_Angel_B/02b_recorrido_puntos_T2.png, id=199, 1363.0925pt x 65
+6.4525pt>
+File: expo_assets/Luis_Angel_B/02b_recorrido_puntos_T2.png Graphic file (type p
+ng)
+<use expo_assets/Luis_Angel_B/02b_recorrido_puntos_T2.png>
+Package pdftex.def Info: expo_assets/Luis_Angel_B/02b_recorrido_puntos_T2.png  
+used on input line 581.
+(pdftex.def)             Requested size: 240.35428pt x 115.75235pt.
+[14
+
+ <./expo_assets/Luis_Angel_B/01_mapa_calor_total.png> <./expo_assets/Luis_Angel
+_B/01a_mapa_calor_T1.png> <./expo_assets/Luis_Angel_B/01b_mapa_calor_T2.png> <.
+/expo_assets/Luis_Angel_B/02a_recorrido_puntos_T1.png> <./expo_assets/Luis_Ange
+l_B/02b_recorrido_puntos_T2.png>]
+Underfull \hbox (badness 10000) in paragraph at lines 598--598
+\T1/lmr/bx/n/10 (+20) Acciones (76): \T1/lmtt/m/n/10 clic_ui\T1/lmr/m/n/10 (+20
+) =43, \T1/lmtt/m/n/10 asuncion_editada\T1/lmr/m/n/10 (+20) =9, \T1/lmtt/m/n/10
+ etapa_verificada\T1/lmr/m/n/10 (+20) =6, \T1/lmtt/m/n/10 etapa_desbloqueada\T1
+/lmr/m/n/10 (+20) =5,
+ []
+
+
+Underfull \hbox (badness 4366) in paragraph at lines 598--598
+\T1/lmtt/m/n/10 etapa_enfocada\T1/lmr/m/n/10 (+20) =5, \T1/lmtt/m/n/10 pregunta
+_etapa\T1/lmr/m/n/10 (+20) =1, \T1/lmtt/m/n/10 optimizacion_carga_aplicada\T1/l
+mr/m/n/10 (+20) =1, \T1/lmtt/m/n/10 validacion_flujo_aviso\T1/lmr/m/n/10 (+20) 
+=1,
+ []
+
+<expo_assets/Michael_C/01_mapa_calor_total.png, id=210, 1713.40125pt x 823.075p
+t>
+File: expo_assets/Michael_C/01_mapa_calor_total.png Graphic file (type png)
+<use expo_assets/Michael_C/01_mapa_calor_total.png>
+Package pdftex.def Info: expo_assets/Michael_C/01_mapa_calor_total.png  used on
+ input line 600.
+(pdftex.def)             Requested size: 160.2388pt x 76.9747pt.
+<expo_assets/Michael_C/01a_mapa_calor_T1.png, id=211, 1713.40125pt x 823.075pt>
+
+File: expo_assets/Michael_C/01a_mapa_calor_T1.png Graphic file (type png)
+<use expo_assets/Michael_C/01a_mapa_calor_T1.png>
+Package pdftex.def Info: expo_assets/Michael_C/01a_mapa_calor_T1.png  used on i
+nput line 600.
+(pdftex.def)             Requested size: 160.2388pt x 76.9747pt.
+<expo_assets/Michael_C/01b_mapa_calor_T2.png, id=212, 1713.40125pt x 823.075pt>
+
+File: expo_assets/Michael_C/01b_mapa_calor_T2.png Graphic file (type png)
+<use expo_assets/Michael_C/01b_mapa_calor_T2.png>
+Package pdftex.def Info: expo_assets/Michael_C/01b_mapa_calor_T2.png  used on i
+nput line 600.
+(pdftex.def)             Requested size: 160.2388pt x 76.9747pt.
+<expo_assets/Michael_C/02a_recorrido_puntos_T1.png, id=213, 1713.40125pt x 823.
+075pt>
+File: expo_assets/Michael_C/02a_recorrido_puntos_T1.png Graphic file (type png)
+
+<use expo_assets/Michael_C/02a_recorrido_puntos_T1.png>
+Package pdftex.def Info: expo_assets/Michael_C/02a_recorrido_puntos_T1.png  use
+d on input line 600.
+(pdftex.def)             Requested size: 240.34514pt x 115.45576pt.
+<expo_assets/Michael_C/02b_recorrido_puntos_T2.png, id=214, 1713.40125pt x 823.
+075pt>
+File: expo_assets/Michael_C/02b_recorrido_puntos_T2.png Graphic file (type png)
+
+<use expo_assets/Michael_C/02b_recorrido_puntos_T2.png>
+Package pdftex.def Info: expo_assets/Michael_C/02b_recorrido_puntos_T2.png  use
+d on input line 600.
+(pdftex.def)             Requested size: 240.34514pt x 115.45576pt.
+[15
+
+ <./expo_assets/Michael_C/01_mapa_calor_total.png> <./expo_assets/Michael_C/01a
+_mapa_calor_T1.png> <./expo_assets/Michael_C/01b_mapa_calor_T2.png> <./expo_ass
+ets/Michael_C/02a_recorrido_puntos_T1.png> <./expo_assets/Michael_C/02b_recorri
+do_puntos_T2.png>]
+Underfull \hbox (badness 7963) in paragraph at lines 617--617
+\T1/lmr/bx/n/10 (+20) Acciones (73): \T1/lmtt/m/n/10 clic_ui\T1/lmr/m/n/10 (+20
+) =39, \T1/lmtt/m/n/10 asuncion_editada\T1/lmr/m/n/10 (+20) =11, \T1/lmtt/m/n/1
+0 etapa_verificada\T1/lmr/m/n/10 (+20) =6, \T1/lmtt/m/n/10 etapa_desbloqueada\T
+1/lmr/m/n/10 (+20) =5,
+ []
+
+
+Underfull \hbox (badness 4366) in paragraph at lines 617--617
+\T1/lmtt/m/n/10 carga_global_cambiada\T1/lmr/m/n/10 (+20) =3, \T1/lmtt/m/n/10 o
+ptimizacion_carga_aplicada\T1/lmr/m/n/10 (+20) =2, \T1/lmtt/m/n/10 tema_cambiad
+o\T1/lmr/m/n/10 (+20) =1, \T1/lmtt/m/n/10 hipotesis_creada\T1/lmr/m/n/10 (+20) 
+=1,
+ []
+
+<expo_assets/Rodrigo_S/01_mapa_calor_total.png, id=225, 1371.1225pt x 770.88pt>
+
+File: expo_assets/Rodrigo_S/01_mapa_calor_total.png Graphic file (type png)
+<use expo_assets/Rodrigo_S/01_mapa_calor_total.png>
+Package pdftex.def Info: expo_assets/Rodrigo_S/01_mapa_calor_total.png  used on
+ input line 619.
+(pdftex.def)             Requested size: 160.23866pt x 90.09026pt.
+<expo_assets/Rodrigo_S/01a_mapa_calor_T1.png, id=226, 1371.1225pt x 770.88pt>
+File: expo_assets/Rodrigo_S/01a_mapa_calor_T1.png Graphic file (type png)
+<use expo_assets/Rodrigo_S/01a_mapa_calor_T1.png>
+Package pdftex.def Info: expo_assets/Rodrigo_S/01a_mapa_calor_T1.png  used on i
+nput line 619.
+(pdftex.def)             Requested size: 160.23866pt x 90.09026pt.
+<expo_assets/Rodrigo_S/01b_mapa_calor_T2.png, id=227, 1371.1225pt x 770.88pt>
+File: expo_assets/Rodrigo_S/01b_mapa_calor_T2.png Graphic file (type png)
+<use expo_assets/Rodrigo_S/01b_mapa_calor_T2.png>
+Package pdftex.def Info: expo_assets/Rodrigo_S/01b_mapa_calor_T2.png  used on i
+nput line 619.
+(pdftex.def)             Requested size: 160.23866pt x 90.09026pt.
+<expo_assets/Rodrigo_S/02a_recorrido_puntos_T1.png, id=228, 1371.1225pt x 770.8
+8pt>
+File: expo_assets/Rodrigo_S/02a_recorrido_puntos_T1.png Graphic file (type png)
+
+<use expo_assets/Rodrigo_S/02a_recorrido_puntos_T1.png>
+Package pdftex.def Info: expo_assets/Rodrigo_S/02a_recorrido_puntos_T1.png  use
+d on input line 619.
+(pdftex.def)             Requested size: 240.36845pt x 135.14127pt.
+<expo_assets/Rodrigo_S/02b_recorrido_puntos_T2.png, id=229, 1371.1225pt x 770.8
+8pt>
+File: expo_assets/Rodrigo_S/02b_recorrido_puntos_T2.png Graphic file (type png)
+
+<use expo_assets/Rodrigo_S/02b_recorrido_puntos_T2.png>
+Package pdftex.def Info: expo_assets/Rodrigo_S/02b_recorrido_puntos_T2.png  use
+d on input line 619.
+(pdftex.def)             Requested size: 240.36845pt x 135.14127pt.
+[16
+
+ <./expo_assets/Rodrigo_S/01_mapa_calor_total.png> <./expo_assets/Rodrigo_S/01a
+_mapa_calor_T1.png> <./expo_assets/Rodrigo_S/01b_mapa_calor_T2.png> <./expo_ass
+ets/Rodrigo_S/02a_recorrido_puntos_T1.png> <./expo_assets/Rodrigo_S/02b_recorri
+do_puntos_T2.png>]
+Underfull \hbox (badness 10000) in paragraph at lines 636--636
+\T1/lmr/bx/n/10 (+20) Acciones (130 --- má-xi-mo): \T1/lmtt/m/n/10 clic_ui\T1/l
+mr/m/n/10 (+20) =71, \T1/lmtt/m/n/10 asuncion_editada\T1/lmr/m/n/10 (+20) =27, 
+\T1/lmtt/m/n/10 etapa_verificada\T1/lmr/m/n/10 (+20) =7,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 636--636
+\T1/lmtt/m/n/10 tema_cambiado\T1/lmr/m/n/10 (+20) =1, \T1/lmtt/m/n/10 validacio
+n_flujo_aviso\T1/lmr/m/n/10 (+20) =1, \T1/lmtt/m/n/10 pregunta_etapa\T1/lmr/m/n
+/10 (+20) =1, \T1/lmtt/m/n/10 etapa_restablecida\T1/lmr/m/n/10 (+20) =1, otros=
+5.
+ []
+
+<expo_assets/Santiago_V/01_mapa_calor_total.png, id=240, 1371.1225pt x 770.88pt
+>
+File: expo_assets/Santiago_V/01_mapa_calor_total.png Graphic file (type png)
+<use expo_assets/Santiago_V/01_mapa_calor_total.png>
+Package pdftex.def Info: expo_assets/Santiago_V/01_mapa_calor_total.png  used o
+n input line 638.
+(pdftex.def)             Requested size: 160.23866pt x 90.09026pt.
+<expo_assets/Santiago_V/01a_mapa_calor_T1.png, id=241, 1371.1225pt x 770.88pt>
+File: expo_assets/Santiago_V/01a_mapa_calor_T1.png Graphic file (type png)
+<use expo_assets/Santiago_V/01a_mapa_calor_T1.png>
+Package pdftex.def Info: expo_assets/Santiago_V/01a_mapa_calor_T1.png  used on 
+input line 638.
+(pdftex.def)             Requested size: 160.23866pt x 90.09026pt.
+<expo_assets/Santiago_V/01b_mapa_calor_T2.png, id=242, 1371.1225pt x 770.88pt>
+File: expo_assets/Santiago_V/01b_mapa_calor_T2.png Graphic file (type png)
+<use expo_assets/Santiago_V/01b_mapa_calor_T2.png>
+Package pdftex.def Info: expo_assets/Santiago_V/01b_mapa_calor_T2.png  used on 
+input line 638.
+(pdftex.def)             Requested size: 160.23866pt x 90.09026pt.
+<expo_assets/Santiago_V/02a_recorrido_puntos_T1.png, id=243, 1371.1225pt x 770.
+88pt>
+File: expo_assets/Santiago_V/02a_recorrido_puntos_T1.png Graphic file (type png
+)
+<use expo_assets/Santiago_V/02a_recorrido_puntos_T1.png>
+Package pdftex.def Info: expo_assets/Santiago_V/02a_recorrido_puntos_T1.png  us
+ed on input line 638.
+(pdftex.def)             Requested size: 240.36845pt x 135.14127pt.
+<expo_assets/Santiago_V/02b_recorrido_puntos_T2.png, id=244, 1371.1225pt x 770.
+88pt>
+File: expo_assets/Santiago_V/02b_recorrido_puntos_T2.png Graphic file (type png
+)
+<use expo_assets/Santiago_V/02b_recorrido_puntos_T2.png>
+Package pdftex.def Info: expo_assets/Santiago_V/02b_recorrido_puntos_T2.png  us
+ed on input line 638.
+(pdftex.def)             Requested size: 240.36845pt x 135.14127pt.
+[17
+
+ <./expo_assets/Santiago_V/01_mapa_calor_total.png> <./expo_assets/Santiago_V/0
+1a_mapa_calor_T1.png> <./expo_assets/Santiago_V/01b_mapa_calor_T2.png> <./expo_
+assets/Santiago_V/02a_recorrido_puntos_T1.png> <./expo_assets/Santiago_V/02b_re
+corrido_puntos_T2.png>]
+Underfull \hbox (badness 7415) in paragraph at lines 692--693
+[]|\T1/lmtt/m/n/10 fa72039\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 index.html
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 692--693
+\T1/lmr/m/n/10 (+20) (#L534--568),
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 692--693
+\T1/lmtt/m/n/10 js/app.js \T1/lmr/m/n/10 (+20) (#L4703--
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 695--695
+[]|\T1/lmr/bx/n/10 (+20) Cabecera
+ []
+
+
+Underfull \hbox (badness 2158) in paragraph at lines 697--697
+\T1/lmtt/m/n/10 .brand-header \T1/lmr/m/n/10 (+20) jun-to a \T1/lmtt/m/n/10 DAT
+AFORGE
+ []
+
+
+Underfull \hbox (badness 2285) in paragraph at lines 697--697
+\T1/lmr/m/n/10 (+20) (con dock flo-tan-te al co-lap-sar); \T1/lmtt/m/n/10 +
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 699--700
+[]|\T1/lmtt/m/n/10 effdf6d\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 4e9ec82\T1/lmr
+/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 699--700
+\T1/lmtt/m/n/10 index.html \T1/lmr/m/n/10 (+20) (#L48--
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 703--703
+\T1/lmtt/m/n/10 Decidir\T1/lmr/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 707--708
+[]|\T1/lmtt/m/n/10 e38ee8d\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 effdf6d\T1/lmr
+/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 707--708
+\T1/lmtt/m/n/10 css/styles.css
+ []
+
+
+Underfull \hbox (badness 4229) in paragraph at lines 707--708
+\T1/lmr/m/n/10 (+20) (#L271--347), Fig. [][]1[][],
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 710--710
+[]|\T1/lmr/bx/n/10 (+20) Iluminación
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 710--710
+\T1/lmr/bx/n/10 (+20) por tar-je-ta
+ []
+
+
+Underfull \hbox (badness 2103) in paragraph at lines 712--712
+[]|\T1/lmr/m/n/10 (+20) Cada tar-je-ta re-ci-be un co-lor úni-
+ []
+
+
+Underfull \hbox (badness 2460) in paragraph at lines 712--712
+\T1/lmr/m/n/10 (+20) to de tí-tu-lo en el pa-nel de-re-cho
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 714--715
+[]|\T1/lmtt/m/n/10 e38ee8d\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 js/app.js
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 714--715
+\T1/lmr/m/n/10 (+20) (#L23--56, #L1711--
+ []
+
+
+Underfull \hbox (badness 7415) in paragraph at lines 722--723
+[]|\T1/lmtt/m/n/10 5820919\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 index.html
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 722--723
+\T1/lmr/m/n/10 (+20) (#L130--152),
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 722--723
+\T1/lmtt/m/n/10 css/styles.css
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 727--727
+[]|\T1/lmr/m/n/10 (+20) Agrupación pa-ra-le-la au-to-má-ti-ca
+ []
+
+
+Underfull \hbox (badness 3281) in paragraph at lines 727--727
+\T1/lmr/m/n/10 (+20) pa-ra eta-pas con-se-cu-ti-vas del mis-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 727--727
+\T1/lmr/m/n/10 (+20) mo \T1/lmtt/m/n/10 phaseType \T1/lmr/m/n/10 (+20) (\T1/lmt
+t/m/n/10 Nivel X $\OMS/lmsy/m/n/10 ^^A$ \T1/lmtt/m/n/10 N en
+ []
+
+
+Underfull \hbox (badness 1132) in paragraph at lines 727--727
+\T1/lmtt/m/n/10 .pipeline-flow-packet \T1/lmr/m/n/10 (+20) con \T1/lmr/m/it/10 
+(+20) bad-ges
+ []
+
+
+Underfull \hbox (badness 1466) in paragraph at lines 728--728
+[]|\T1/lmr/bx/n/10 (+20) Gestalt: Des-tino Co-mún y
+ []
+
+
+Underfull \hbox (badness 1622) in paragraph at lines 728--728
+\T1/lmr/m/n/10 (+20) tex-to den-so). \T1/lmr/bx/n/10 (+20) Buçin-ca et al.
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 729--730
+[]|\T1/lmtt/m/n/10 3bdec48\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 f47988b\T1/lmr
+/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 729--730
+\T1/lmtt/m/n/10 js/app.js \T1/lmr/m/n/10 (+20) (#L1340--
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 729--730
+\T1/lmr/m/n/10 (+20) 1370, #L4470--4650),
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 733--733
+[]|\T1/lmr/bx/n/10 (+20) Vista \T1/lmtt/b/n/10 Descubrir
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 733--733
+\T1/lmr/bx/n/10 (+20) (lien-zo con-cep-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 734--734
+\T1/lmr/m/n/10 (+20) (\T1/lmtt/m/n/10 Luis_Angel_B\T1/lmr/m/n/10 (+20) , \T1/lm
+tt/m/n/10 Michael_C\T1/lmr/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 735--735
+[]|\T1/lmr/m/n/10 (+20) Lienzo li-bre (\T1/lmtt/m/n/10 interact.js\T1/lmr/m/n/1
+0 (+20) )
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 735--735
+\T1/lmr/m/n/10 (+20) con tar-je-tas ilus-tra-das SVG
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 735--735
+\T1/lmr/m/n/10 (+20) (\T1/lmtt/m/n/10 assets/descubrir/*.svg\T1/lmr/m/n/10 (+20
+) ), ana-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 737--738
+[]|\T1/lmtt/m/n/10 04f4287\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 512554c\T1/lmr
+/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 737--738
+\T1/lmtt/m/n/10 b6f7b45\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 js/app.js
+ []
+
+
+Underfull \hbox (badness 3189) in paragraph at lines 742--742
+\T1/lmr/m/n/10 (+20) (guías $\OMS/lmsy/m/n/10 "$\T1/lmr/m/n/10 (+20) ) ba-jo \T
+1/lmtt/m/n/10 Ranuras 1 $\OMS/lmsy/m/n/10 !$ \T1/lmtt/m/n/10 2 $\OMS/lmsy/m/n/1
+0 !$
+ []
+
+
+Underfull \hbox (badness 1521) in paragraph at lines 742--742
+\T1/lmtt/m/n/10 3\T1/lmr/m/n/10 (+20) , me-di-do-res en vi-vo de \T1/lmtt/m/n/1
+0 ev/s \T1/lmr/m/n/10 (+20) vs.
+ []
+
+
+Underfull \hbox (badness 4108) in paragraph at lines 743--743
+[]|\T1/lmr/bx/n/10 (+20) Buçinca, Ma-la-ya y Ga-jos
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 744--745
+[]|\T1/lmtt/m/n/10 476d9c4\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 c64d3f7\T1/lmr
+/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 744--745
+\T1/lmtt/m/n/10 index.html \T1/lmr/m/n/10 (+20) (#L363--
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 744--745
+\T1/lmr/m/n/10 (+20) 412), \T1/lmtt/m/n/10 js/app.js
+ []
+
+
+Underfull \hbox (badness 2181) in paragraph at lines 751--751
+[]|\T1/lmr/bx/n/10 (+20) Kazemitabaar et al. (CHI
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 752--753
+[]|\T1/lmtt/m/n/10 da7d5ad\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 0360db3\T1/lmr
+/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 7415) in paragraph at lines 752--753
+\T1/lmtt/m/n/10 c64d3f7\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 index.html
+ []
+
+
+Underfull \hbox (badness 4229) in paragraph at lines 752--753
+\T1/lmr/m/n/10 (+20) (#L438--532), Fig. [][]7[][],
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 755--755
+[]|\T1/lmr/bx/n/10 (+20) Instrumentación
+ []
+
+
+Underfull \hbox (badness 1303) in paragraph at lines 757--757
+\T1/lmr/m/n/10 (+20) fi-jo, con-so-li-da-ción a máx. 16 pun-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 759--760
+[]|\T1/lmtt/m/n/10 fd62498\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 2c2a17e\T1/lmr
+/m/n/10 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 759--760
+\T1/lmtt/m/n/10 a52ad62\T1/lmr/m/n/10 (+20) , \T1/lmtt/m/n/10 6ef77d0\T1/lmr/m/
+n/10 (+20) ,
+ []
+
+[18
+
+
+] [19]
+Overfull \hbox (3.55026pt too wide) in paragraph at lines 775--776
+\T1/lmr/m/it/10.95 (-20) (HTA) --- DA-TA-FOR-GE \T1/lmr/m/n/10.95 (-20) (19-11-
+2026), ra-mas \T1/lmtt/m/n/10.95 feat/clean-mockup \T1/lmr/m/n/10.95 (-20) y \T
+1/lmtt/m/n/10.95 feat/ux-telemetry-eyetracking\T1/lmr/m/n/10.95 (-20) ,
+ []
+
+[20
+
+
+] (informe_dataforge.aux
+LaTeX Info: Redefining \. on input line 7.
+LaTeX Info: Redefining \% on input line 7.
+)
+ ***********
+LaTeX2e <2025-11-01>
+L3 programming layer <2026-04-28>
+ ***********
+Package rerunfilecheck Info: File `informe_dataforge.out' has not changed.
+(rerunfilecheck)             Checksum: CBE2592147CFA3B53DDA0FF50B610649;3715.
+ ) 
+Here is how much of TeX's memory you used:
+ 18088 strings out of 467682
+ 303474 string characters out of 5414699
+ 788567 words of memory out of 5000000
+ 46487 multiletter control sequences out of 15000+600000
+ 747677 words of font info for 283 fonts, out of 8000000 for 9000
+ 1141 hyphenation exceptions out of 8191
+ 89i,14n,95p,1016b,861s stack positions out of 10000i,1000n,20000p,200000b,200000s
+<C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmbx10.pf
+b><C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmbx12.pf
+b><C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmbx7.pfb
+><C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmbxi10.pf
+b><C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi10.pf
+b><C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi12.pf
+b><C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr10.pfb
+><C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr12.pfb>
+<C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmri10.pfb>
+<C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmri12.pfb>
+<C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmri9.pfb><
+C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmsy10.pfb><
+C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmtk10.pfb><
+C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmtt10.pfb><
+C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmtti10.pfb>
+<C:/Users/henry/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/symbo
+ls/msam10.pfb>
+Output written on informe_dataforge.pdf (21 pages, 12922095 bytes).
+PDF statistics:
+ 376 PDF objects out of 1000 (max. 8388607)
+ 56 named destinations out of 1000 (max. 500000)
+ 62772 words of extra memory for PDF output out of 74296 (max. 10000000)
+
